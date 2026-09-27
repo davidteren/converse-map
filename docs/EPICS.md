@@ -1,0 +1,191 @@
+# CodeGrasp: Epics
+
+Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point at `docs/PRD.md`.
+
+---
+
+## EP-01. A command that can pass or fail
+
+**What.** CodeGrasp becomes a command you can run. It reads a config, runs nothing from the network, and ends with a report and an exit code.
+
+**Why.** Every later check needs one runner. Without it, lint, tests, and Mutineer stay as separate habits.
+
+**How.** A Python package, a config reader, a runner with timeouts, and a text plus JSON report. Tests use fake child processes, not a real repo's suite.
+
+**Features.** F-1, F-2, F-3, F-16
+
+**Stories.**
+
+| Size | Story |
+|---|---|
+| S | Create the Python package and a test run that exits 0 on an empty success. |
+| S | Read the config file. A missing file uses defaults. A broken file exits 2 and names the error. |
+| M | Run configured checks in order. Each child has a timeout. |
+| S | Print the text report and the JSON report. |
+| S | Map results to exit codes: 0 pass, 1 failed check, 2 bad use or bad config. |
+
+**Depends on.** Nothing.
+
+**Done when.** A test invokes the command with fake checks and asserts pass, fail, skip, and timeout.
+
+**Out of scope.** Real lint, Mutineer, and the index.
+
+---
+
+## EP-02. Lint, tests, and Mutineer
+
+**What.** The command runs the checks David already trusts, and it tells the truth when Mutineer is not installed.
+
+**Why.** The first useful day is a gate after an agent edits a Ruby repo. Search can wait.
+
+**How.** Config entries hold the lint command and the test command. Mutineer is detected on the machine and run, or skipped with an explicit reason.
+
+**Features.** F-4, F-5
+
+**Stories.**
+
+| Size | Story |
+|---|---|
+| M | Run the lint command from config and keep its exit code. |
+| M | Run the test command from config and keep its exit code. |
+| M | Run Mutineer when the gem is on the path. Skip with a clear line when it is not. |
+| S | A fixture repo in the tests proves that a failing child fails the CodeGrasp run. |
+
+**Depends on.** EP-01
+
+**Done when.** A fixture with a failing check makes `codegrasp` exit 1, and a fixture without Mutineer exits 0 with a skip, not a pass, for that check.
+
+**Out of scope.** Installing Mutineer, copying its source, or choosing mutants.
+
+---
+
+## EP-03. The local index
+
+**What.** CodeGrasp reads the target repo and stores chunks in a SQLite file that is not part of the app.
+
+**Why.** Search is only as good as the pieces it stores. Whole-file vectors were a reason the 2025 attempt failed.
+
+**How.** Walk the tree, skip secrets and dependencies, split Markdown on headings, split code with a syntax tree, and store a hash per file.
+
+**Features.** F-6, F-7, F-8
+
+**Stories.**
+
+| Size | Story |
+|---|---|
+| M | Walk the repo with the ignore list, including `.env` and `.codegrasp/`. |
+| M | Split Markdown on headings and keep the heading path. |
+| L | Split code on the syntax tree, with path and symbol name in the chunk. |
+| M | Store chunks and file hashes in SQLite under `.codegrasp/`. |
+| S | A second run rewrites only files whose hash changed. |
+
+**Depends on.** EP-01
+
+**Done when.** A fixture repo produces one chunk per method and per Markdown section, and a one-line edit does not rebuild the other files.
+
+**Out of scope.** Calling OpenRouter. Chunks can exist before they have vectors.
+
+---
+
+## EP-04. Search
+
+**What.** CodeGrasp turns chunks into vectors and answers a question with files and line ranges.
+
+**Why.** This is the planning half: the agent asks where the work lives instead of opening files at random.
+
+**How.** Embed through OpenRouter with `voyage-code-4`. Store the model name. Search with keywords and vectors, then merge.
+
+**Features.** F-9, F-10
+
+**Stories.**
+
+| Size | Story |
+|---|---|
+| M | Embed chunks through OpenRouter. Tests stub the HTTP call. |
+| S | Record the model name and refuse to mix two models in one file. |
+| S | If the API key is missing, exit 2 and do not leave a half-written index. |
+| M | Keyword search over the same SQLite file. |
+| M | Merge keyword hits and vector hits. Return path, lines, and snippet. |
+
+**Depends on.** EP-03
+
+**Done when.** A stubbed embedding test returns a known fixture line for a plain question, and a missing key does not create the index.
+
+**Out of scope.** Rerank. MCP. A live call in the default test run.
+
+---
+
+## EP-05. The agent connection
+
+**What.** An agent calls the same index and search without a person copying snippets.
+
+**Why.** The command is for David. The agents that edit the repo need the same answers.
+
+**How.** A local MCP server on standard input, with three tools: index, search, and status.
+
+**Features.** F-11
+
+**Stories.**
+
+| Size | Story |
+|---|---|
+| M | Serve index, search, and status over stdio MCP. |
+| S | Document the install line for Claude and for Grok. |
+
+**Depends on.** EP-04
+
+**Done when.** A test client calls search and gets the same hits as the command.
+
+**Out of scope.** A remote server. Accounts.
+
+---
+
+## EP-06. After the local gate works
+
+**What.** The gate shows up on a pull request, search can rerank, and a spec can be checked against the index.
+
+**Why.** Local proof is the product. GitHub and a spec check are the same product in two more places, not a new one.
+
+**How.** A GitHub Action runs the Phase 1 command. Rerank is optional. A spec file is a query, not an editor.
+
+**Features.** F-12, F-13, F-14, F-15
+
+**Stories.**
+
+| Size | Story |
+|---|---|
+| M | Add a GitHub Action that fails the job when CodeGrasp exits 1. |
+| M | Optional rerank of the top hits, skipped cleanly when it is not configured. |
+| M | Given a spec file, list the code and docs it is likely to touch. |
+| S | Document how to add another shell check in the config only. |
+
+**Depends on.** EP-02 for the action. EP-05 for the spec check and rerank.
+
+**Done when.** The action runs the local checks without an embedding key, and a spec query returns paths and lines.
+
+**Out of scope.** Hosting, billing, and documents that are not in the repo.
+
+---
+
+## Coverage
+
+Every feature has one primary epic.
+
+| Feature | Epic |
+|---|---|
+| F-1 Check runner | EP-01 |
+| F-2 Report | EP-01 |
+| F-3 Config file | EP-01 |
+| F-4 Lint and test | EP-02 |
+| F-5 Mutineer check | EP-02 |
+| F-6 Walk and ignore | EP-03 |
+| F-7 Chunking | EP-03 |
+| F-8 SQLite index | EP-03 |
+| F-9 Embeddings | EP-04 |
+| F-10 Hybrid search | EP-04 |
+| F-11 MCP server | EP-05 |
+| F-12 Plan against the repo | EP-06 |
+| F-13 Rerank | EP-06 |
+| F-14 GitHub Action | EP-06 |
+| F-15 More checks | EP-06 |
+| F-16 Timeout | EP-01 |

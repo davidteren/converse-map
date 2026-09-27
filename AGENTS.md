@@ -1,0 +1,72 @@
+# AGENTS.md
+
+Rules for any agent working in this repo. Product scope is `docs/PRD.md`. Order of work is `docs/ROADMAP.md`. If code and docs disagree, update the docs in the same commit.
+
+## What this is
+
+CodeGrasp is a local command that checks agent work. Phase 1 runs lint, tests, and Mutineer. Phase 2 indexes the target repo in SQLite and answers questions. It is not the Mutineer gem, and it is not a Rails app.
+
+| Doc | Use it for |
+|---|---|
+| `docs/PRD.md` | Features F-1 to F-16 and the hard constraints |
+| `docs/EPICS.md` | EP-01 to EP-06 |
+| `docs/ROADMAP.md` | Phase 1, then Phase 2, then Phase 3 |
+| `STATUS.md` | The three-line handoff |
+
+Ids in chat must be these ids. Do not invent another scheme.
+
+## Hard rules
+
+1. **Do not build past the current phase.** Phase 1 has no network and no index. Do not add OpenRouter, vectors, or MCP while the runner cannot fail a check.
+2. **Do not revive the 2025 code.** No Torch, FAISS, or the Qodo model. The archive branch is history, not a base.
+3. **Do not copy Mutineer.** Run the gem. Link the repo. Never vendor it.
+4. **Do not write into a target repo's source.** Allowed writes there are `.codegrasp/` and a config file only when the task asked for one.
+5. **Secrets stay out.** Never print, log, or commit `OPENROUTER_API_KEY` or a `.env`. Tests stub HTTP.
+6. **One embedding model per index.** Record it. Refuse a mix. The default name is `voyage-code-4`.
+7. **A skip is not a pass.** A missing tool, a timeout, and a failed child each have their own report line.
+8. **Least surprise.** Names match what they do. A search does not write. A failure is an exit code, not a quiet log line.
+9. **Speech-to-text.** For delete, force-push, visibility, or secrets, require a second signal: an exact path, a typed confirm, or a restated target. If a noun is not a file, branch, or term in this repo, ask before a destructive act. Do not invent public. This repo is private until David says otherwise.
+10. **Shared labels.** Use F, EP, and Phase ids from the docs. Add a new id to the doc before you use it in chat.
+
+## Git
+
+- Default branch is `main`. The 2025 attempt is `archive/2025-qodo-local-model`. Do not open pull requests against the archive.
+- Commit style: `type: what changed`, imperative, plain. Types: `feat`, `fix`, `test`, `docs`, `chore`.
+- Work lands through a pull request into `main`, including the first feature. David merges.
+- Do not push a red test run. Do not use `--no-verify`.
+- Do not force-push `main` or the archive branch.
+
+## Review gate
+
+Before `gh pr create`, on the exact commit that will be the pull request head:
+
+1. `/ce-code-review`
+2. `/ie-review`
+3. `/cubic-loop` in local mode
+
+Fix findings between steps. A later commit voids the gate. Run it again.
+
+After the pull request is open: wait for CI and review bots, reply on every thread, and do not merge unless David asks. A fix reply names the commit. A deferral names a GitHub issue. Do not resolve a thread before the reply exists.
+
+GitHub comments start with `**Grok:**` or the name of the agent that wrote them.
+
+## Tools
+
+- Discovery: semantic search first for "where is this handled", then exact search for a known string.
+- This repo has no UI in Phase 1 or Phase 2. Do not start a browser test until a screen exists.
+- Building a check: keep it a config command plus a small runner. Read `docs/EPICS.md` for the story before adding a module.
+- Embeddings and MCP are Phase 2. If you are in Phase 1, stop and point at the roadmap.
+
+## Tests
+
+- pytest. A change in behavior ships with a test in the same commit.
+- Stub the embedding HTTP client. The default suite must pass with no API key and no network.
+- Child processes in tests are fixtures with a known exit code. Do not run Miela's suite from this repo's tests.
+- A test that only asserts `True` is not a test. Prove a failing check can fail the run.
+
+## Conventions
+
+- Python 3.12 or newer.
+- Add a dependency only when the standard library cannot do the job, and say why in the pull request.
+- Issues and pull requests open with What, Why, and How, in that order, in plain language. Technical notes go below a divider.
+- Update `STATUS.md` at the end of a session that changes the plan or the code: three lines, what this is, what finished, what is next.
