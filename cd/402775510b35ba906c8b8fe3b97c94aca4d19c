@@ -1,0 +1,35 @@
+STATUS.md
+  s_e33e2e5e0b1ae7::t_c07ab202dd115a 1-17
+.gitignore
+  s_e33e2e5e0b1ae7::t_fa2559440a50ab 1-9
+CLAUDE.md
+  s_e33e2e5e0b1ae7::t_a0093dd1d50a5c 1-3
+docs/ROADMAP.md
+  s_e33e2e5e0b1ae7::t_400b1c5541e48c 1-64
+docs/EPICS.md
+  s_e33e2e5e0b1ae7::t_8a81dd725ea096 1-191
+docs/PRD.md
+  s_e33e2e5e0b1ae7::t_8a068c8e58a0f8 1-233
+LICENSE
+  s_e33e2e5e0b1ae7::t_a9b66be9840634 1-21
+README.md
+  s_e33e2e5e0b1ae7::t_a9462260fb7b84 1-48
+AGENTS.md
+  s_e33e2e5e0b1ae7::t_ab096850800674 1-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "cd402775510b35ba906c8b8fe3b97c94aca4d19c",
+  "prompts": {},
+  "sessions": {
+    "s_e33e2e5e0b1ae7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a0cd72-5a42-7af0-9de0-de64fcdeb9d4",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
