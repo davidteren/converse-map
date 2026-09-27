@@ -40,7 +40,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 **How.** Config entries hold the lint command and the test command. Mutineer is detected on the machine and run, or skipped with an explicit reason.
 
-**Features.** F-4, F-5
+**Features.** F-4, F-5, F-20
 
 **Stories.**
 
@@ -50,6 +50,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 | M | Run the test command from config and keep its exit code. |
 | M | Run Mutineer when the gem is on the path. Skip with a clear line when it is not. |
 | S | A fixture repo in the tests proves that a failing child fails the CodeGrasp run. |
+| M | Store a finding with a path, a source, and a short text. Do not write any skill file. (F-20) |
 
 **Depends on.** EP-01
 
@@ -163,7 +164,60 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 **Done when.** The action runs the local checks without an embedding key, and a spec query returns paths and lines.
 
-**Out of scope.** Hosting, billing, and documents that are not in the repo.
+**Out of scope.** Hosting, billing, and documents that are not in the repo. Editing the brainstorm, plan, or review skills.
+
+---
+
+## EP-07. Exact text and symbols
+
+**What.** The same server that answers by meaning can also answer by exact text, and by symbol when a language server is installed.
+
+**Why.** Meaning search is weak at a precise name. An editor already answers "where is this defined" through a language service. Agents need both, and they should not have to open IntelliJ to get the basic answer.
+
+**How.** Exact search runs ripgrep. Symbol search talks to the language server for the repo. A missing tool is a skip.
+
+**Features.** F-17, F-18
+
+**Stories.**
+
+| Size | Story |
+|---|---|
+| M | Exact search over a fixture repo, returning file and line. |
+| S | A missing ripgrep is a skip, not a crash and not an empty success. |
+| M | Ask a language server for a definition and for references. |
+| S | With no language server, skip and say so. Document that Rails-only facts stay with RubyMine. |
+
+**Depends on.** EP-05, so the tools sit on the same MCP server. Exact search can be built beside EP-04 if the server is not ready, but it ships with the server.
+
+**Done when.** One MCP session can answer a meaning question, an exact string, and, when a language server is present, a definition.
+
+**Out of scope.** Rebuilding IntelliJ. Indexing exact search. Exact search stays live.
+
+---
+
+## EP-08. A shared index for a branch
+
+**What.** A stronger machine holds the index. Laptops call it. The index updates when the watched branch changes.
+
+**Why.** A team should not each pay to rebuild the same repo, and an agent on a laptop should see the branch that was just merged.
+
+**How.** The same index and MCP, running where the checkout lives. A refresh runs on the changed files after the branch moves. The port is not public.
+
+**Features.** F-19
+
+**Stories.**
+
+| Size | Story |
+|---|---|
+| M | Run the MCP server against a checkout that is not the laptop's only copy. |
+| M | Refresh changed files when the watched branch moves. |
+| S | Document how a laptop points at the shared server, and how it falls back to a local file. |
+
+**Depends on.** EP-04 and EP-05
+
+**Done when.** A merge to the watched branch updates the index, and a laptop search sees the new lines without a local rebuild.
+
+**Out of scope.** Accounts, billing, and a public URL.
 
 ---
 
@@ -189,3 +243,7 @@ Every feature has one primary epic.
 | F-14 GitHub Action | EP-06 |
 | F-15 More checks | EP-06 |
 | F-16 Timeout | EP-01 |
+| F-17 Exact search | EP-07 |
+| F-18 Symbol lookup | EP-07 |
+| F-19 Shared index | EP-08 |
+| F-20 Findings tied to a file | EP-02 |

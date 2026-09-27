@@ -1,10 +1,10 @@
 # CodeGrasp
 
-**What.** CodeGrasp is a local check for work an agent does in a repository. Before the code, it finds the files and docs the work touches. After the code, it runs the checks you trust and says pass or fail.
+**What.** CodeGrasp gives a coding agent the context of a repo. It answers by meaning, by exact text, and, when a language server is installed, by symbol. Later it can also run checks and keep a note of what failed.
 
-**Why.** A green test run is not enough. The spec can miss the real code, and a passing suite can miss a one-line change. CodeGrasp keeps both checks on your machine, in one command.
+**Why.** The miss is cheaper to catch while planning than on the pull request. CodeGrasp is the piece that replaces Augment for "where is this handled." The brainstorm, the plan, the work, and the reviews stay in their own skills.
 
-**How.** You point CodeGrasp at a repo. It reads a small config file. It runs the checks you named, including Mutineer when that gem is installed. Later it also keeps a local search index of the code and the docs in that repo, and answers plain questions with a file and a line range.
+**How.** A local MCP server indexes the code and the docs in one checkout. Exact search uses ripgrep. Symbol lookup uses a language server, not IntelliJ. A team can later host that index on a stronger machine and refresh it when a branch is merged.
 
 ## Status
 
@@ -18,7 +18,7 @@ The GitHub repo is private. The intended license, when David opens it, is MIT.
 
 | Piece | Choice |
 |---|---|
-| Form | A local command, plus a local MCP server |
+| Form | A local MCP server, plus a command. Later, the same server on a team machine |
 | Language | Python 3.12 or newer |
 | Index store | One SQLite file in the target repo, gitignored |
 | Embeddings | OpenRouter, model `voyage-code-4`, recorded in the index |
@@ -39,10 +39,10 @@ This is not a Rails app. It does not own an application database.
 
 ## Roadmap at a glance
 
-1. **Phase 1.** A command that runs lint, tests, and Mutineer, and exits pass or fail. No API key.
-2. **Phase 2.** A local index of the code and the docs, and a search tool an agent can call.
-3. **Phase 3.** The same gate in GitHub, a rerank step, and a check of a spec against the index.
+1. **Phase 1.** Meaning search, exact search, and symbol lookup, on one machine.
+2. **Phase 2.** Lint, tests, and Mutineer, plus a finding stored against a file.
+3. **Phase 3.** A shared index that updates when a branch is merged, and the same gate in GitHub.
 
 ## What you do next
 
-Read [docs/PRD.md](docs/PRD.md), then build Phase 1 from [docs/ROADMAP.md](docs/ROADMAP.md). Do not start the index until the command can fail a bad check.
+Read [docs/PRD.md](docs/PRD.md). Phase 1 is the context layer. Do not start with the check runner.

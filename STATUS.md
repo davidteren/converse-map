@@ -1,8 +1,8 @@
 # STATUS
 
-**What this is:** A private restart of CodeGrasp as a local proof gate for agent work.
-**What we finished:** The 2025 code is off `main`. The plan is in `docs/`. The repo is private.
-**What you do next:** Build the Phase 1 command that runs checks and exits pass or fail (EP-01 in docs/EPICS.md).
+**What this is:** CodeGrasp is the context layer in a larger planning loop, not the loop itself.
+**What we finished:** The plan now puts meaning search, exact search, and symbol lookup first (Phase 1 in docs/ROADMAP.md).
+**What you do next:** Confirm that order, or say to build Phase 1.
 
 ## Board
 
@@ -10,8 +10,8 @@ Use only these ids. They live in `docs/PRD.md`, `docs/EPICS.md`, and `docs/ROADM
 
 | Id | Meaning |
 |---|---|
-| F-1 to F-16 | Features in the product requirements |
-| EP-01 to EP-06 | Epics |
+| F-1 to F-20 | Features in the product requirements |
+| EP-01 to EP-08 | Epics |
 | Phase 1, Phase 2, Phase 3 | Build order in the roadmap |
 
 Do not invent a second set of labels in chat.

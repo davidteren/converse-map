@@ -4,12 +4,12 @@ Rules for any agent working in this repo. Product scope is `docs/PRD.md`. Order 
 
 ## What this is
 
-CodeGrasp is a local command that checks agent work. Phase 1 runs lint, tests, and Mutineer. Phase 2 indexes the target repo in SQLite and answers questions. It is not the Mutineer gem, and it is not a Rails app.
+CodeGrasp is the context layer for a repo: meaning search, exact search, and symbol lookup. Phase 1 builds that. Phase 2 adds the check gate. It is not the planning workflow, not the Mutineer gem, and not a Rails app.
 
 | Doc | Use it for |
 |---|---|
-| `docs/PRD.md` | Features F-1 to F-16 and the hard constraints |
-| `docs/EPICS.md` | EP-01 to EP-06 |
+| `docs/PRD.md` | Features F-1 to F-20 and the hard constraints |
+| `docs/EPICS.md` | EP-01 to EP-08 |
 | `docs/ROADMAP.md` | Phase 1, then Phase 2, then Phase 3 |
 | `STATUS.md` | The three-line handoff |
 
@@ -17,7 +17,7 @@ Ids in chat must be these ids. Do not invent another scheme.
 
 ## Hard rules
 
-1. **Do not build past the current phase.** Phase 1 has no network and no index. Do not add OpenRouter, vectors, or MCP while the runner cannot fail a check.
+1. **Do not build past the current phase.** Phase 1 is the index, exact search, and MCP. Do not start the check runner, the shared server, or skill-file edits in that phase.
 2. **Do not revive the 2025 code.** No Torch, FAISS, or the Qodo model. The archive branch is history, not a base.
 3. **Do not copy Mutineer.** Run the gem. Link the repo. Never vendor it.
 4. **Do not write into a target repo's source.** Allowed writes there are `.codegrasp/` and a config file only when the task asked for one.
@@ -55,7 +55,7 @@ GitHub comments start with `**Grok:**` or the name of the agent that wrote them.
 - Discovery: semantic search first for "where is this handled", then exact search for a known string.
 - This repo has no UI in Phase 1 or Phase 2. Do not start a browser test until a screen exists.
 - Building a check: keep it a config command plus a small runner. Read `docs/EPICS.md` for the story before adding a module.
-- Embeddings and MCP are Phase 2. If you are in Phase 1, stop and point at the roadmap.
+- Embeddings and MCP are Phase 1. The check runner is Phase 2. If a task skips ahead, stop and point at the roadmap.
 
 ## Tests
 
