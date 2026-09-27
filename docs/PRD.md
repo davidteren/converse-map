@@ -19,6 +19,8 @@
 
 **The loop around this repo.** David already moves a vague task through a fixed sequence: brainstorm, then a plan, then the work, then review (intent review, code review, and Cubic), then a pull request. CodeGrasp does not replace those skills. It is what they call when they need the repo. The shift-left goal is to teach the early skills from what the late checks find, so the next plan does not repeat the miss. Writing those skills is out of this repository. Storing a finding against a file, so a skill can read it, is in scope later (F-20).
 
+**The Augment bar.** CodeGrasp is not the replacement for Augment context retrieval until a written comparison says it is equal or better. The comparison uses the same questions, on the same repo, against Augment and against CodeGrasp. The first set is on Miela, and the right file for each question is written down before either tool is run. For each question record three things: whether the right place is in the top results, how long the answer took once the index already exists, and how many tokens of snippet were handed back. CodeGrasp must hit at least as many questions as Augment. On the questions both hit, it must not return more tokens for a weaker answer. The query must not be slower than Augment. The first full index build is not part of the timing. Do not point the planning skills at CodeGrasp, and do not drop Augment, until that record is in this repo and the bar is met (F-21).
+
 **Prior attempt.** In 2025 this repo held an alpha command that loaded the Qodo embedding model on the Mac. Whole files were embedded. The model needed a large GPU, and the info command crashed on Apple Silicon. That work was parked. It is not a base to extend. The branch `archive/2025-qodo-local-model` keeps it. The new design uses an embedding API and splits code by syntax.
 
 ---
@@ -27,7 +29,7 @@
 
 ### Goals
 
-- G1. Replace Augment for "where is this handled" on one repo, through MCP.
+- G1. Replace Augment for "where is this handled" on one repo, through MCP, only after the Augment bar is met.
 - G2. Offer three lookups: meaning, exact text, and symbols. Each one is skipped honestly when it cannot run.
 - G3. A plain question returns a file path, a line range, and a short snippet.
 - G4. The index updates when files change. It does not rebuild the world for a one-line edit.
@@ -220,6 +222,14 @@ A failed check or a saved review note can be stored against a path and a line, s
 
 **Acceptance.** A finding has a path, a source (Mutineer or a review note), and a short text. CodeGrasp does not edit the brainstorm, plan, or review skills. A person, or a skill outside this repo, reads the findings.
 
+### F-21. The Augment comparison (P0)
+
+A fixed set of questions is run against Augment context retrieval and against CodeGrasp. The result is written down in this repo.
+
+**Story.** As David, I can see whether CodeGrasp is actually as good as Augment before I stop using Augment.
+
+**Acceptance.** The question list, the expected files, and the results are committed. Results cover hit or miss, query time after the index exists, and tokens returned. The bar in the overview is the pass rule. A build that has not run this comparison is not the Augment replacement.
+
 ---
 
 ## 5. Data
@@ -257,7 +267,7 @@ The first build needs the key for a real index. The default test suite stubs tha
 
 | Id | Risk or question | What we will do |
 |---|---|---|
-| R1 | `voyage-code-4` quality claims come from the vendor. | Keep the model pinned, and judge it later on questions whose answers we already know. |
+| R1 | `voyage-code-4` quality claims come from the vendor. | Ignore the vendor claim. The Augment bar (F-21) is the only pass rule. |
 | R2 | Syntax chunks miss Rails magic such as callbacks and `send`. | Say so in search results' limits. Do not claim the index replaces the IDE. |
 | R3 | Mutineer can be slow. | Timeout (F-16). A later story may limit it to the diff. Not in Phase 1. |
 | R4 | Enterprise hosting is undecided. | Do not build accounts or a server. |
@@ -269,5 +279,6 @@ The first build needs the key for a real index. The default test suite stubs tha
 
 ## 8. Changelog
 
+- **v1.2, 2026-09-27.** CodeGrasp does not replace Augment until a same-question comparison shows equal or better hits, query time, and tokens returned (F-21).
 - **v1.1, 2026-09-27.** CodeGrasp is the context layer inside a larger loop, not the loop. First build is meaning search, exact search, and symbol lookup. The gate moves to the second build. A shared index, refreshed on merge, is later.
 - **v1, 2026-09-27.** First plan after the private restart. Replaces the parked local-model attempt.

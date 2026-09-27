@@ -16,7 +16,7 @@ Needs `OPENROUTER_API_KEY` for a real index. The default test suite stubs that c
 
 **Why this is first.** This is the Augment replacement. A plan that cannot see the repo repeats the miss that Mutineer and the pull request would have caught later.
 
-**Exit.** From MCP, you can ask a plain question and get a file and a line range. You can also search for an exact string. If a language server is installed, you can ask where a symbol is defined. A one-line edit does not re-embed the rest of the repo.
+**Exit.** From MCP, you can ask a plain question and get a file and a line range. You can also search for an exact string. If a language server is installed, you can ask where a symbol is defined. A one-line edit does not re-embed the rest of the repo. The Augment comparison (F-21) has been run and written down. Augment stays in use until that record meets the bar in `docs/PRD.md`.
 
 ---
 

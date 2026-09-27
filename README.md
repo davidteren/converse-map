@@ -2,7 +2,7 @@
 
 **What.** CodeGrasp gives a coding agent the context of a repo. It answers by meaning, by exact text, and, when a language server is installed, by symbol. Later it can also run checks and keep a note of what failed.
 
-**Why.** The miss is cheaper to catch while planning than on the pull request. CodeGrasp is the piece that replaces Augment for "where is this handled." The brainstorm, the plan, the work, and the reviews stay in their own skills.
+**Why.** The miss is cheaper to catch while planning than on the pull request. CodeGrasp is the piece that should replace Augment for "where is this handled," but only after the same questions show it is equal or better on hits, speed, and tokens. The brainstorm, the plan, the work, and the reviews stay in their own skills.
 
 **How.** A local MCP server indexes the code and the docs in one checkout. Exact search uses ripgrep. Symbol lookup uses a language server, not IntelliJ. A team can later host that index on a stronger machine and refresh it when a branch is merged.
 

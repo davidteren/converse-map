@@ -96,7 +96,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 **How.** Embed through OpenRouter with `voyage-code-4`. Store the model name. Search with keywords and vectors, then merge.
 
-**Features.** F-9, F-10
+**Features.** F-9, F-10, F-21
 
 **Stories.**
 
@@ -107,6 +107,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 | S | If the API key is missing, exit 2 and do not leave a half-written index. |
 | M | Keyword search over the same SQLite file. |
 | M | Merge keyword hits and vector hits. Return path, lines, and snippet. |
+| M | Run the same questions against Augment and CodeGrasp. Commit the hits, the query times, and the tokens returned (F-21). |
 
 **Depends on.** EP-03
 
@@ -247,3 +248,4 @@ Every feature has one primary epic.
 | F-18 Symbol lookup | EP-07 |
 | F-19 Shared index | EP-08 |
 | F-20 Findings tied to a file | EP-02 |
+| F-21 The Augment comparison | EP-04 |

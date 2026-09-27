@@ -8,7 +8,7 @@ CodeGrasp is the context layer for a repo: meaning search, exact search, and sym
 
 | Doc | Use it for |
 |---|---|
-| `docs/PRD.md` | Features F-1 to F-20 and the hard constraints |
+| `docs/PRD.md` | Features F-1 to F-21, the Augment bar, and the hard constraints |
 | `docs/EPICS.md` | EP-01 to EP-08 |
 | `docs/ROADMAP.md` | Phase 1, then Phase 2, then Phase 3 |
 | `STATUS.md` | The three-line handoff |
@@ -23,10 +23,11 @@ Ids in chat must be these ids. Do not invent another scheme.
 4. **Do not write into a target repo's source.** Allowed writes there are `.codegrasp/` and a config file only when the task asked for one.
 5. **Secrets stay out.** Never print, log, or commit `OPENROUTER_API_KEY` or a `.env`. Tests stub HTTP.
 6. **One embedding model per index.** Record it. Refuse a mix. The default name is `voyage-code-4`.
-7. **A skip is not a pass.** A missing tool, a timeout, and a failed child each have their own report line.
-8. **Least surprise.** Names match what they do. A search does not write. A failure is an exit code, not a quiet log line.
-9. **Speech-to-text.** For delete, force-push, visibility, or secrets, require a second signal: an exact path, a typed confirm, or a restated target. If a noun is not a file, branch, or term in this repo, ask before a destructive act. Do not invent public. This repo is private until David says otherwise.
-10. **Shared labels.** Use F, EP, and Phase ids from the docs. Add a new id to the doc before you use it in chat.
+7. **Do not drop Augment on a hunch.** The bar is in `docs/PRD.md`. Same questions, equal or better hits, query time, and tokens. Until that record is committed, Augment stays the context tool.
+8. **A skip is not a pass.** A missing tool, a timeout, and a failed child each have their own report line.
+9. **Least surprise.** Names match what they do. A search does not write. A failure is an exit code, not a quiet log line.
+10. **Speech-to-text.** For delete, force-push, visibility, or secrets, require a second signal: an exact path, a typed confirm, or a restated target. If a noun is not a file, branch, or term in this repo, ask before a destructive act. Do not invent public. This repo is private until David says otherwise.
+11. **Shared labels.** Use F, EP, and Phase ids from the docs. Add a new id to the doc before you use it in chat.
 
 ## Git
 
