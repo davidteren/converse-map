@@ -1,0 +1,29 @@
+docs/ROADMAP.md
+  s_e33e2e5e0b1ae7::t_793ff0f6c86754 5-6,9,11,13,15,17,19,23,25,27,29,31,33,37,39,41,43,45,51-52,54,57,65-68,70
+docs/PRD.md
+  s_17ec21d95450c9::t_903ca4f1b0eb28 3,12,14,16,18-20,30-35,39,42-44,46,53,55,61,63,71,79,87,95,103,111,119,127,135,143,183,191-222,233-235,237,239,265-266,272
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "5dbcc97c19eff3d907f6e29c75a4d835647fa53b",
+  "prompts": {},
+  "sessions": {
+    "s_17ec21d95450c9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bae14f40-fb23-4206-8dde-6e43c3b2d3cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    },
+    "s_e33e2e5e0b1ae7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a0cd72-5a42-7af0-9de0-de64fcdeb9d4",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
