@@ -11,6 +11,7 @@ import time
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import IO
 
 from codegrasp import CodegraspError
 from codegrasp.chunk import Chunk
@@ -119,7 +120,7 @@ def lock_held(root: Path) -> bool:
         return False
 
 
-def _locked(handle, mode: int) -> bool:
+def _locked(handle: IO, mode: int) -> bool:
     """Take a lock without waiting. False when another process holds a conflicting one."""
     try:
         fcntl.flock(handle, mode | fcntl.LOCK_NB)

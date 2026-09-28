@@ -211,7 +211,7 @@ def test_index_text_prints_one_fact_per_line(capsys, sample_repo):
     assert code == 0 and err == ""
     labels = [line.split(":", 1)[0] for line in out.splitlines()]
     assert labels == ["repo", "index", "files", "skipped", "denied", "chunks", "time"]
-    assert "denied: 5 (1 dependency or build output, 4 secret)\n" in out
+    assert "denied: 5 (dependency or build output: 1, secret: 4)\n" in out
 
 
 def test_index_json_is_one_object_with_an_empty_stderr(capsys, sample_repo):
@@ -392,6 +392,8 @@ def test_a_damaged_index_needs_a_rebuild_and_status_still_reports_it(capsys, sam
     path.write_bytes(data[:4096] + b"\xff" * (len(data) - 4096))  # keep the header, spoil every page
     report = status_json(capsys, sample_repo)
     assert report["state"] == "needs_rebuild" and "--rebuild" in report["reason"]
+    code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
+    assert out.startswith("state: needs_rebuild\n") and "never" not in out and "None" not in out
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 2 and "--rebuild" in err and "resume" not in err
     index_json(capsys, sample_repo, "--rebuild")
@@ -518,3 +520,19 @@ def test_the_commands_use_the_current_folder_by_default(capsys, sample_repo, mon
     assert status_json(capsys, ".")["state"] == "missing"
     code, out, err = run_cli(capsys, "status", "--json")  # no --repo at all
     assert code == 0 and json.loads(out)["repo"] == str(sample_repo.resolve())
+
+
+def test_a_pathspec_setting_cannot_switch_off_the_committed_index_check(capsys, sample_repo, monkeypatch):
+    index_json(capsys, sample_repo)
+    git(sample_repo, "add", "-f", ".codegrasp/index.sqlite")
+    monkeypatch.setenv("GIT_LITERAL_PATHSPECS", "1")  # would make `:(icase)` a literal name
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and "git tracks files under .codegrasp/" in err
+
+
+def test_an_error_names_the_folder_not_a_dot(capsys, tmp_path, monkeypatch):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    monkeypatch.chdir(plain)
+    code, out, err = run_cli(capsys, "status")  # --repo defaults to "."
+    assert code == 2 and err == f"codegrasp: not a git repository: {plain.resolve()}\n"

@@ -76,4 +76,4 @@ def test_the_guard_blocks_name_lookups():
 
 def test_empty_counts_print_as_zero():
     assert cli._counts({}) == "0"
-    assert cli._counts({"binary": 1, "lockfile": 2}) == "3 (1 binary, 2 lockfile)"
+    assert cli._counts({"binary": 1, "lockfile": 2}) == "3 (binary: 1, lockfile: 2)"

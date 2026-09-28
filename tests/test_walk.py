@@ -309,3 +309,9 @@ def test_git_says_why_it_cannot_use_a_folder(sample_repo, monkeypatch):
     monkeypatch.setattr(walk, "_git", git)
     with pytest.raises(CodegraspError, match="git cannot use .*detected dubious ownership"):
         walk.repo_root(sample_repo)
+
+
+def test_a_failed_tracked_check_fails_closed(sample_repo, monkeypatch):
+    monkeypatch.setattr(walk, "_git", lambda args, cwd: subprocess.CompletedProcess(args, 128, b"", b"fatal: bad index\n"))
+    with pytest.raises(CodegraspError, match="git could not list the files .*fatal: bad index"):
+        walk.tracked(sample_repo, ".codegrasp")

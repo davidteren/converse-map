@@ -136,13 +136,25 @@ GIT_REPO_VARS = frozenset(
 )
 
 
+# These change how git reads a pathspec, and would switch off the `:(icase)` match in `tracked`.
+GIT_PATHSPEC_VARS = frozenset(
+    {"GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"}
+)
+_NOT_FOR_CHILDREN = frozenset({"OPENROUTER_API_KEY"}) | GIT_REPO_VARS | GIT_PATHSPEC_VARS
+
+
 def child_env() -> dict[str, str]:
     """The environment for a child process: the parent's, without the API key and without
-    git's repository variables, so `--repo` alone picks the checkout.
+    git's repository and pathspec variables, so `--repo` alone picks the checkout.
 
     git, ripgrep, and a language server never need OPENROUTER_API_KEY.
     """
-    return {key: value for key, value in os.environ.items() if key != "OPENROUTER_API_KEY" and key not in GIT_REPO_VARS}
+    return {key: value for key, value in os.environ.items() if key not in _NOT_FOR_CHILDREN}
+
+
+def _stderr(result: subprocess.CompletedProcess) -> str:
+    """git's error lines, joined into one line."""
+    return "; ".join(line.strip() for line in os.fsdecode(result.stderr).splitlines() if line.strip())
 
 
 def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess:
@@ -164,16 +176,16 @@ def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess:
 
 def repo_root(path: str | os.PathLike) -> Path:
     """The git top level of `path`. Exit 2 when it is not inside a git repo."""
-    folder = Path(path).expanduser()
+    folder = Path(path).expanduser().resolve()  # so a message never names just "."
     if not folder.is_dir():
         raise CodegraspError(f"not a folder: {folder}" if folder.exists() else f"no such folder: {folder}")
     result = _git(["rev-parse", "--show-toplevel"], folder)
     if result.returncode != 0:
-        detail = os.fsdecode(result.stderr).strip()
+        detail = _stderr(result)
         if "not a git repository" in detail or not detail:
             raise CodegraspError(f"not a git repository: {folder}")
         # For example "detected dubious ownership", when another user owns the checkout.
-        raise CodegraspError(f"git cannot use {folder}: " + "; ".join(detail.splitlines()))
+        raise CodegraspError(f"git cannot use {folder}: {detail}")
     root = Path(os.fsdecode(result.stdout.rstrip(b"\n")))
     if os.path.realpath(root) == os.path.realpath(Path.home()):
         # A stray `git init` in the home folder makes every folder below it "inside a repo".
@@ -188,8 +200,7 @@ def list_files(root: Path) -> list[str]:
     """Tracked files, plus untracked files that the repo's ignore rules do not exclude."""
     result = _git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"], root)
     if result.returncode != 0:
-        detail = "; ".join(line.strip() for line in os.fsdecode(result.stderr).splitlines() if line.strip())
-        raise CodegraspError(f"git could not list the files in {root}: {detail}")
+        raise CodegraspError(f"git could not list the files in {root}: {_stderr(result)}")
     paths = sorted({os.fsdecode(raw) for raw in result.stdout.split(b"\0") if raw})
     # A tracked file deleted from the working tree is gone; lexists keeps a broken symlink.
     return [path for path in paths if os.path.lexists(root / path)]
@@ -198,7 +209,9 @@ def list_files(root: Path) -> list[str]:
 def tracked(root: Path, folder: str) -> bool:
     """True when git tracks a file under `folder`, in any letter case: the repo committed it."""
     result = _git(["ls-files", "-z", "--cached", "--", f":(icase){folder}"], root)
-    return result.returncode == 0 and bool(result.stdout)
+    if result.returncode != 0:  # fail closed: an unanswered check is not a pass
+        raise CodegraspError(f"git could not list the files in {root}: {_stderr(result)}")
+    return bool(result.stdout)
 
 
 def _glob_matches(pattern: str, path: str) -> bool:

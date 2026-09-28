@@ -8,6 +8,7 @@ import sqlite3
 import time
 from collections import Counter
 from datetime import UTC, datetime
+from pathlib import Path
 
 from codegrasp import CodegraspError, chunk, store, walk
 
@@ -47,7 +48,7 @@ def run(repo: str, rebuild: bool = False) -> dict:
             conn.close()
 
 
-def _run(conn: sqlite3.Connection, root, paths: list[str], started: float) -> dict:
+def _run(conn: sqlite3.Connection, root: Path, paths: list[str], started: float) -> dict:
     files = dict.fromkeys(("seen", "indexed", "new", "changed", "unchanged", "removed"), 0)
     skipped: Counter = Counter()
     denied: Counter = Counter()
@@ -160,10 +161,17 @@ def status(repo: str) -> dict:
             result.update(state="missing", reason=MISSING)
         return result
     try:
-        result["schema_version"] = store.SCHEMA_VERSION  # open_readonly refuses any other version
-        result["last_indexed_at"] = store.get_meta(conn, "last_indexed_at")
-        result["files_indexed"], result["skipped"] = store.file_counts(conn)
-        result["chunks"] = store.chunk_count(conn)
+        last_indexed_at = store.get_meta(conn, "last_indexed_at")
+        files_indexed, skipped = store.file_counts(conn)
+        chunks = store.chunk_count(conn)
+        # Only after every read works, so a damaged index shows no half-read values.
+        result.update(
+            schema_version=store.SCHEMA_VERSION,  # open_readonly refuses any other version
+            last_indexed_at=last_indexed_at,
+            files_indexed=files_indexed,
+            skipped=skipped,
+            chunks=chunks,
+        )
         created = store.get_meta(conn, "created_at")
         if not indexing and created is not None and store.get_meta(conn, "chunker") != chunk.fingerprint():
             result.update(state="needs_rebuild", reason=CHUNK_RULES)

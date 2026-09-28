@@ -17,7 +17,7 @@ def _counts(counts: dict) -> str:
     total = sum(counts.values())
     if not total:
         return "0"
-    return f"{total} ({', '.join(f'{count} {name}' for name, count in counts.items())})"
+    return f"{total} ({', '.join(f'{name}: {count}' for name, count in counts.items())})"
 
 
 def format_index(report: dict) -> str:
@@ -91,7 +91,7 @@ def build_parser() -> argparse.ArgumentParser:
     index_cmd.add_argument("--rebuild", action="store_true", help="delete the index and build it again")
     index_cmd.set_defaults(handler=cmd_index)
 
-    status_cmd = commands.add_parser("status", parents=[repo], help="report the index state; changes nothing")
+    status_cmd = commands.add_parser("status", parents=[repo], help="report the index state; never changes the index")
     status_cmd.set_defaults(handler=cmd_status)
     return parser
 

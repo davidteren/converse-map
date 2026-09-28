@@ -56,7 +56,7 @@ The index does not use the network yet. Search (EP-04) adds the embedding step.
 | `missing` | There is no index yet. |
 | `indexing` | An index run is in progress. |
 | `incomplete` | The last index run stopped early. |
-| `needs_rebuild` | The index is from another schema version, or it is not a readable index. |
+| `needs_rebuild` | The index was built by another schema version or with other chunk rules, it is not a readable index, or git tracks files under `.codegrasp/`. The reason names the cause and the next step. |
 | `ready` | The last index run finished. |
 
 | Exit code | Meaning |

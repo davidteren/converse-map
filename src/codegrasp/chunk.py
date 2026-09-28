@@ -273,7 +273,7 @@ class _RubyChunker:
         A call with no block around one method, such as `private def x` or `memoize def x`,
         puts no block between the method and its class, so the method is still a chunk.
         """
-        # ponytail: a `def` inside `if`/`unless` at class level stays in a code chunk, so its
+        # NOTE: a `def` inside `if`/`unless` at class level stays in a code chunk, so its
         # text is indexed without its own symbol. Descend into conditionals if search misses them.
         if node.type in ("method", "singleton_method"):
             return node

@@ -1,5 +1,6 @@
 import time
 from collections import Counter
+from types import SimpleNamespace
 
 import pytest
 
@@ -247,11 +248,17 @@ def test_a_magic_looking_comment_after_code_is_kept():
     assert all("frozen_string_literal" not in c.text for c in chunks)
 
 
-def test_a_long_run_of_comment_lines_chunks_fast():
+def test_a_long_run_of_comment_lines_is_collected_in_linear_time():
+    # Stand-in nodes carry only the positions `leading` reads, so no parse or load noise
+    # hides the cost. Linear takes well under a second; the old list insert took over 15 s.
+    count = 200_000
+    lines = ["class A"] + ["  # note"] * count + ["  def x", "  end", "end"]
+    comments = [SimpleNamespace(start_point=(row, 2), end_point=(row, 8)) for row in range(1, count + 1)]
+    method = SimpleNamespace(start_point=(count + 1, 2), end_point=(count + 2, 5))
     started = time.perf_counter()
-    chunks = chunks_of("lib/a.rb", "class A\n" + "  # note\n" * 150_000 + "  def x\n  end\nend\n")
-    assert time.perf_counter() - started < 3.0  # about 0.3 s; the old list insert took about 14 s
-    assert {c.symbol for c in chunks if c.kind == "method"} == {"A#x"}  # windows of one long method
+    run = chunk._RubyChunker("lib/a.rb", lines).leading(comments, method)
+    assert time.perf_counter() - started < 5.0
+    assert len(run) == count and run[0] is comments[0]
 
 
 def test_the_fingerprint_names_the_ruby_grammar():
