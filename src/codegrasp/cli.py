@@ -26,8 +26,7 @@ def format_index(report: dict) -> str:
         [
             f"repo: {report['repo']}",
             f"index: {report['index']}",
-            "files: "
-            + ", ".join(f"{files[key]} {key}" for key in ("seen", "indexed", "new", "changed", "unchanged", "removed")),
+            "files: " + ", ".join(f"{count} {key}" for key, count in files.items()),
             f"skipped: {_counts(report['skipped'])}",
             f"denied: {_counts(report['denied'])}",
             f"chunks: {chunks['total']} total, {chunks['written']} written",

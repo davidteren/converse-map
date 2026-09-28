@@ -134,7 +134,7 @@ def status(repo: str) -> dict:
             result.update(state="missing", reason=MISSING)
         return result
     try:
-        result["schema_version"] = conn.execute("PRAGMA user_version").fetchone()[0]
+        result["schema_version"] = store.SCHEMA_VERSION  # open_readonly refuses any other version
         result["last_indexed_at"] = store.get_meta(conn, "last_indexed_at")
         result["files_indexed"] = conn.execute("SELECT COUNT(*) FROM files WHERE skip_reason IS NULL").fetchone()[0]
         result["chunks"] = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]

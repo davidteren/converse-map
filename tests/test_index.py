@@ -1,11 +1,10 @@
 import json
-import re
 import sqlite3
 import subprocess
 
 import pytest
 
-from codegrasp import cli, store
+from codegrasp import cli, store, walk
 from conftest import FAKE_SECRET, SECRET_FILES
 
 
@@ -129,10 +128,14 @@ def test_a_run_that_stops_early_exits_1_leaves_incomplete_and_resumes(capsys, sa
         return real_replace(*args, **kwargs)
 
     monkeypatch.setattr(store, "replace_file", failing_replace)
+    paths = walk.list_files(sample_repo)
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
     assert code == 1
-    assert err.startswith("codegrasp: index stopped: OSError: [Errno 28] No space left on device; ")
-    assert re.search(r"; \d+ of \d+ files done; run `codegrasp index` again to resume\n$", err)
+    done = paths.index(calls[1])  # every file listed before the failing one finished
+    assert err == (
+        "codegrasp: index stopped: OSError: [Errno 28] No space left on device; "
+        f"{done} of {len(paths)} files done; run `codegrasp index` again to resume\n"
+    )
     report = json.loads(out)
     assert report["stopped_early"].startswith("OSError")
     assert report["files"]["new"] == 1

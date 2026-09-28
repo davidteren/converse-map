@@ -1,12 +1,8 @@
-from conftest import FIXTURES
+from conftest import FIXTURES, spans
 
 from codegrasp import chunk
 
 GUIDE = (FIXTURES / "sample_repo/docs/guide.md").read_text()
-
-
-def spans(chunks):
-    return [(c.start_line, c.end_line) for c in chunks]
 
 
 def test_a_markdown_file_gives_one_chunk_per_section_with_its_heading_path():

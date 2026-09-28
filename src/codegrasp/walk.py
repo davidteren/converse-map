@@ -155,7 +155,7 @@ def deny_match(path: str) -> tuple[str, str] | None:
 
 def name_skip(path: str) -> str | None:
     """Why the index skips a file by its name alone, or None."""
-    name = path.rsplit("/", 1)[-1]
+    name = os.path.basename(path)
     if name in LOCKFILES:
         return "lockfile"
     if name.endswith((".min.js", ".min.css")):

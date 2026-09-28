@@ -15,6 +15,10 @@ class NetworkBlocked(RuntimeError):
     """Raised when a test reaches for the network."""
 
 
+def spans(chunks) -> list[tuple[int, int]]:
+    return [(c.start_line, c.end_line) for c in chunks]
+
+
 def git(repo: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
 

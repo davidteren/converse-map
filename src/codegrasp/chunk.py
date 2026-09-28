@@ -6,6 +6,7 @@ snippet always matches its line range. `situated_text` adds the path and the
 symbol or section that search reads (F-7: "with the path and the name in the text").
 """
 
+import os
 import re
 from dataclasses import dataclass
 from functools import cache
@@ -89,6 +90,21 @@ def windows(
     return chunks
 
 
+def span_chunks(
+    path: str,
+    lines: list[str],
+    start: int,
+    end: int,
+    kind: str,
+    symbol: str | None = None,
+    heading: str | None = None,
+) -> list[Chunk]:
+    """Lines `start` to `end` as one chunk, or as line windows when they are over the caps."""
+    if over_cap(lines, start, end):
+        return windows(path, lines, start, end, kind, symbol, heading)
+    return [Chunk(path, start, end, kind, symbol, heading, span_text(lines, start, end))]
+
+
 def _heading_title(rest: str | None) -> str:
     return _CLOSING_HASHES.sub("", (rest or "").strip()).strip()
 
@@ -132,10 +148,7 @@ def markdown_chunks(path: str, lines: list[str]) -> list[Chunk]:
     for start, end, heading_path in sections:
         if not any(line.strip() for line in lines[start - 1 : end]):
             continue
-        if over_cap(lines, start, end):
-            chunks.extend(windows(path, lines, start, end, "section", heading=heading_path))
-        else:
-            chunks.append(Chunk(path, start, end, "section", None, heading_path, span_text(lines, start, end)))
+        chunks.extend(span_chunks(path, lines, start, end, "section", heading=heading_path))
     return chunks
 
 
@@ -185,10 +198,7 @@ class _RubyChunker:
         self.chunks: list[Chunk] = []
 
     def emit(self, start: int, end: int, kind: str, symbol: str | None) -> None:
-        if over_cap(self.lines, start, end):
-            self.chunks.extend(windows(self.path, self.lines, start, end, kind, symbol=symbol))
-        else:
-            self.chunks.append(Chunk(self.path, start, end, kind, symbol, None, span_text(self.lines, start, end)))
+        self.chunks.extend(span_chunks(self.path, self.lines, start, end, kind, symbol=symbol))
 
     def flush(self, group: _Group, owner: str | None) -> None:
         if group.start is not None:
@@ -351,7 +361,7 @@ def ruby_chunks(path: str, lines: list[str]) -> list[Chunk]:
 def chunk_file(path: str, text: str) -> list[Chunk]:
     """Split one file by its name: Ruby, Markdown, or line windows for anything else."""
     lines = split_lines(text)
-    name = path.rsplit("/", 1)[-1]
+    name = os.path.basename(path)
     if name in RUBY_NAMES or name.endswith(RUBY_SUFFIXES):
         return ruby_chunks(path, lines)
     if name.endswith(MARKDOWN_SUFFIXES):

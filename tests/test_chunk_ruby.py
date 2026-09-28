@@ -3,7 +3,7 @@ from collections import Counter
 import pytest
 
 from codegrasp import chunk
-from conftest import FIXTURES
+from conftest import FIXTURES, spans
 
 INVOICE = "app/models/invoice.rb"
 HOOKS = "app/models/concerns/billing_hooks.rb"
@@ -85,20 +85,17 @@ def test_each_block_lands_whole_in_its_own_chunk_when_the_cap_is_small(monkeypat
 
 def test_schema_tables_stay_whole_and_foreign_keys_group(monkeypatch):
     monkeypatch.setattr(chunk, "MAX_LINES", 5)
-    spans = [(c.start_line, c.end_line) for c in chunks_of("db/schema.rb")]
-    assert spans == [(1, 1), (4, 8), (10, 14), (16, 17)]
+    assert spans(chunks_of("db/schema.rb")) == [(1, 1), (4, 8), (10, 14), (16, 17)]
 
 
 def test_route_blocks_stay_whole_and_single_routes_group(monkeypatch):
     monkeypatch.setattr(chunk, "MAX_LINES", 5)
-    spans = [(c.start_line, c.end_line) for c in chunks_of("config/routes.rb")]
-    assert spans == [(2, 2), (4, 8), (10, 11)]
+    assert spans(chunks_of("config/routes.rb")) == [(2, 2), (4, 8), (10, 11)]
 
 
 def test_an_oversized_describe_splits_between_its_it_blocks(monkeypatch):
     monkeypatch.setattr(chunk, "MAX_LINES", 5)
-    spans = [(c.start_line, c.end_line) for c in chunks_of("spec/models/invoice_spec.rb")]
-    assert spans == [(1, 1), (5, 8), (10, 13), (16, 20)]
+    assert spans(chunks_of("spec/models/invoice_spec.rb")) == [(1, 1), (5, 8), (10, 13), (16, 20)]
 
 
 def test_a_long_method_splits_into_windows_that_keep_its_symbol(monkeypatch):
@@ -106,7 +103,7 @@ def test_a_long_method_splits_into_windows_that_keep_its_symbol(monkeypatch):
     body = "".join(f"    step_{n}\n" for n in range(10))
     text = f"class Worker\n  def perform\n{body}  end\nend\n"
     methods = [c for c in chunks_of("app/jobs/worker.rb", text) if c.kind == "method"]
-    assert [(c.start_line, c.end_line) for c in methods] == [(2, 6), (7, 11), (12, 13)]
+    assert spans(methods) == [(2, 6), (7, 11), (12, 13)]
     assert {c.symbol for c in methods} == {"Worker#perform"}
 
 
