@@ -23,7 +23,8 @@ TOOL = "tool folder"
 # Gitignore glob syntax. A leading slash, or a slash inside the pattern,
 # anchors it at the repo root. A pattern with only a trailing slash matches a
 # folder name at any depth. Any other pattern matches a file name at any depth.
-# The order here is the report order.
+# Matching ignores letter case, so every pattern is lower case. The order here is
+# the report order.
 DENY = (
     (".env*", SECRET),
     ("*.env", SECRET),
@@ -31,21 +32,29 @@ DENY = (
     ("*.key", SECRET),
     ("*.p12", SECRET),
     ("*.pfx", SECRET),
+    ("*.ppk", SECRET),
     ("id_rsa*", SECRET),
     ("id_ed25519*", SECRET),
+    ("id_ecdsa*", SECRET),
+    ("id_dsa*", SECRET),
     (".npmrc", SECRET),
     (".netrc", SECRET),
     (".pgpass", SECRET),
+    (".git-credentials", SECRET),
+    (".pypirc", SECRET),
     ("*.yml.enc", SECRET),
     ("config/database.yml", SECRET),
+    ("config/application.yml", SECRET),
     ("secrets.yml", SECRET),
     (".htpasswd", SECRET),
     ("*.jks", SECRET),
     ("*.keystore", SECRET),
     ("*.tfvars", SECRET),
+    ("*.tfstate*", SECRET),
     ("*credentials*.json", SECRET),
     ("*service-account*.json", SECRET),
     (".aws/", SECRET),
+    (".ssh/", SECRET),
     (".docker/", SECRET),
     (".bundle/", SECRET),
     ("/vendor/", DEPENDENCY),
@@ -76,6 +85,10 @@ LOCKFILES = frozenset(
 )
 MAX_FILE_BYTES = 1_000_000
 BINARY_SNIFF_BYTES = 8192
+# A longer line marks a minified or generated file. It must not exceed chunk.MAX_CHARS,
+# or that line would make a chunk over the cap.
+MAX_LINE_CHARS = 6000
+NAME_NOT_UTF8 = "name not UTF-8"
 
 
 @dataclass(frozen=True)
@@ -146,9 +159,10 @@ def _glob_matches(pattern: str, path: str) -> bool:
 
 
 def deny_match(path: str) -> tuple[str, str] | None:
-    """The (pattern, category) that denies `path`, or None."""
+    """The (pattern, category) that denies `path`, or None. Letter case does not matter."""
+    lowered = path.lower()  # `.ENV` and `firebaseCredentials.json` are secrets too
     for pattern, category in DENY:
-        if _glob_matches(pattern, path):
+        if _glob_matches(pattern, lowered):
             return pattern, category
     return None
 
@@ -165,6 +179,14 @@ def name_skip(path: str) -> str | None:
     if name.endswith(".svg"):
         return "svg"
     return None
+
+
+def _utf8(path: str) -> bool:
+    try:
+        path.encode("utf-8")
+    except UnicodeEncodeError:  # git listed bytes that are not UTF-8 (possible on Linux)
+        return False
+    return True
 
 
 def _inside(root: Path, full: Path) -> bool:
@@ -199,6 +221,8 @@ def read_file(root: Path, path: str) -> Entry:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         return Entry(path, skip_reason="not UTF-8", sha256=digest)
+    if any(len(line) > MAX_LINE_CHARS for line in text.split("\n")):
+        return Entry(path, skip_reason="line too long", sha256=digest)
     return Entry(path, text=text, sha256=digest)
 
 
@@ -209,7 +233,7 @@ def scan(root: Path, paths: list[str] | None = None) -> Iterator[Entry]:
         if match:
             yield Entry(path, pattern=match[0], category=match[1])
             continue
-        reason = name_skip(path)
+        reason = name_skip(path) if _utf8(path) else NAME_NOT_UTF8
         if reason:
             yield Entry(path, skip_reason=reason)
             continue

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from codegrasp import CodegraspError, walk
+from codegrasp import CodegraspError, chunk, walk
 from conftest import FAKE_SECRET, OUTSIDE_MARKER, SECRET_FILES
 
 README = Path(__file__).parents[1] / "README.md"
@@ -167,6 +167,16 @@ def test_a_subfolder_resolves_to_the_repo_top_level(sample_repo):
         ("home/.aws/credentials", True),
         ("log/development.log", True),
         ("app/models/invoice.rb", False),
+        (".ENV", True),
+        ("certs/SERVER.PEM", True),
+        ("config/firebaseCredentials.json", True),
+        ("deploy/id_ecdsa", True),
+        ("deploy/id_dsa", True),
+        ("home/.ssh/config", True),
+        ("infra/terraform.tfstate.backup", True),
+        ("config/application.yml", True),
+        ("Vendor/bundle/x.rb", True),
+        ("app/models/Invoice.rb", False),
     ],
 )
 def test_the_deny_matcher(path, denied):
@@ -202,3 +212,24 @@ def test_every_deny_pattern_is_listed_in_the_readme():
     readme = README.read_text()
     for pattern, _category in walk.DENY:
         assert f"`{pattern}`" in readme, pattern
+
+
+def test_a_name_that_is_not_utf8_is_skipped_without_a_read(sample_repo):
+    entry = next(walk.scan(sample_repo, ["app/caf\udce9.rb"]))
+    assert entry.skip_reason == walk.NAME_NOT_UTF8
+    assert not entry.vanished  # the walk never looked for the file
+
+
+def test_a_line_over_the_cap_skips_the_file(sample_repo):
+    assert walk.MAX_LINE_CHARS <= chunk.MAX_CHARS  # so no line can make a chunk over the cap
+    (sample_repo / "data").mkdir()
+    (sample_repo / "data/at_cap.json").write_text("x" * walk.MAX_LINE_CHARS + "\n")
+    (sample_repo / "data/over_cap.json").write_text("x" * (walk.MAX_LINE_CHARS + 1) + "\n")
+    at_cap = walk.read_file(sample_repo, "data/at_cap.json")
+    over_cap = walk.read_file(sample_repo, "data/over_cap.json")
+    assert at_cap.skip_reason is None and at_cap.text
+    assert over_cap.skip_reason == "line too long" and over_cap.text is None and over_cap.sha256
+
+
+def test_every_deny_pattern_is_lower_case():
+    assert all(pattern == pattern.lower() for pattern, _ in walk.DENY)  # the matcher lowers the path

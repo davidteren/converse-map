@@ -7,6 +7,7 @@ there are no migrations.
 
 import fcntl
 import sqlite3
+import time
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -52,8 +53,23 @@ def db_path(root: Path) -> Path:
     return root / FOLDER / DB_NAME
 
 
+def check_folder(root: Path) -> None:
+    """Refuse a `.codegrasp` that is a link, holds a link, or is not a folder.
+
+    A repo can commit such links. Following them would read and write outside the repo.
+    """
+    path = folder(root)
+    names = (".gitignore", LOCK_NAME, DB_NAME, f"{DB_NAME}-wal", f"{DB_NAME}-shm")
+    if path.is_symlink() or (path.exists() and not path.is_dir()) or any((path / n).is_symlink() for n in names):
+        raise CodegraspError(
+            f"{path} is a link, holds a link, or is not a folder, and CodeGrasp works only inside the repo; "
+            "delete it and run again"
+        )
+
+
 def ensure_folder(root: Path) -> Path:
     """Create `.codegrasp/` with a `.gitignore` of `*`, so git ignores the whole folder."""
+    check_folder(root)
     path = folder(root)
     path.mkdir(exist_ok=True)
     ignore = path / ".gitignore"
@@ -70,10 +86,10 @@ def run_lock(root: Path) -> Iterator[None]:
     no stale lock behind.
     """
     with open(folder(root) / LOCK_NAME, "a") as handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise CodegraspError(BUSY) from None
+        if not _locked(handle, fcntl.LOCK_EX):
+            time.sleep(0.1)  # a status probe holds a shared lock for a moment
+            if not _locked(handle, fcntl.LOCK_EX):
+                raise CodegraspError(BUSY)
         try:
             yield
         finally:
@@ -87,12 +103,19 @@ def lock_held(root: Path) -> bool:
     except FileNotFoundError:
         return False
     with handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        except BlockingIOError:
+        if not _locked(handle, fcntl.LOCK_SH):
             return True
         fcntl.flock(handle, fcntl.LOCK_UN)
         return False
+
+
+def _locked(handle, mode: int) -> bool:
+    """Take a lock without waiting. False when another process holds a conflicting one."""
+    try:
+        fcntl.flock(handle, mode | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return False
+    return True
 
 
 def _unreadable(path: Path, error: Exception) -> CodegraspError:
@@ -111,14 +134,14 @@ def connect(root: Path) -> sqlite3.Connection:
     path = db_path(root)
     conn = sqlite3.connect(path, isolation_level=None)
     try:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        if version not in (0, SCHEMA_VERSION):
+            raise _wrong_version(path, version)
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA foreign_keys=ON")
         conn.execute("PRAGMA busy_timeout=5000")
-        version = conn.execute("PRAGMA user_version").fetchone()[0]
         if version == 0:
             conn.executescript(_SCHEMA)
-        elif version != SCHEMA_VERSION:
-            raise _wrong_version(path, version)
     except sqlite3.DatabaseError as error:
         conn.close()
         raise _unreadable(path, error) from None
@@ -137,7 +160,10 @@ def open_readonly(root: Path) -> sqlite3.Connection | None:
     path = db_path(root)
     if not path.exists():
         return None
-    conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
+    try:
+        conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
+    except sqlite3.DatabaseError as error:
+        raise _unreadable(path, error) from None
     try:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
     except sqlite3.DatabaseError as error:
@@ -198,7 +224,8 @@ def replace_file(
             rows,
         )
     except BaseException:
-        conn.execute("ROLLBACK")
+        if conn.in_transaction:  # SQLite may have rolled back already, as on a full disk
+            conn.execute("ROLLBACK")
         raise
     conn.execute("COMMIT")
     return len(rows)

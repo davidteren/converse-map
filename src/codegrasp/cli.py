@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import sqlite3
 import sys
 from importlib.metadata import version
 
@@ -110,3 +111,7 @@ def main(argv: list[str] | None = None) -> int:
     except CodegraspError as error:
         print(f"codegrasp: {error.message}", file=sys.stderr)
         return error.exit_code
+    except (OSError, sqlite3.Error) as error:
+        # Bad setup, such as a read-only checkout: nothing ran.
+        print(f"codegrasp: {error}", file=sys.stderr)
+        return 2

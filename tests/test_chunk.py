@@ -1,3 +1,5 @@
+import time
+
 from conftest import FIXTURES, spans
 
 from codegrasp import chunk
@@ -101,3 +103,10 @@ def test_chunk_text_equals_the_file_lines_and_the_situated_text_names_path_and_s
     assert chunk.situated_text(install).startswith(
         "path: docs/guide.md\nsection: Guide > Setup > Install\n\n### Install"
     )
+
+
+def test_a_heading_with_a_long_run_of_spaces_chunks_fast():
+    started = time.perf_counter()
+    chunks = chunk.chunk_file("docs/x.md", "# a" + " " * 50_000 + "b ##\nbody\n")
+    assert time.perf_counter() - started < 1.0  # the old pattern took minutes here
+    assert chunks[0].heading == "a" + " " * 50_000 + "b"

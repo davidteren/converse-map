@@ -63,7 +63,7 @@ The index does not use the network yet. Search (EP-04) adds the embedding step.
 |---|---|
 | 0 | The command ran. `status` exits 0 in every state. |
 | 1 | The index run started and could not finish, for example because the disk is full. The message says how far the run got. Run `codegrasp index` again to finish the work. With `--json`, stdout also holds the counts so far. |
-| 2 | Bad use or bad setup: a folder that is not in a git repo, an index that needs a rebuild, or another index run in progress. Stderr holds one line, `codegrasp: <message>`. A usage error prints the usage line instead. |
+| 2 | Bad use or bad setup: a folder that is not in a git repo, a checkout that CodeGrasp cannot write to, an index that needs a rebuild, or another index run in progress. Stderr holds one line, `codegrasp: <message>`. A usage error prints the usage line instead. |
 
 ## What CodeGrasp never reads and what the index skips
 
@@ -71,11 +71,11 @@ CodeGrasp lists a repo's files with git: tracked files, plus untracked files tha
 
 ### Never read
 
-No lens opens these files, and their contents never appear in any output. The index report only counts them. The patterns follow gitignore rules: a leading slash, or a slash inside a pattern, anchors it at the repo root; a trailing slash means a folder at any depth; any other pattern matches a file name at any depth.
+No lens opens these files, and their contents never appear in any output. The index report only counts them. The patterns follow gitignore rules: a leading slash, or a slash inside a pattern, anchors it at the repo root; a trailing slash means a folder at any depth; any other pattern matches a file name at any depth. Matching ignores letter case, so `.ENV` counts as `.env`.
 
 | Category | Patterns |
 |---|---|
-| Secret | `.env*`, `*.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ed25519*`, `.npmrc`, `.netrc`, `.pgpass`, `*.yml.enc`, `config/database.yml`, `secrets.yml`, `.htpasswd`, `*.jks`, `*.keystore`, `*.tfvars`, `*credentials*.json`, `*service-account*.json`, `.aws/`, `.docker/`, `.bundle/` |
+| Secret | `.env*`, `*.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.ppk`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `id_dsa*`, `.npmrc`, `.netrc`, `.pgpass`, `.git-credentials`, `.pypirc`, `*.yml.enc`, `config/database.yml`, `config/application.yml`, `secrets.yml`, `.htpasswd`, `*.jks`, `*.keystore`, `*.tfvars`, `*.tfstate*`, `*credentials*.json`, `*service-account*.json`, `.aws/`, `.ssh/`, `.docker/`, `.bundle/` |
 | Dependency or build output | `/vendor/`, `/tmp/`, `/log/`, `/coverage/`, `/build/`, `/dist/`, `/public/assets/`, `/public/packs/`, `node_modules/` |
 | Tool folder | `.git/`, `.codegrasp/`, `.ruby-lsp/` |
 
@@ -88,6 +88,8 @@ The index does not split these files into chunks. They are not secret.
 - Lockfiles: `Gemfile.lock`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `uv.lock`, `poetry.lock`, `Cargo.lock`, `composer.lock`.
 - Minified files and source maps (`*.min.js`, `*.min.css`, `*.map`), and SVG images (`*.svg`).
 - Files over 1 MB, binary files (a NUL byte in the first 8 KB), and files that are not UTF-8.
+- Files with a line longer than 6,000 characters. Such a file is almost always minified or generated, and that line would not fit in one chunk.
+- Files whose name is not valid UTF-8, which Linux allows. The report counts them, but the index cannot store them.
 - Symlinks, submodules, and anything else that is not a regular file inside the repo.
 - Files the operating system does not let CodeGrasp read.
 

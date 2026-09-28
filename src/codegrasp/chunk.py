@@ -26,13 +26,9 @@ RUBY_NAMES = frozenset({"Gemfile", "Rakefile"})
 
 # A bare visibility line (`private` on its own) belongs to no chunk.
 VISIBILITY_LINES = frozenset({b"private", b"protected", b"public"})
-# A call that wraps one method definition, as in `private def secret_helper`.
-VISIBILITY_WRAPPERS = frozenset(
-    {"private", "protected", "public", "private_class_method", "public_class_method", "module_function"}
-)
 
 _HEADING = re.compile(r"(#{1,6})(?:[ \t]+(.*))?$")
-_CLOSING_HASHES = re.compile(r"(?:^|[ \t]+)#+[ \t]*$")
+_CLOSING_HASHES = re.compile(r"(?:^|[ \t])#+$")  # on stripped text; `[ \t]+` here was quadratic
 _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 
 
@@ -171,6 +167,17 @@ def _name(node: Node) -> str:
     return node.child_by_field_name("name").text.decode("utf-8", "replace")
 
 
+def _statements(node: Node, body: Node | None) -> list[Node]:
+    """The statements of a class, module, singleton, or block, in order.
+
+    tree-sitter hangs a comment that comes before the first statement, such as the
+    doc comment of the first method, on `node` and not on `body`.
+    """
+    before = body.start_byte if body is not None else node.end_byte
+    hung = [child for child in node.named_children if child.type == "comment" and child.start_byte < before]
+    return hung + (body.named_children if body is not None else [])
+
+
 class _Group:
     """Consecutive statements that will become one `code` chunk."""
 
@@ -222,23 +229,28 @@ class _RubyChunker:
         body = block.child_by_field_name("body") if block is not None else None
         if body is not None and body.named_children:
             group = _Group()
-            for child in body.named_children:
+            group.add(_start(node), _start(block))  # the call's own lines, through `do`
+            for child in _statements(block, body):
                 self.add(group, child, owner)
             self.flush(group, owner)
         else:
             self.emit(_start(node), _end(node), "code", owner)
 
     def definition(self, node: Node) -> Node | None:
-        """The method a statement defines, when the statement is a method chunk."""
+        """The method a statement defines, when the statement is a method chunk.
+
+        A call with no block around one method, such as `private def x` or `memoize def x`,
+        puts no block between the method and its class, so the method is still a chunk.
+        """
+        # ponytail: a `def` inside `if`/`unless` at class level stays in a code chunk, so its
+        # text is indexed without its own symbol. Descend into conditionals if search misses them.
         if node.type in ("method", "singleton_method"):
             return node
         if node.type == "call" and node.child_by_field_name("block") is None:
-            called = node.child_by_field_name("method")
             arguments = node.child_by_field_name("arguments")
-            if called is not None and arguments is not None and called.text.decode() in VISIBILITY_WRAPPERS:
-                inner = arguments.named_children
-                if len(inner) == 1 and inner[0].type in ("method", "singleton_method"):
-                    return inner[0]
+            inner = arguments.named_children if arguments is not None else []
+            if len(inner) == 1 and inner[0].type in ("method", "singleton_method"):
+                return inner[0]
         return None
 
     def own_line(self, comment: Node) -> bool:
@@ -291,8 +303,7 @@ class _RubyChunker:
             comments = []
             if node.type == "singleton_class":
                 self.flush(group, owner)
-                inner = node.child_by_field_name("body")
-                self.body(inner.named_children if inner is not None else [], owner, singleton=True)
+                self.body(_statements(node, node.child_by_field_name("body")), owner, singleton=True)
             elif node.type == "identifier" and node.text in VISIBILITY_LINES:
                 continue  # a bare `private` line belongs to no chunk
             else:
@@ -305,8 +316,7 @@ class _RubyChunker:
         """A class or module: a head chunk for its leading statements, then its body."""
         parts = _name(node).removeprefix("::").split("::")
         qualified = "::".join(([owner] if owner else []) + parts)
-        body = node.child_by_field_name("body")
-        statements = body.named_children if body is not None else []
+        statements = _statements(node, node.child_by_field_name("body"))
 
         stop = next(
             (

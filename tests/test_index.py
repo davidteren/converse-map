@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 import subprocess
 
@@ -259,3 +260,76 @@ def test_a_subfolder_resolves_to_the_repo_top_level(capsys, sample_repo):
     report = index_json(capsys, sample_repo / "app/models")
     assert report["repo"] == str(sample_repo.resolve())
     assert (sample_repo / ".codegrasp/index.sqlite").is_file()
+
+
+def test_a_name_that_is_not_utf8_is_counted_and_the_run_finishes(capsys, sample_repo, monkeypatch):
+    real_list = walk.list_files
+    monkeypatch.setattr(walk, "list_files", lambda root: real_list(root) + ["caf\udce9.rb", "caf\udce9.svg"])
+    report = index_json(capsys, sample_repo)
+    assert report["skipped"][walk.NAME_NOT_UTF8] == 2
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+def test_a_failed_last_write_exits_1_and_leaves_incomplete(capsys, sample_repo, monkeypatch):
+    real_set = store.set_meta
+
+    def failing_set(conn, key, value):
+        if key == "last_indexed_at":
+            raise sqlite3.OperationalError("disk I/O error")
+        real_set(conn, key, value)
+
+    monkeypatch.setattr(store, "set_meta", failing_set)
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 1 and out == ""
+    assert err.startswith("codegrasp: index stopped: OperationalError: disk I/O error; ")
+    monkeypatch.setattr(store, "set_meta", real_set)
+    assert status_json(capsys, sample_repo)["state"] == "incomplete"
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores file modes")
+def test_a_read_only_checkout_is_bad_setup_with_one_line(capsys, sample_repo):
+    sample_repo.chmod(0o555)
+    try:
+        code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    finally:
+        sample_repo.chmod(0o755)
+    assert code == 2 and out == ""
+    assert err.startswith("codegrasp: [Errno 13] Permission denied") and err.count("\n") == 1
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores file modes")
+def test_status_reports_needs_rebuild_when_the_index_cannot_be_opened(capsys, sample_repo):
+    index_json(capsys, sample_repo)
+    path = sample_repo / ".codegrasp/index.sqlite"
+    path.chmod(0)
+    try:
+        report = status_json(capsys, sample_repo)
+    finally:
+        path.chmod(0o644)
+    assert report["state"] == "needs_rebuild"
+    assert "codegrasp index --rebuild" in report["reason"]
+
+
+@pytest.mark.parametrize("plant", ["folder", "file"])
+def test_a_linked_index_folder_is_refused_and_nothing_is_written_outside(capsys, sample_repo, tmp_path, plant):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    if plant == "folder":
+        (sample_repo / ".codegrasp").symlink_to(outside)
+    else:
+        (sample_repo / ".codegrasp").mkdir()
+        (sample_repo / ".codegrasp/index.sqlite").symlink_to(outside / "other.sqlite")
+    for command in ("index", "status"):
+        code, out, err = run_cli(capsys, command, "--repo", str(sample_repo))
+        assert code == 2 and out == ""
+        assert "is a link, holds a link, or is not a folder" in err
+    assert list(outside.iterdir()) == []
+
+
+def test_status_reports_indexing_when_a_run_starts_between_its_checks(capsys, sample_repo, monkeypatch):
+    index_json(capsys, sample_repo)
+    with db(sample_repo) as conn:
+        conn.execute("UPDATE meta SET value = 'running' WHERE key = 'run_state'")
+    probes = iter([False, True])  # no run at the first probe, a run at the second
+    monkeypatch.setattr(store, "lock_held", lambda root: next(probes))
+    assert status_json(capsys, sample_repo)["state"] == "indexing"

@@ -168,7 +168,7 @@ Every command prints plain text by default, with no color and no layout that dep
 - CodeGrasp writes nothing outside `.codegrasp/`. Inside it live the index, its `.gitignore`, the run lock, and SQLite's `-wal` and `-shm` files.
 - The default language server, Solargraph, creates nothing in the target repo. A server the person names with `--lsp-command` may create its own folder (Ruby LSP creates `.ruby-lsp/`, which ignores itself).
 - The index is a cache. A schema change or a model change needs `codegrasp index --rebuild`. There are no migrations. `search` and `status` never change the index. Their read-only open may create SQLite's `-wal` and `-shm` files.
-- One deny list lives in the walk module. The index, exact search, and symbol lookup all use it. A file on the deny list is never opened by any lens, and its contents never appear in any output. The index report counts denied files by category. The README table "What CodeGrasp never reads" is the exact statement of the list.
+- One deny list lives in the walk module. The index, exact search, and symbol lookup all use it. A file on the deny list is never opened by any lens, and its contents never appear in any output. The index report counts denied files by category. Matching ignores letter case. The README table "What CodeGrasp never reads" is the exact statement of the list.
 
 ### Secrets and money
 

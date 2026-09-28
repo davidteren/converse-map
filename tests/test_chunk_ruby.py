@@ -85,17 +85,17 @@ def test_each_block_lands_whole_in_its_own_chunk_when_the_cap_is_small(monkeypat
 
 def test_schema_tables_stay_whole_and_foreign_keys_group(monkeypatch):
     monkeypatch.setattr(chunk, "MAX_LINES", 5)
-    assert spans(chunks_of("db/schema.rb")) == [(1, 1), (4, 8), (10, 14), (16, 17)]
+    assert spans(chunks_of("db/schema.rb")) == [(1, 1), (3, 3), (4, 8), (10, 14), (16, 17)]
 
 
 def test_route_blocks_stay_whole_and_single_routes_group(monkeypatch):
     monkeypatch.setattr(chunk, "MAX_LINES", 5)
-    assert spans(chunks_of("config/routes.rb")) == [(2, 2), (4, 8), (10, 11)]
+    assert spans(chunks_of("config/routes.rb")) == [(1, 2), (4, 8), (10, 11)]
 
 
 def test_an_oversized_describe_splits_between_its_it_blocks(monkeypatch):
     monkeypatch.setattr(chunk, "MAX_LINES", 5)
-    assert spans(chunks_of("spec/models/invoice_spec.rb")) == [(1, 1), (5, 8), (10, 13), (16, 20)]
+    assert spans(chunks_of("spec/models/invoice_spec.rb")) == [(1, 1), (3, 3), (4, 8), (10, 13), (16, 20)]
 
 
 def test_a_long_method_splits_into_windows_that_keep_its_symbol(monkeypatch):
@@ -145,8 +145,11 @@ def test_ruby_is_chosen_by_extension_and_by_name():
     assert chunks_of("lib/tasks/billing.rake", "task :bill do\n  puts 1\nend\n")[0].kind == "code"
 
 
-@pytest.mark.parametrize("path", [INVOICE, HOOKS])
-def test_every_non_blank_line_lies_in_exactly_one_chunk(path):
+@pytest.mark.parametrize("cap", [None, 5])
+@pytest.mark.parametrize("path", [INVOICE, HOOKS, "db/schema.rb", "config/routes.rb", "spec/models/invoice_spec.rb"])
+def test_every_non_blank_line_lies_in_exactly_one_chunk(path, cap, monkeypatch):
+    if cap:
+        monkeypatch.setattr(chunk, "MAX_LINES", cap)
     counts = Counter(covered(chunks_of(path)))
     allowed = {"end", "private", "protected", "public", "class << self", "module Billing"}
     for number, line in enumerate(load(path).split("\n"), 1):
@@ -156,3 +159,27 @@ def test_every_non_blank_line_lies_in_exactly_one_chunk(path):
             assert counts[number] <= 1, (number, line)
         else:
             assert counts[number] == 1, (number, line)
+
+
+@pytest.mark.parametrize(
+    ("text", "symbol"),
+    [
+        ("class ChargeCard\n  # Charges once.\n  def call\n    :ok\n  end\nend\n", "ChargeCard#call"),
+        ("class A\n  class << self\n    # Builds one.\n    def build\n    end\n  end\nend\n", "A.build"),
+    ],
+)
+def test_a_doc_comment_before_the_first_method_stays_with_it(text, symbol):
+    method = next(c for c in chunks_of("lib/x.rb", text) if c.kind == "method")
+    assert method.symbol == symbol
+    assert method.text.lstrip().startswith("#")
+
+
+def test_a_doc_comment_at_the_top_of_an_oversized_block_is_kept(monkeypatch):
+    monkeypatch.setattr(chunk, "MAX_LINES", 3)
+    text = "describe X do\n  # the happy path\n  it 'a' do\n    1\n  end\n  it 'b' do\n    2\n  end\nend\n"
+    assert "# the happy path" in "\n".join(c.text for c in chunks_of("spec/x_spec.rb", text))
+
+
+def test_any_call_around_one_method_keeps_it_a_method_chunk():
+    text = "class A\n  memoize def total\n    1\n  end\nend\n"
+    assert [c.symbol for c in chunks_of("lib/a.rb", text) if c.kind == "method"] == ["A#total"]

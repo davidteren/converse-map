@@ -59,14 +59,14 @@ def _run(conn: sqlite3.Connection, root, started: float) -> dict:
             "stopped_early": stopped_early,
         }
 
-    store.set_meta(conn, "run_state", "running")
-    if store.get_meta(conn, "created_at") is None:
-        store.set_meta(conn, "created_at", _now())
-    stored = store.stored_files(conn)
     paths = walk.list_files(root)
     present: set[str] = set()
     done = 0
     try:
+        store.set_meta(conn, "run_state", "running")
+        if store.get_meta(conn, "created_at") is None:
+            store.set_meta(conn, "created_at", _now())
+        stored = store.stored_files(conn)
         for entry in walk.scan(root, paths):
             files["seen"] += 1
             if entry.category:
@@ -76,7 +76,9 @@ def _run(conn: sqlite3.Connection, root, started: float) -> dict:
             elif entry.skip_reason:
                 present.add(entry.path)
                 skipped[entry.skip_reason] += 1
-                if stored.get(entry.path) != (entry.sha256, entry.skip_reason):
+                # SQLite cannot store a name that is not UTF-8, so that file is only counted.
+                storable = entry.skip_reason != walk.NAME_NOT_UTF8
+                if storable and stored.get(entry.path) != (entry.sha256, entry.skip_reason):
                     store.replace_file(conn, entry.path, entry.sha256, entry.skip_reason, [])
             else:
                 present.add(entry.path)
@@ -92,6 +94,8 @@ def _run(conn: sqlite3.Connection, root, started: float) -> dict:
         for path in sorted(stored.keys() - present):
             store.remove_file(conn, path)
             files["removed"] += 1
+        store.set_meta(conn, "last_indexed_at", _now())
+        store.set_meta(conn, "run_state", "complete")
     except (OSError, sqlite3.Error) as error:
         reason = f"{type(error).__name__}: {error}"
         raise CodegraspError(
@@ -100,8 +104,6 @@ def _run(conn: sqlite3.Connection, root, started: float) -> dict:
             exit_code=1,
             report=report(reason),
         ) from error
-    store.set_meta(conn, "last_indexed_at", _now())
-    store.set_meta(conn, "run_state", "complete")
     return report(None)
 
 
@@ -120,6 +122,7 @@ def status(repo: str) -> dict:
         "skipped": {},
         "lenses": [],
     }
+    store.check_folder(root)
     indexing = store.lock_held(root)
     if indexing:
         result.update(state="indexing", reason=INDEXING)
@@ -145,7 +148,10 @@ def status(repo: str) -> dict:
             ).fetchall()
         )
         if not indexing and store.get_meta(conn, "run_state") == "running":
-            result.update(state="incomplete", reason=INCOMPLETE)
+            if store.lock_held(root):  # a run started after the first probe
+                result.update(state="indexing", reason=INDEXING)
+            else:
+                result.update(state="incomplete", reason=INCOMPLETE)
     finally:
         conn.close()
     return result

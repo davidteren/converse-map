@@ -1,4 +1,6 @@
+import fcntl
 import sqlite3
+import threading
 
 import pytest
 
@@ -8,6 +10,14 @@ from codegrasp.chunk import Chunk
 
 def chunks_for(path, count, marker="v1"):
     return [Chunk(path, n, n, "code", None, None, f"{marker} line {n}") for n in range(1, count + 1)]
+
+
+class FullDisk(sqlite3.Connection):
+    """A connection whose chunk insert fails as a full disk does: SQLite rolls back first."""
+
+    def executemany(self, sql, rows):
+        self.execute("ROLLBACK")
+        raise sqlite3.OperationalError("database or disk is full")
 
 
 def chunk_rows(conn, path):
@@ -91,6 +101,8 @@ def test_another_schema_version_needs_a_rebuild(tmp_path):
         store.connect(tmp_path)
     assert raised.value.exit_code == 2
     assert "codegrasp index --rebuild" in raised.value.message
+    with sqlite3.connect(tmp_path / ".codegrasp/index.sqlite") as other:
+        assert other.execute("PRAGMA journal_mode").fetchone()[0] == "delete"  # refused, so unchanged
     store.delete_index(tmp_path)
     fresh = store.connect(tmp_path)
     assert fresh.execute("PRAGMA user_version").fetchone()[0] == store.SCHEMA_VERSION
@@ -138,3 +150,22 @@ def test_a_read_only_open_cannot_write(conn, tmp_path):
         reader.execute("DELETE FROM files")
     assert reader.execute("SELECT COUNT(*) FROM chunks").fetchone()[0] == 1
     reader.close()
+
+
+def test_a_status_probe_does_not_make_a_run_busy(tmp_path):
+    store.ensure_folder(tmp_path)
+    probe = open(tmp_path / ".codegrasp" / store.LOCK_NAME, "a")
+    fcntl.flock(probe, fcntl.LOCK_SH)  # what the status probe holds for a moment
+    threading.Timer(0.02, probe.close).start()
+    with store.run_lock(tmp_path):
+        pass
+
+
+def test_a_write_that_sqlite_rolled_back_keeps_its_own_error(tmp_path):
+    store.ensure_folder(tmp_path)
+    store.connect(tmp_path).close()
+    conn = sqlite3.connect(tmp_path / ".codegrasp/index.sqlite", isolation_level=None, factory=FullDisk)
+    with pytest.raises(sqlite3.OperationalError, match="database or disk is full"):
+        store.replace_file(conn, "a.rb", "sha", None, chunks_for("a.rb", 1))
+    assert not conn.in_transaction
+    conn.close()
