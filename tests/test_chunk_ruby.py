@@ -183,3 +183,35 @@ def test_a_doc_comment_at_the_top_of_an_oversized_block_is_kept(monkeypatch):
 def test_any_call_around_one_method_keeps_it_a_method_chunk():
     text = "class A\n  memoize def total\n    1\n  end\nend\n"
     assert [c.symbol for c in chunks_of("lib/a.rb", text) if c.kind == "method"] == ["A#total"]
+
+
+@pytest.mark.parametrize("magic", ["# frozen_string_literal: true", "# -*- coding: utf-8 -*-", "# typed: strict"])
+def test_a_magic_comment_belongs_to_no_chunk(magic):
+    chunks = chunks_of("lib/a.rb", f"{magic}\n\nclass A\n  def x\n  end\nend\n")
+    assert all(magic not in c.text for c in chunks)
+    assert [c.symbol for c in chunks] == ["A#x"]
+
+
+def test_a_file_of_only_a_magic_comment_still_gives_a_chunk():
+    assert len(chunks_of("lib/a.rb", "# frozen_string_literal: true\n")) == 1
+
+
+def test_an_empty_two_line_class_gets_its_own_chunk():
+    text = "class PaymentError < StandardError\nend\n\nclass B\n  def x\n  end\nend\n"
+    assert layout(chunks_of("lib/errors.rb", text))[0] == ("class", 1, 2, "PaymentError")
+
+
+def test_an_oversized_statement_with_no_block_becomes_code_windows(monkeypatch):
+    monkeypatch.setattr(chunk, "MAX_LINES", 5)
+    text = "class A\n  X = [\n" + "    1,\n" * 8 + "  ]\nend\n"
+    assert layout(chunks_of("lib/a.rb", text)) == [("code", 2, 6, "A"), ("code", 7, 11, "A")]
+
+
+def test_a_comment_after_a_blank_line_is_not_the_methods_doc():
+    text = "class A\n  # detached\n\n  def x\n  end\nend\n"
+    assert layout(chunks_of("lib/a.rb", text)) == [("class", 1, 2, "A"), ("method", 4, 5, "A#x")]
+
+
+def test_a_comment_after_the_last_statement_is_kept():
+    text = "class A\n  def x\n  end\n  # trailing note\nend\n"
+    assert layout(chunks_of("lib/a.rb", text)) == [("method", 2, 3, "A#x"), ("code", 4, 4, "A")]

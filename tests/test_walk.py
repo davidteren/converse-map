@@ -233,3 +233,18 @@ def test_a_line_over_the_cap_skips_the_file(sample_repo):
 
 def test_every_deny_pattern_is_lower_case():
     assert all(pattern == pattern.lower() for pattern, _ in walk.DENY)  # the matcher lowers the path
+
+
+@pytest.mark.parametrize(
+    ("path", "reason"),
+    [
+        ("app/assets/app.min.js", "minified"),
+        ("app/assets/app.min.css", "minified"),
+        ("app/assets/app.js.map", "source map"),
+        ("app/assets/images/logo.svg", "svg"),
+        ("yarn.lock", "lockfile"),
+        ("app/assets/app.js", None),
+    ],
+)
+def test_the_name_skip_rules(path, reason):
+    assert walk.name_skip(path) == reason

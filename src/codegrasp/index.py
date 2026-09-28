@@ -24,6 +24,7 @@ def run(repo: str, rebuild: bool = False) -> dict:
     """Walk the repo, chunk new and changed files, and store them. Returns the report."""
     started = time.perf_counter()
     root = walk.repo_root(repo)
+    paths = walk.list_files(root)
     # EP-04 adds its key check here, before `.codegrasp/` exists, so a run that
     # cannot start leaves nothing behind.
     store.ensure_folder(root)
@@ -32,12 +33,12 @@ def run(repo: str, rebuild: bool = False) -> dict:
             store.delete_index(root)
         conn = store.connect(root)
         try:
-            return _run(conn, root, started)
+            return _run(conn, root, paths, started)
         finally:
             conn.close()
 
 
-def _run(conn: sqlite3.Connection, root, started: float) -> dict:
+def _run(conn: sqlite3.Connection, root, paths: list[str], started: float) -> dict:
     files = dict.fromkeys(("seen", "indexed", "new", "changed", "unchanged", "removed"), 0)
     skipped: Counter = Counter()
     denied: Counter = Counter()
@@ -59,7 +60,6 @@ def _run(conn: sqlite3.Connection, root, started: float) -> dict:
             "stopped_early": stopped_early,
         }
 
-    paths = walk.list_files(root)
     present: set[str] = set()
     done = 0
     try:
@@ -128,7 +128,7 @@ def status(repo: str) -> dict:
         result.update(state="indexing", reason=INDEXING)
     try:
         conn = store.open_readonly(root)
-    except CodegraspError as error:
+    except store.NeedsRebuild as error:
         if not indexing:
             result.update(state="needs_rebuild", reason=error.message)
         return result
@@ -147,7 +147,8 @@ def status(repo: str) -> dict:
                 "GROUP BY skip_reason ORDER BY skip_reason"
             ).fetchall()
         )
-        if not indexing and store.get_meta(conn, "run_state") == "running":
+        # `ready` needs a run that finished. A run that died before its first write left no state.
+        if not indexing and store.get_meta(conn, "run_state") != "complete":
             if store.lock_held(root):  # a run started after the first probe
                 result.update(state="indexing", reason=INDEXING)
             else:

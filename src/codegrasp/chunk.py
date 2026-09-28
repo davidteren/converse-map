@@ -16,6 +16,9 @@ from tree_sitter import Language, Node, Parser
 
 # NOTE: starting caps, set before any search results existed. Tune them by
 # measuring search on real repos, never on the F-21 comparison questions.
+# A change to a cap or a chunk rule must bump store.SCHEMA_VERSION: the index
+# never re-chunks a file whose content did not change, so status must report
+# needs_rebuild.
 MAX_LINES = 120
 MAX_CHARS = 6000
 WINDOW_LINES = 60
@@ -27,6 +30,11 @@ RUBY_NAMES = frozenset({"Gemfile", "Rakefile"})
 # A bare visibility line (`private` on its own) belongs to no chunk.
 VISIBILITY_LINES = frozenset({b"private", b"protected", b"public"})
 
+# A file-level magic comment, such as `# frozen_string_literal: true`, belongs to no chunk.
+_MAGIC = re.compile(
+    rb"#\s*(?:-\*-\s*)?(?:frozen_string_literal|encoding|coding|typed|warn_indent|shareable_constant_value)\s*:",
+    re.IGNORECASE,
+)
 _HEADING = re.compile(r"(#{1,6})(?:[ \t]+(.*))?$")
 _CLOSING_HASHES = re.compile(r"(?:^|[ \t])#+$")  # on stripped text; `[ \t]+` here was quadratic
 _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
@@ -282,6 +290,8 @@ class _RubyChunker:
         comments: list[Node] = []
         for node in statements:
             if node.type == "comment":
+                if owner is None and _MAGIC.match(node.text):
+                    continue
                 comments.append(node)
                 continue
             method = self.definition(node)
@@ -330,9 +340,9 @@ class _RubyChunker:
             comments_above = [s for s in statements[:stop] if s.type == "comment"]
             stop -= len(self.leading(comments_above, statements[stop]))
 
-        if _end(node) == _start(node):
-            # A one-line class, such as `class PaymentError < StandardError; end`, is a
-            # complete definition: one head chunk, and nothing else on its line.
+        if not statements or _end(node) == _start(node):
+            # An empty or one-line class, such as `class PaymentError < StandardError; end`,
+            # is a complete definition: one head chunk for all of it.
             self.emit(start, _end(node), node.type, qualified)
             return
 

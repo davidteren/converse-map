@@ -25,12 +25,16 @@ BUSY = (
     "call status to see when it ends"
 )
 
+class NeedsRebuild(CodegraspError):
+    """The index file is from another schema version, or it is not a readable index."""
+
+
 _SCHEMA = f"""
 BEGIN;
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE files (path TEXT PRIMARY KEY, sha256 TEXT, skip_reason TEXT);
 CREATE TABLE chunks (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     path TEXT NOT NULL REFERENCES files(path) ON DELETE CASCADE,
     start_line INTEGER NOT NULL,
     end_line INTEGER NOT NULL,
@@ -118,21 +122,36 @@ def _locked(handle, mode: int) -> bool:
     return True
 
 
-def _unreadable(path: Path, error: Exception) -> CodegraspError:
-    return CodegraspError(f"{path} is not a readable index ({error}); {REBUILD}")
+def _unreadable(path: Path, error: Exception) -> NeedsRebuild:
+    return NeedsRebuild(f"{path} is not a readable index ({error}); {REBUILD}")
 
 
-def _wrong_version(path: Path, version: int) -> CodegraspError:
-    return CodegraspError(
+def _wrong_version(path: Path, version: int) -> NeedsRebuild:
+    if version > SCHEMA_VERSION:
+        return NeedsRebuild(
+            f"the index at {path} has schema version {version}, from a newer CodeGrasp than this one "
+            f"(version {SCHEMA_VERSION}); update CodeGrasp, or {REBUILD} to replace that index"
+        )
+    return NeedsRebuild(
         f"the index at {path} has schema version {version}, and this CodeGrasp reads "
         f"version {SCHEMA_VERSION}; {REBUILD}"
     )
 
 
+def _open_error(path: Path, error: sqlite3.DatabaseError) -> CodegraspError:
+    """A broken or foreign file needs a rebuild. A disk, permission, or lock problem does not."""
+    if isinstance(error, sqlite3.OperationalError):
+        return CodegraspError(f"cannot open the index at {path}: {error}")
+    return _unreadable(path, error)
+
+
 def connect(root: Path) -> sqlite3.Connection:
     """Open the index for writing. A new file gets schema version 1."""
     path = db_path(root)
-    conn = sqlite3.connect(path, isolation_level=None)
+    try:
+        conn = sqlite3.connect(path, isolation_level=None)
+    except sqlite3.DatabaseError as error:
+        raise _open_error(path, error) from None
     try:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         if version not in (0, SCHEMA_VERSION):
@@ -144,7 +163,7 @@ def connect(root: Path) -> sqlite3.Connection:
             conn.executescript(_SCHEMA)
     except sqlite3.DatabaseError as error:
         conn.close()
-        raise _unreadable(path, error) from None
+        raise _open_error(path, error) from None
     except CodegraspError:
         conn.close()
         raise
@@ -163,12 +182,12 @@ def open_readonly(root: Path) -> sqlite3.Connection | None:
     try:
         conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
     except sqlite3.DatabaseError as error:
-        raise _unreadable(path, error) from None
+        raise _open_error(path, error) from None
     try:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
     except sqlite3.DatabaseError as error:
         conn.close()
-        raise _unreadable(path, error) from None
+        raise _open_error(path, error) from None
     if version != SCHEMA_VERSION:
         conn.close()
         raise _wrong_version(path, version)

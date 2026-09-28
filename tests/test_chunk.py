@@ -110,3 +110,17 @@ def test_a_heading_with_a_long_run_of_spaces_chunks_fast():
     chunks = chunk.chunk_file("docs/x.md", "# a" + " " * 50_000 + "b ##\nbody\n")
     assert time.perf_counter() - started < 1.0  # the old pattern took minutes here
     assert chunks[0].heading == "a" + " " * 50_000 + "b"
+
+
+def test_split_lines_counts_a_last_line_with_no_newline_and_drops_carriage_returns():
+    assert chunk.split_lines("a\nb") == ["a", "b"]
+    assert chunk.split_lines("a\r\nb\r\n") == ["a", "b"]
+
+
+def test_a_window_of_only_blank_lines_is_dropped():
+    assert spans(chunk.chunk_file("notes.txt", "a\n" + "\n" * 120 + "b\n")) == [(1, 60), (121, 122)]
+
+
+def test_the_situated_text_of_a_method_names_its_symbol():
+    method = next(c for c in chunk.chunk_file("app/models/invoice.rb", (FIXTURES / "sample_repo/app/models/invoice.rb").read_text()) if c.kind == "method")
+    assert chunk.situated_text(method).startswith("path: app/models/invoice.rb\nsymbol: Billing::Invoice#total\n\n")

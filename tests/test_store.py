@@ -1,6 +1,5 @@
 import fcntl
 import sqlite3
-import threading
 
 import pytest
 
@@ -152,11 +151,11 @@ def test_a_read_only_open_cannot_write(conn, tmp_path):
     reader.close()
 
 
-def test_a_status_probe_does_not_make_a_run_busy(tmp_path):
+def test_a_status_probe_does_not_make_a_run_busy(tmp_path, monkeypatch):
     store.ensure_folder(tmp_path)
     probe = open(tmp_path / ".codegrasp" / store.LOCK_NAME, "a")
     fcntl.flock(probe, fcntl.LOCK_SH)  # what the status probe holds for a moment
-    threading.Timer(0.02, probe.close).start()
+    monkeypatch.setattr(store.time, "sleep", lambda seconds: probe.close())  # the probe ends
     with store.run_lock(tmp_path):
         pass
 
@@ -169,3 +168,19 @@ def test_a_write_that_sqlite_rolled_back_keeps_its_own_error(tmp_path):
         store.replace_file(conn, "a.rb", "sha", None, chunks_for("a.rb", 1))
     assert not conn.in_transaction
     conn.close()
+
+
+def test_a_newer_index_says_to_update_codegrasp(tmp_path):
+    store.ensure_folder(tmp_path)
+    with sqlite3.connect(tmp_path / ".codegrasp/index.sqlite") as other:
+        other.execute(f"PRAGMA user_version = {store.SCHEMA_VERSION + 1}")
+    with pytest.raises(store.NeedsRebuild, match="from a newer CodeGrasp than this one"):
+        store.connect(tmp_path)
+
+
+def test_chunk_ids_are_never_reused(conn):
+    store.replace_file(conn, "a.rb", "sha-a", None, chunks_for("a.rb", 3))
+    first = max(row[0] for row in chunk_rows(conn, "a.rb"))
+    store.remove_file(conn, "a.rb")
+    store.replace_file(conn, "b.rb", "sha-b", None, chunks_for("b.rb", 1))
+    assert chunk_rows(conn, "b.rb")[0][0] > first

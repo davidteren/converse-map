@@ -298,16 +298,17 @@ def test_a_read_only_checkout_is_bad_setup_with_one_line(capsys, sample_repo):
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root ignores file modes")
-def test_status_reports_needs_rebuild_when_the_index_cannot_be_opened(capsys, sample_repo):
+def test_an_index_that_cannot_be_opened_is_bad_setup_not_a_rebuild(capsys, sample_repo):
     index_json(capsys, sample_repo)
     path = sample_repo / ".codegrasp/index.sqlite"
     path.chmod(0)
     try:
-        report = status_json(capsys, sample_repo)
+        results = [run_cli(capsys, command, "--repo", str(sample_repo)) for command in ("status", "index")]
     finally:
         path.chmod(0o644)
-    assert report["state"] == "needs_rebuild"
-    assert "codegrasp index --rebuild" in report["reason"]
+    for code, out, err in results:
+        assert code == 2 and out == ""
+        assert err.startswith("codegrasp: cannot open the index at ") and "--rebuild" not in err
 
 
 @pytest.mark.parametrize("plant", ["folder", "file"])
@@ -333,3 +334,44 @@ def test_status_reports_indexing_when_a_run_starts_between_its_checks(capsys, sa
     probes = iter([False, True])  # no run at the first probe, a run at the second
     monkeypatch.setattr(store, "lock_held", lambda root: next(probes))
     assert status_json(capsys, sample_repo)["state"] == "indexing"
+
+
+def test_an_index_whose_run_never_wrote_its_state_is_incomplete(capsys, sample_repo):
+    store.ensure_folder(sample_repo)
+    store.connect(sample_repo).close()  # the schema exists, and no run finished
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "incomplete"
+
+
+def test_a_failed_git_listing_leaves_nothing_behind(capsys, sample_repo, monkeypatch):
+    real_git = walk._git
+
+    def git(args, cwd):
+        if args[0] == "ls-files":
+            return subprocess.CompletedProcess(args, 128, b"", b"fatal: index file corrupt\n")
+        return real_git(args, cwd)
+
+    monkeypatch.setattr(walk, "_git", git)
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and out == ""
+    assert err == f"codegrasp: git could not list the files in {sample_repo.resolve()}: fatal: index file corrupt\n"
+    assert not (sample_repo / ".codegrasp").exists()
+
+
+def test_a_file_that_vanishes_after_the_listing_is_removed(capsys, sample_repo, monkeypatch):
+    index_json(capsys, sample_repo)
+    listed = walk.list_files(sample_repo)
+    (sample_repo / "docs/guide.md").unlink()
+    monkeypatch.setattr(walk, "list_files", lambda root: listed)  # the listing still names it
+    report = index_json(capsys, sample_repo)
+    assert report["files"]["removed"] == 1
+    assert "docs/guide.md" not in chunk_ids(sample_repo).values()
+
+
+def test_status_text_when_ready_prints_the_counts(capsys, sample_repo):
+    run_report = index_json(capsys, sample_repo)
+    code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
+    assert code == 0
+    labels = [line.split(":", 1)[0] for line in out.splitlines()]
+    assert labels == ["state", "repo", "index", "schema version", "last indexed", "files indexed", "chunks", "skipped"]
+    assert f"chunks: {run_report['chunks']['total']}\n" in out
