@@ -37,6 +37,7 @@ This is not a Rails app. It does not own an application database.
 | [docs/PRD.md](docs/PRD.md) | What is scheduled, feature by feature |
 | [docs/EPICS.md](docs/EPICS.md) | The work, in epics and stories |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | The order to build it |
+| [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md) | The Phase 1 plans, in build order, and the decisions they share |
 | [AGENTS.md](AGENTS.md) | How any agent must work in this repo |
 | [STATUS.md](STATUS.md) | Where the work stands |
 
