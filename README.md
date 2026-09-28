@@ -36,7 +36,7 @@ codegrasp index
 codegrasp status
 ```
 
-The index is one SQLite file, `.codegrasp/index.sqlite`, at the top of the repo. The folder holds a `.gitignore` of `*`, so git ignores it, and CodeGrasp writes nothing else in the repo. A later run splits only new and changed files again, and it drops files that are gone. To start from scratch, delete the `.codegrasp/` folder and run `codegrasp index` again.
+The index is one SQLite file, `.codegrasp/index.sqlite`, at the top of the repo. The folder holds a `.gitignore` of `*`, so git ignores it (CodeGrasp restores that file when it is missing or changed), and CodeGrasp writes nothing else in the repo. A later run splits only new and changed files again, and it drops files that are gone. To start from scratch, delete the `.codegrasp/` folder and run `codegrasp index` again.
 
 The index does not use the network yet. Search (EP-04) adds the embedding step.
 

@@ -79,7 +79,8 @@ def ensure_folder(root: Path) -> Path:
     try:
         path.mkdir(exist_ok=True)
         ignore = path / ".gitignore"
-        if not ignore.exists():
+        # CodeGrasp's own file: restore it when it is missing or no longer ignores everything.
+        if not ignore.exists() or "*" not in ignore.read_text().split():
             ignore.write_text("*\n")
     except OSError as error:
         raise CodegraspError(
@@ -150,6 +151,13 @@ def damaged(error: sqlite3.Error) -> bool:
     return getattr(error, "sqlite_errorname", "").startswith(("SQLITE_CORRUPT", "SQLITE_NOTADB"))
 
 
+def _has_tables(conn: sqlite3.Connection) -> bool:
+    return conn.execute("SELECT count(*) FROM sqlite_master").fetchone()[0] > 0
+
+
+FOREIGN = "it holds tables but no CodeGrasp schema version"
+
+
 def index_error(path: Path, error: sqlite3.Error) -> CodegraspError:
     """SQLite's error as a CodeGrasp error, exit 2.
 
@@ -172,6 +180,8 @@ def connect(root: Path) -> sqlite3.Connection:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         if version not in (0, SCHEMA_VERSION):
             raise _wrong_version(path, version)
+        if version == 0 and _has_tables(conn):  # a SQLite file that CodeGrasp did not create
+            raise _unreadable(path, FOREIGN)
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA foreign_keys=ON")
         conn.execute("PRAGMA busy_timeout=5000")
@@ -204,9 +214,12 @@ def open_readonly(root: Path) -> sqlite3.Connection | None:
     except sqlite3.DatabaseError as error:
         conn.close()
         raise index_error(path, error) from None
-    if version == 0:  # a first run stopped before it wrote the schema: no index yet
+    if version == 0:
+        foreign = _has_tables(conn)
         conn.close()
-        return None
+        if foreign:  # a SQLite file that CodeGrasp did not create
+            raise _unreadable(path, FOREIGN)
+        return None  # a first run stopped before it wrote the schema: no index yet
     if version != SCHEMA_VERSION:
         conn.close()
         raise _wrong_version(path, version)

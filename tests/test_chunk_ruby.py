@@ -271,3 +271,18 @@ def test_a_detached_comment_stays_out_of_a_later_method():
     method_b = next(c for c in chunks if c.symbol == "A#b")
     assert "# attached" in method_b.text and "# detached" not in method_b.text
     assert any("# detached" in c.text for c in chunks)
+
+
+@pytest.mark.parametrize(
+    ("first_line", "kept"),
+    [
+        ("# Encoding: convert invoices before upload", True),
+        ("# encoding: utf-8", False),
+        ("# -*- coding: utf-8 -*-", False),
+        ("# frozen_string_literal: true", False),
+        ("# typed: strict", False),
+    ],
+)
+def test_only_a_real_magic_comment_leaves_the_file_header(first_line, kept):
+    chunks = chunks_of("lib/billing.rb", f"{first_line}\nclass Invoice\n  def x\n  end\nend\n")
+    assert any(first_line in c.text for c in chunks) is kept

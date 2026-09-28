@@ -33,7 +33,8 @@ VISIBILITY_LINES = frozenset({b"private", b"protected", b"public"})
 
 # A file-level magic comment, such as `# frozen_string_literal: true`, belongs to no chunk.
 _MAGIC = re.compile(
-    rb"#\s*(?:-\*-\s*)?(?:frozen_string_literal|encoding|coding|typed|warn_indent|shareable_constant_value)\s*:",
+    rb"#\s*(?:-\*-\s*)?(?:frozen_string_literal|encoding|coding|typed|warn_indent|shareable_constant_value)"
+    rb"\s*:\s*[\w.-]+\s*(?:-\*-)?\s*$",  # one value, so "# Encoding: we convert ..." is prose
     re.IGNORECASE,
 )
 _HEADING = re.compile(r"(#{1,6})(?:[ \t]+(.*))?$")

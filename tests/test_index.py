@@ -536,3 +536,26 @@ def test_an_error_names_the_folder_not_a_dot(capsys, tmp_path, monkeypatch):
     monkeypatch.chdir(plain)
     code, out, err = run_cli(capsys, "status")  # --repo defaults to "."
     assert code == 2 and err == f"codegrasp: not a git repository: {plain.resolve()}\n"
+
+
+def test_a_foreign_sqlite_file_needs_a_rebuild_not_a_first_run(capsys, sample_repo):
+    store.ensure_folder(sample_repo)
+    with sqlite3.connect(sample_repo / ".codegrasp/index.sqlite") as other:
+        other.execute("CREATE TABLE meta (key TEXT)")  # tables, and user_version 0
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "needs_rebuild" and "--rebuild" in report["reason"]
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and "--rebuild" in err
+    index_json(capsys, sample_repo, "--rebuild")
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+def test_the_index_folder_gitignore_is_restored(capsys, sample_repo):
+    (sample_repo / ".codegrasp").mkdir()
+    (sample_repo / ".codegrasp/.gitignore").write_text("*.log\n")  # no longer ignores the index
+    index_json(capsys, sample_repo)
+    assert (sample_repo / ".codegrasp/.gitignore").read_text() == "*\n"
+    porcelain = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=sample_repo, capture_output=True, text=True, check=True
+    ).stdout
+    assert ".codegrasp" not in porcelain
