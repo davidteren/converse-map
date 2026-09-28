@@ -1,0 +1,50 @@
+tests/fixtures/sample_repo/app/models/concerns/billing_hooks.rb
+  s_be14d56078e8d2::t_6b826948fc8f0d 1-15
+tests/fixtures/sample_repo/app/models/invoice.rb
+  s_be14d56078e8d2::t_6b826948fc8f0d 1-29
+tests/fixtures/sample_repo/spec/models/invoice_spec.rb
+  s_be14d56078e8d2::t_6b826948fc8f0d 1-21
+tests/fixtures/sample_repo/config/routes.rb
+  s_be14d56078e8d2::t_6b826948fc8f0d 1-12
+tests/fixtures/sample_repo/lib/broken.rb
+  s_be14d56078e8d2::t_6b826948fc8f0d 1-4
+tests/conftest.py
+  s_be14d56078e8d2::t_e7a28c08523297 1,3-4,8-12,18-51
+  s_be14d56078e8d2::t_28e2ead2ba83a8 52-53
+src/codegrasp/walk.py
+  s_be14d56078e8d2::t_d1ceaca93451fe 1-216
+tests/fixtures/sample_repo/docs/guide.md
+  s_be14d56078e8d2::t_6b826948fc8f0d 1-15
+tests/test_walk.py
+  s_be14d56078e8d2::t_5ec6ed18704df5 1-204
+README.md
+  s_be14d56078e8d2::t_77ad986d1608ef 19-46
+tests/fixtures/sample_repo/db/schema.rb
+  s_be14d56078e8d2::t_6b826948fc8f0d 1-18
+tests/fixtures/sample_repo/Gemfile
+  s_be14d56078e8d2::t_6b826948fc8f0d 1-4
+tests/fixtures/sample_repo/lib/comments_only.rb
+  s_be14d56078e8d2::t_6b826948fc8f0d 1-2
+tests/fixtures/sample_repo/app/views/invoices/show.html.erb
+  s_be14d56078e8d2::t_6b826948fc8f0d 1-5
+tests/fixtures/sample_repo/Gemfile.lock
+  s_be14d56078e8d2::t_920a6bf8609b68 1-12
+tests/fixtures/sample_repo/vendor/bundle/ruby/gem.rb
+  s_be14d56078e8d2::t_c62a66c691b53e 1-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "e165ec73719b105186c9ff4be0d13f7fc1a3fc49",
+  "prompts": {},
+  "sessions": {
+    "s_be14d56078e8d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a017ee4-da61-4a96-9a80-843bb0f41e07",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
