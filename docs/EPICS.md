@@ -10,7 +10,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 **Why.** Every later check needs one runner. Without it, lint, tests, and Mutineer stay as separate habits.
 
-**How.** A Python package, a config reader, a runner with timeouts, and a text plus JSON report. Tests use fake child processes, not a real repo's suite.
+**How.** A config reader, a runner with timeouts, and a text plus JSON report. Tests use fake child processes, not a real repo's suite.
 
 **Features.** F-1, F-2, F-3, F-16
 
@@ -18,13 +18,13 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 | Size | Story |
 |---|---|
-| S | Create the Python package and a test run that exits 0 on an empty success. |
+| S | Add the check command to the package EP-03 created. An empty check list exits 0. |
 | S | Read the config file. A missing file uses defaults. A broken file exits 2 and names the error. |
 | M | Run configured checks in order. Each child has a timeout. |
 | S | Print the text report and the JSON report. |
 | S | Map results to exit codes: 0 pass, 1 failed check, 2 bad use or bad config. |
 
-**Depends on.** Nothing.
+**Depends on.** EP-03, which creates the Python package and the test run.
 
 **Done when.** A test invokes the command with fake checks and asserts pass, fail, skip, and timeout.
 
@@ -80,7 +80,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 | M | Store chunks and file hashes in SQLite under `.codegrasp/`. |
 | S | A second run rewrites only files whose hash changed. |
 
-**Depends on.** EP-01
+**Depends on.** Nothing. EP-03 creates the Python package and the test run.
 
 **Done when.** A fixture repo produces one chunk per method and per Markdown section, and a one-line edit does not rebuild the other files.
 
