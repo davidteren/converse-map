@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from codegrasp import cli, store, walk
+from codegrasp import chunk, cli, store, walk
 from conftest import FAKE_SECRET, SECRET_FILES
 
 
@@ -211,6 +211,7 @@ def test_index_text_prints_one_fact_per_line(capsys, sample_repo):
     assert code == 0 and err == ""
     labels = [line.split(":", 1)[0] for line in out.splitlines()]
     assert labels == ["repo", "index", "files", "skipped", "denied", "chunks", "time"]
+    assert "denied: 5 (1 dependency or build output, 4 secret)\n" in out
 
 
 def test_index_json_is_one_object_with_an_empty_stderr(capsys, sample_repo):
@@ -294,7 +295,8 @@ def test_a_read_only_checkout_is_bad_setup_with_one_line(capsys, sample_repo):
     finally:
         sample_repo.chmod(0o755)
     assert code == 2 and out == ""
-    assert err.startswith("codegrasp: [Errno 13] Permission denied") and err.count("\n") == 1
+    assert err.startswith("codegrasp: cannot create the index folder ") and err.count("\n") == 1
+    assert "make the repo folder writable" in err
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root ignores file modes")
@@ -308,7 +310,7 @@ def test_an_index_that_cannot_be_opened_is_bad_setup_not_a_rebuild(capsys, sampl
         path.chmod(0o644)
     for code, out, err in results:
         assert code == 2 and out == ""
-        assert err.startswith("codegrasp: cannot open the index at ") and "--rebuild" not in err
+        assert err.startswith("codegrasp: cannot use the index at ") and "--rebuild" not in err
 
 
 @pytest.mark.parametrize("plant", ["folder", "file"])
@@ -348,13 +350,14 @@ def test_a_failed_git_listing_leaves_nothing_behind(capsys, sample_repo, monkeyp
 
     def git(args, cwd):
         if args[0] == "ls-files":
-            return subprocess.CompletedProcess(args, 128, b"", b"fatal: index file corrupt\n")
+            return subprocess.CompletedProcess(args, 128, b"", b"error: bad signature\nfatal: index file corrupt\n")
         return real_git(args, cwd)
 
     monkeypatch.setattr(walk, "_git", git)
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 2 and out == ""
-    assert err == f"codegrasp: git could not list the files in {sample_repo.resolve()}: fatal: index file corrupt\n"
+    detail = "error: bad signature; fatal: index file corrupt"  # git's lines, joined into one
+    assert err == f"codegrasp: git could not list the files in {sample_repo.resolve()}: {detail}\n"
     assert not (sample_repo / ".codegrasp").exists()
 
 
@@ -375,3 +378,51 @@ def test_status_text_when_ready_prints_the_counts(capsys, sample_repo):
     labels = [line.split(":", 1)[0] for line in out.splitlines()]
     assert labels == ["state", "repo", "index", "schema version", "last indexed", "files indexed", "chunks", "skipped"]
     assert f"chunks: {run_report['chunks']['total']}\n" in out
+
+
+def test_a_damaged_index_needs_a_rebuild_and_status_still_reports_it(capsys, sample_repo):
+    index_json(capsys, sample_repo)
+    path = sample_repo / ".codegrasp/index.sqlite"
+    for side in ("-wal", "-shm"):  # read every page from the main file
+        path.with_name(path.name + side).unlink(missing_ok=True)
+    data = path.read_bytes()
+    path.write_bytes(data[:4096] + b"\xff" * (len(data) - 4096))  # keep the header, spoil every page
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "needs_rebuild" and "--rebuild" in report["reason"]
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and "--rebuild" in err and "resume" not in err
+    index_json(capsys, sample_repo, "--rebuild")
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores file modes")
+def test_a_read_only_index_file_is_bad_setup_and_nothing_ran(capsys, sample_repo):
+    index_json(capsys, sample_repo)
+    path = sample_repo / ".codegrasp/index.sqlite"
+    path.chmod(0o444)
+    try:
+        code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+        report = status_json(capsys, sample_repo)
+    finally:
+        path.chmod(0o644)
+    assert code == 2 and err.startswith("codegrasp: cannot use the index at ") and "resume" not in err
+    assert report["state"] == "ready"  # nothing ran, so the last finished run still stands
+
+
+def test_changed_chunk_caps_need_a_rebuild(capsys, sample_repo, monkeypatch):
+    index_json(capsys, sample_repo)
+    monkeypatch.setattr(chunk, "MAX_LINES", 100)
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "needs_rebuild" and "chunk rules or caps changed" in report["reason"]
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and "--rebuild" in err
+    index_json(capsys, sample_repo, "--rebuild")
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+def test_an_empty_index_file_is_no_index_yet(capsys, sample_repo):
+    store.ensure_folder(sample_repo)
+    (sample_repo / ".codegrasp/index.sqlite").write_bytes(b"")  # a first run stopped before the schema
+    assert status_json(capsys, sample_repo)["state"] == "missing"
+    index_json(capsys, sample_repo)
+    assert status_json(capsys, sample_repo)["state"] == "ready"

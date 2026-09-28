@@ -75,10 +75,16 @@ def ensure_folder(root: Path) -> Path:
     """Create `.codegrasp/` with a `.gitignore` of `*`, so git ignores the whole folder."""
     check_folder(root)
     path = folder(root)
-    path.mkdir(exist_ok=True)
-    ignore = path / ".gitignore"
-    if not ignore.exists():
-        ignore.write_text("*\n")
+    try:
+        path.mkdir(exist_ok=True)
+        ignore = path / ".gitignore"
+        if not ignore.exists():
+            ignore.write_text("*\n")
+    except OSError as error:
+        raise CodegraspError(
+            f"cannot create the index folder {path} ({error.strerror or error}); "
+            "make the repo folder writable, then run the command again"
+        ) from None
     return path
 
 
@@ -138,11 +144,20 @@ def _wrong_version(path: Path, version: int) -> NeedsRebuild:
     )
 
 
-def _open_error(path: Path, error: sqlite3.DatabaseError) -> CodegraspError:
-    """A broken or foreign file needs a rebuild. A disk, permission, or lock problem does not."""
-    if isinstance(error, sqlite3.OperationalError):
-        return CodegraspError(f"cannot open the index at {path}: {error}")
-    return _unreadable(path, error)
+def damaged(error: sqlite3.Error) -> bool:
+    """True when SQLite finds the file corrupt, or not a database: only a rebuild helps."""
+    return getattr(error, "sqlite_errorname", "").startswith(("SQLITE_CORRUPT", "SQLITE_NOTADB"))
+
+
+def index_error(path: Path, error: sqlite3.Error) -> CodegraspError:
+    """SQLite's error as a CodeGrasp error, exit 2.
+
+    A damaged file needs a rebuild. A disk, permission, or lock problem does not,
+    and a rebuild would delete a good index.
+    """
+    if damaged(error):
+        return _unreadable(path, error)
+    return CodegraspError(f"cannot use the index at {path}: {error}")
 
 
 def connect(root: Path) -> sqlite3.Connection:
@@ -151,7 +166,7 @@ def connect(root: Path) -> sqlite3.Connection:
     try:
         conn = sqlite3.connect(path, isolation_level=None)
     except sqlite3.DatabaseError as error:
-        raise _open_error(path, error) from None
+        raise index_error(path, error) from None
     try:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         if version not in (0, SCHEMA_VERSION):
@@ -163,7 +178,7 @@ def connect(root: Path) -> sqlite3.Connection:
             conn.executescript(_SCHEMA)
     except sqlite3.DatabaseError as error:
         conn.close()
-        raise _open_error(path, error) from None
+        raise index_error(path, error) from None
     except CodegraspError:
         conn.close()
         raise
@@ -182,12 +197,15 @@ def open_readonly(root: Path) -> sqlite3.Connection | None:
     try:
         conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
     except sqlite3.DatabaseError as error:
-        raise _open_error(path, error) from None
+        raise index_error(path, error) from None
     try:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
     except sqlite3.DatabaseError as error:
         conn.close()
-        raise _open_error(path, error) from None
+        raise index_error(path, error) from None
+    if version == 0:  # a first run stopped before it wrote the schema: no index yet
+        conn.close()
+        return None
     if version != SCHEMA_VERSION:
         conn.close()
         raise _wrong_version(path, version)

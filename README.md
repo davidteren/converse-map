@@ -45,7 +45,7 @@ The index does not use the network yet. Search (EP-04) adds the embedding step.
 | Command | What it does |
 |---|---|
 | `codegrasp index [--repo PATH] [--rebuild] [--json]` | Builds the index, or brings it up to date. `--rebuild` deletes the index and builds it again. |
-| `codegrasp status [--repo PATH] [--json]` | Reports the state of the index. It changes nothing. |
+| `codegrasp status [--repo PATH] [--json]` | Reports the state of the index. It never changes the index. SQLite may add its `-wal` and `-shm` side files. |
 
 `--repo` takes any folder inside the repo, and the default is the current folder. `--json` prints one JSON object. Without it, each command prints one fact per line, as `label: value`.
 
@@ -71,7 +71,7 @@ CodeGrasp lists a repo's files with git: tracked files, plus untracked files tha
 
 ### Never read
 
-No lens opens these files, and their contents never appear in any output. The index report only counts them. The patterns follow gitignore rules: a leading slash, or a slash inside a pattern, anchors it at the repo root; a trailing slash means a folder at any depth; any other pattern matches a file name at any depth. Matching ignores letter case, so `.ENV` counts as `.env`.
+No lens opens these files, and their contents never appear in any output. The index report only counts them. The patterns follow gitignore rules: a leading slash, or a slash inside a pattern, anchors it at the repo root; a trailing slash means a folder at any depth; any other pattern matches a file or folder name at any depth, and a matching folder covers everything below it. Matching ignores letter case, so `.ENV` counts as `.env`.
 
 | Category | Patterns |
 |---|---|
@@ -83,7 +83,7 @@ No lens opens these files, and their contents never appear in any output. The in
 
 ### Skipped by the index
 
-The index does not split these files into chunks. They are not secret.
+The index does not split these files into chunks. They are not secret. These name rules also ignore letter case.
 
 - Lockfiles: `Gemfile.lock`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `uv.lock`, `poetry.lock`, `Cargo.lock`, `composer.lock`.
 - Minified files and source maps (`*.min.js`, `*.min.css`, `*.map`), and SVG images (`*.svg`).

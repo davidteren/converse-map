@@ -177,6 +177,7 @@ def test_a_subfolder_resolves_to_the_repo_top_level(sample_repo):
         ("config/application.yml", True),
         ("Vendor/bundle/x.rb", True),
         ("app/models/Invoice.rb", False),
+        ("docs/.environment/setup.md", True),  # a folder that matches `.env*` covers what is below it
     ],
 )
 def test_the_deny_matcher(path, denied):
@@ -244,7 +245,14 @@ def test_every_deny_pattern_is_lower_case():
         ("app/assets/images/logo.svg", "svg"),
         ("yarn.lock", "lockfile"),
         ("app/assets/app.js", None),
+        ("app/assets/images/LOGO.SVG", "svg"),
+        ("Gemfile.LOCK", "lockfile"),
     ],
 )
 def test_the_name_skip_rules(path, reason):
     assert walk.name_skip(path) == reason
+
+
+def test_a_repo_path_that_is_a_file_is_not_a_folder(sample_repo):
+    with pytest.raises(CodegraspError, match="^not a folder: "):
+        walk.repo_root(sample_repo / "Gemfile")

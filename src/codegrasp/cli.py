@@ -17,7 +17,7 @@ def _counts(counts: dict) -> str:
     total = sum(counts.values())
     if not total:
         return "0"
-    return f"{total} ({', '.join(f'{name} {count}' for name, count in counts.items())})"
+    return f"{total} ({', '.join(f'{count} {name}' for name, count in counts.items())})"
 
 
 def format_index(report: dict) -> str:

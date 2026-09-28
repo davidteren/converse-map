@@ -124,3 +124,8 @@ def test_a_window_of_only_blank_lines_is_dropped():
 def test_the_situated_text_of_a_method_names_its_symbol():
     method = next(c for c in chunk.chunk_file("app/models/invoice.rb", (FIXTURES / "sample_repo/app/models/invoice.rb").read_text()) if c.kind == "method")
     assert chunk.situated_text(method).startswith("path: app/models/invoice.rb\nsymbol: Billing::Invoice#total\n\n")
+
+
+def test_file_types_ignore_letter_case():
+    assert chunk.chunk_file("README.MD", "# A\nbody\n")[0].kind == "section"
+    assert chunk.chunk_file("lib/Invoice.RB", "class Invoice\n  def x\n  end\nend\n")[0].symbol == "Invoice#x"

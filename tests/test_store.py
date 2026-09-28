@@ -184,3 +184,9 @@ def test_chunk_ids_are_never_reused(conn):
     store.remove_file(conn, "a.rb")
     store.replace_file(conn, "b.rb", "sha-b", None, chunks_for("b.rb", 1))
     assert chunk_rows(conn, "b.rb")[0][0] > first
+
+
+def test_an_empty_index_file_opens_as_no_index(tmp_path):
+    store.ensure_folder(tmp_path)
+    (tmp_path / ".codegrasp/index.sqlite").write_bytes(b"")
+    assert store.open_readonly(tmp_path) is None

@@ -16,16 +16,16 @@ from tree_sitter import Language, Node, Parser
 
 # NOTE: starting caps, set before any search results existed. Tune them by
 # measuring search on real repos, never on the F-21 comparison questions.
-# A change to a cap or a chunk rule must bump store.SCHEMA_VERSION: the index
-# never re-chunks a file whose content did not change, so status must report
-# needs_rebuild.
+# The index never re-chunks a file whose content did not change, so it stores
+# `fingerprint()` and asks for a rebuild when the caps or RULES differ. Bump RULES
+# when a chunk rule changes.
 MAX_LINES = 120
 MAX_CHARS = 6000
 WINDOW_LINES = 60
 
 MARKDOWN_SUFFIXES = (".md", ".markdown")
 RUBY_SUFFIXES = (".rb", ".rake", ".gemspec", ".ru")
-RUBY_NAMES = frozenset({"Gemfile", "Rakefile"})
+RUBY_NAMES = frozenset({"gemfile", "rakefile"})  # file types ignore letter case
 
 # A bare visibility line (`private` on its own) belongs to no chunk.
 VISIBILITY_LINES = frozenset({b"private", b"protected", b"public"})
@@ -38,6 +38,14 @@ _MAGIC = re.compile(
 _HEADING = re.compile(r"(#{1,6})(?:[ \t]+(.*))?$")
 _CLOSING_HASHES = re.compile(r"(?:^|[ \t])#+$")  # on stripped text; `[ \t]+` here was quadratic
 _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
+
+
+RULES = 1
+
+
+def fingerprint() -> str:
+    """The chunk rules and caps an index is built with."""
+    return f"rules {RULES}, lines {MAX_LINES}, chars {MAX_CHARS}, window {WINDOW_LINES}"
 
 
 @dataclass(frozen=True)
@@ -280,8 +288,10 @@ class _RubyChunker:
         name = _name(method)
         if method.type == "singleton_method":
             target = method.child_by_field_name("object").text.decode("utf-8", "replace")
-            prefix = owner if target == "self" else target
-            return f"{prefix}.{name}" if prefix else name
+            # `def self.x`, and `def Invoice.x` inside Invoice, belong to the owner.
+            if target == "self" or (owner and target == owner.rsplit("::", 1)[-1]):
+                target = owner
+            return f"{target}.{name}" if target else name
         return f"{owner}{'.' if singleton else '#'}{name}" if owner else name
 
     def body(self, statements: list[Node], owner: str | None, singleton: bool) -> None:
@@ -313,7 +323,9 @@ class _RubyChunker:
             comments = []
             if node.type == "singleton_class":
                 self.flush(group, owner)
-                self.body(_statements(node, node.child_by_field_name("body")), owner, singleton=True)
+                value = node.child_by_field_name("value").text.decode("utf-8", "replace")
+                inner = owner if value == "self" else value  # `class << B` holds methods of B
+                self.body(_statements(node, node.child_by_field_name("body")), inner, singleton=True)
             elif node.type == "identifier" and node.text in VISIBILITY_LINES:
                 continue  # a bare `private` line belongs to no chunk
             else:
@@ -324,8 +336,10 @@ class _RubyChunker:
 
     def namespace(self, node: Node, start: int, owner: str | None) -> None:
         """A class or module: a head chunk for its leading statements, then its body."""
-        parts = _name(node).removeprefix("::").split("::")
-        qualified = "::".join(([owner] if owner else []) + parts)
+        name = _name(node)
+        # `class ::Invoice` names a top-level class, whatever encloses it.
+        prefix = [owner] if owner and not name.startswith("::") else []
+        qualified = "::".join(prefix + name.removeprefix("::").split("::"))
         statements = _statements(node, node.child_by_field_name("body"))
 
         stop = next(
@@ -381,7 +395,7 @@ def ruby_chunks(path: str, lines: list[str]) -> list[Chunk]:
 def chunk_file(path: str, text: str) -> list[Chunk]:
     """Split one file by its name: Ruby, Markdown, or line windows for anything else."""
     lines = split_lines(text)
-    name = os.path.basename(path)
+    name = os.path.basename(path).lower()
     if name in RUBY_NAMES or name.endswith(RUBY_SUFFIXES):
         return ruby_chunks(path, lines)
     if name.endswith(MARKDOWN_SUFFIXES):

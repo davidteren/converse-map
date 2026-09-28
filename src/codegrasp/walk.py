@@ -22,7 +22,8 @@ TOOL = "tool folder"
 
 # Gitignore glob syntax. A leading slash, or a slash inside the pattern,
 # anchors it at the repo root. A pattern with only a trailing slash matches a
-# folder name at any depth. Any other pattern matches a file name at any depth.
+# folder name at any depth. Any other pattern matches a file or folder name at
+# any depth, and a matching folder covers everything below it.
 # Matching ignores letter case, so every pattern is lower case. The order here is
 # the report order.
 DENY = (
@@ -73,13 +74,13 @@ DENY = (
 
 LOCKFILES = frozenset(
     {
-        "Gemfile.lock",
+        "gemfile.lock",
         "package-lock.json",
         "yarn.lock",
         "pnpm-lock.yaml",
         "uv.lock",
         "poetry.lock",
-        "Cargo.lock",
+        "cargo.lock",
         "composer.lock",
     }
 )
@@ -125,7 +126,7 @@ def repo_root(path: str | os.PathLike) -> Path:
     """The git top level of `path`. Exit 2 when it is not inside a git repo."""
     folder = Path(path).expanduser()
     if not folder.is_dir():
-        raise CodegraspError(f"no such folder: {folder}")
+        raise CodegraspError(f"not a folder: {folder}" if folder.exists() else f"no such folder: {folder}")
     result = _git(["rev-parse", "--show-toplevel"], folder)
     if result.returncode != 0:
         raise CodegraspError(f"not a git repository: {folder}")
@@ -136,7 +137,7 @@ def list_files(root: Path) -> list[str]:
     """Tracked files, plus untracked files that the repo's ignore rules do not exclude."""
     result = _git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"], root)
     if result.returncode != 0:
-        detail = os.fsdecode(result.stderr).strip()
+        detail = "; ".join(line.strip() for line in os.fsdecode(result.stderr).splitlines() if line.strip())
         raise CodegraspError(f"git could not list the files in {root}: {detail}")
     paths = sorted({os.fsdecode(raw) for raw in result.stdout.split(b"\0") if raw})
     # A tracked file deleted from the working tree is gone; lexists keeps a broken symlink.
@@ -168,8 +169,8 @@ def deny_match(path: str) -> tuple[str, str] | None:
 
 
 def name_skip(path: str) -> str | None:
-    """Why the index skips a file by its name alone, or None."""
-    name = os.path.basename(path)
+    """Why the index skips a file by its name alone, or None. Letter case does not matter."""
+    name = os.path.basename(path).lower()
     if name in LOCKFILES:
         return "lockfile"
     if name.endswith((".min.js", ".min.css")):

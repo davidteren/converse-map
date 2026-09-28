@@ -215,3 +215,15 @@ def test_a_comment_after_a_blank_line_is_not_the_methods_doc():
 def test_a_comment_after_the_last_statement_is_kept():
     text = "class A\n  def x\n  end\n  # trailing note\nend\n"
     assert layout(chunks_of("lib/a.rb", text)) == [("method", 2, 3, "A#x"), ("code", 4, 4, "A")]
+
+
+@pytest.mark.parametrize(
+    ("text", "symbol"),
+    [
+        ("module Billing\n  class Invoice\n    def Invoice.build\n    end\n  end\nend\n", "Billing::Invoice.build"),
+        ("module Billing\n  class ::Invoice\n    def total\n    end\n  end\nend\n", "Invoice#total"),
+        ("class A\n  class << B\n    def hi\n    end\n  end\nend\n", "B.hi"),
+    ],
+)
+def test_qualified_names_follow_ruby(text, symbol):
+    assert [c.symbol for c in chunks_of("lib/x.rb", text) if c.kind == "method"] == [symbol]

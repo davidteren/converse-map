@@ -14,6 +14,7 @@ from codegrasp import CodegraspError, chunk, store, walk
 MISSING = "no index yet: a person builds the first index in a terminal with `codegrasp index`"
 INDEXING = "an index run is in progress; wait for it to finish"
 INCOMPLETE = "the last index run stopped early; run `codegrasp index` to finish it"
+CHUNK_RULES = f"the chunk rules or caps changed since this index was built; {store.REBUILD}"
 
 
 def _now() -> str:
@@ -63,9 +64,16 @@ def _run(conn: sqlite3.Connection, root, paths: list[str], started: float) -> di
     present: set[str] = set()
     done = 0
     try:
-        store.set_meta(conn, "run_state", "running")
-        if store.get_meta(conn, "created_at") is None:
+        created = store.get_meta(conn, "created_at")
+        if created is not None and store.get_meta(conn, "chunker") != chunk.fingerprint():
+            raise store.NeedsRebuild(CHUNK_RULES)
+        store.set_meta(conn, "run_state", "running")  # the first write: if it fails, nothing ran
+    except sqlite3.Error as error:
+        raise store.index_error(store.db_path(root), error) from None
+    try:
+        if created is None:
             store.set_meta(conn, "created_at", _now())
+            store.set_meta(conn, "chunker", chunk.fingerprint())
         stored = store.stored_files(conn)
         for entry in walk.scan(root, paths):
             files["seen"] += 1
@@ -97,6 +105,8 @@ def _run(conn: sqlite3.Connection, root, paths: list[str], started: float) -> di
         store.set_meta(conn, "last_indexed_at", _now())
         store.set_meta(conn, "run_state", "complete")
     except (OSError, sqlite3.Error) as error:
+        if isinstance(error, sqlite3.Error) and store.damaged(error):
+            raise store.index_error(store.db_path(root), error) from None  # a new run fails the same way
         reason = f"{type(error).__name__}: {error}"
         raise CodegraspError(
             f"index stopped: {reason}; {done} of {len(paths)} files done; "
@@ -147,12 +157,21 @@ def status(repo: str) -> dict:
                 "GROUP BY skip_reason ORDER BY skip_reason"
             ).fetchall()
         )
+        created = store.get_meta(conn, "created_at")
+        if not indexing and created is not None and store.get_meta(conn, "chunker") != chunk.fingerprint():
+            result.update(state="needs_rebuild", reason=CHUNK_RULES)
         # `ready` needs a run that finished. A run that died before its first write left no state.
-        if not indexing and store.get_meta(conn, "run_state") != "complete":
+        elif not indexing and store.get_meta(conn, "run_state") != "complete":
             if store.lock_held(root):  # a run started after the first probe
                 result.update(state="indexing", reason=INDEXING)
             else:
                 result.update(state="incomplete", reason=INCOMPLETE)
+    except sqlite3.Error as error:
+        problem = store.index_error(store.db_path(root), error)
+        if not isinstance(problem, store.NeedsRebuild):
+            raise problem from None
+        if not indexing:
+            result.update(state="needs_rebuild", reason=problem.message)
     finally:
         conn.close()
     return result
