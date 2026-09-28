@@ -1,0 +1,33 @@
+src/codegrasp/index.py
+  s_be14d56078e8d2::t_19fcb4ab29e9b3 137
+tests/test_index.py
+  s_be14d56078e8d2::t_19fcb4ab29e9b3 7,131,134-138
+src/codegrasp/cli.py
+  s_be14d56078e8d2::t_19fcb4ab29e9b3 29
+src/codegrasp/chunk.py
+  s_be14d56078e8d2::t_19fcb4ab29e9b3 9,93-107,151,201,364
+tests/conftest.py
+  s_be14d56078e8d2::t_19fcb4ab29e9b3 18-21
+tests/test_chunk_ruby.py
+  s_be14d56078e8d2::t_19fcb4ab29e9b3 6,88,93,98,106
+tests/test_chunk.py
+  s_be14d56078e8d2::t_19fcb4ab29e9b3 1
+src/codegrasp/walk.py
+  s_be14d56078e8d2::t_19fcb4ab29e9b3 158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "3652b5b4bb04e9e4d07cadec70e47bfcc4c533c4",
+  "prompts": {},
+  "sessions": {
+    "s_be14d56078e8d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a017ee4-da61-4a96-9a80-843bb0f41e07",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
