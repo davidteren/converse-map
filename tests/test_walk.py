@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from codegrasp import CodegraspError, chunk, walk
-from conftest import FAKE_SECRET, OUTSIDE_MARKER, SECRET_FILES
+from conftest import FAKE_SECRET, OUTSIDE_MARKER, SECRET_FILES, git
 
 README = Path(__file__).parents[1] / "README.md"
 
@@ -178,6 +178,12 @@ def test_a_subfolder_resolves_to_the_repo_top_level(sample_repo):
         ("Vendor/bundle/x.rb", True),
         ("app/models/Invoice.rb", False),
         ("docs/.environment/setup.md", True),  # a folder that matches `.env*` covers what is below it
+        ("ios/AuthKey_ABC123.p8", True),
+        ("config/secrets.yaml", True),
+        ("deploy/prod.tfvars.json", True),
+        ("keys/app-firebase-adminsdk-x1.json", True),
+        ("home/.kube/config", True),
+        ("home/.dockercfg", True),
     ],
 )
 def test_the_deny_matcher(path, denied):
@@ -256,3 +262,50 @@ def test_the_name_skip_rules(path, reason):
 def test_a_repo_path_that_is_a_file_is_not_a_folder(sample_repo):
     with pytest.raises(CodegraspError, match="^not a folder: "):
         walk.repo_root(sample_repo / "Gemfile")
+
+
+def test_git_ignores_repository_variables_from_the_parent(sample_repo, tmp_path, monkeypatch):
+    other = Path(__file__).parents[1]  # this project's own checkout
+    monkeypatch.setenv("GIT_DIR", str(other / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(other))
+    assert walk.repo_root(sample_repo) == sample_repo.resolve()
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    with pytest.raises(CodegraspError, match="^not a git repository"):
+        walk.repo_root(plain)
+
+
+def test_git_never_runs_a_command_the_repo_config_names(sample_repo, tmp_path):
+    marker = tmp_path / "fsmonitor-ran"
+    git(sample_repo, "config", "core.fsmonitor", f"touch {marker}")
+    walk.repo_root(sample_repo)
+    walk.list_files(sample_repo)
+    assert not marker.exists()
+
+
+def test_a_git_call_that_hangs_stops_with_a_clear_error(sample_repo, monkeypatch):
+    def hanging_run(command, **kwargs):
+        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+    monkeypatch.setattr(walk.subprocess, "run", hanging_run)
+    with pytest.raises(CodegraspError, match=f"did not finish in {walk.GIT_TIMEOUT} seconds"):
+        walk.repo_root(sample_repo)
+
+
+def test_a_home_folder_is_never_indexed(sample_repo, monkeypatch):
+    monkeypatch.setattr(walk.Path, "home", classmethod(lambda cls: sample_repo))
+    with pytest.raises(CodegraspError, match="is your home folder"):
+        walk.repo_root(sample_repo)
+
+
+def test_git_says_why_it_cannot_use_a_folder(sample_repo, monkeypatch):
+    real_git = walk._git
+
+    def git(args, cwd):
+        if args[0] == "rev-parse":
+            return subprocess.CompletedProcess(args, 128, b"", b"fatal: detected dubious ownership in repository\n")
+        return real_git(args, cwd)
+
+    monkeypatch.setattr(walk, "_git", git)
+    with pytest.raises(CodegraspError, match="git cannot use .*detected dubious ownership"):
+        walk.repo_root(sample_repo)

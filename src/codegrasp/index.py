@@ -15,6 +15,10 @@ MISSING = "no index yet: a person builds the first index in a terminal with `cod
 INDEXING = "an index run is in progress; wait for it to finish"
 INCOMPLETE = "the last index run stopped early; run `codegrasp index` to finish it"
 CHUNK_RULES = f"the chunk rules or caps changed since this index was built; {store.REBUILD}"
+COMMITTED = (
+    f"git tracks files under {store.FOLDER}/, so the index there may not be one CodeGrasp built; "
+    f"run `git rm -r --cached {store.FOLDER}`, then `codegrasp index --rebuild`"
+)
 
 
 def _now() -> str:
@@ -25,11 +29,15 @@ def run(repo: str, rebuild: bool = False) -> dict:
     """Walk the repo, chunk new and changed files, and store them. Returns the report."""
     started = time.perf_counter()
     root = walk.repo_root(repo)
-    paths = walk.list_files(root)
+    walk.list_files(root)  # a run whose files git cannot list stops before it creates anything
+    if walk.tracked(root, store.FOLDER):
+        raise CodegraspError(COMMITTED)
     # EP-04 adds its key check here, before `.codegrasp/` exists, so a run that
     # cannot start leaves nothing behind.
     store.ensure_folder(root)
     with store.run_lock(root):
+        # List again under the lock: a run that held it first may have indexed new files.
+        paths = walk.list_files(root)
         if rebuild:
             store.delete_index(root)
         conn = store.connect(root)
@@ -47,7 +55,7 @@ def _run(conn: sqlite3.Connection, root, paths: list[str], started: float) -> di
 
     def report(stopped_early: str | None) -> dict:
         try:
-            total = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+            total = store.chunk_count(conn)
         except sqlite3.Error:
             total = None  # the database is failing too; the reason says why
         return {
@@ -72,8 +80,10 @@ def _run(conn: sqlite3.Connection, root, paths: list[str], started: float) -> di
         raise store.index_error(store.db_path(root), error) from None
     try:
         if created is None:
-            store.set_meta(conn, "created_at", _now())
+            # The fingerprint first: `created_at` marks the pair as written, so a run
+            # that stops between the two writes writes both again next time.
             store.set_meta(conn, "chunker", chunk.fingerprint())
+            store.set_meta(conn, "created_at", _now())
         stored = store.stored_files(conn)
         for entry in walk.scan(root, paths):
             files["seen"] += 1
@@ -133,6 +143,9 @@ def status(repo: str) -> dict:
         "lenses": [],
     }
     store.check_folder(root)
+    if walk.tracked(root, store.FOLDER):
+        result.update(state="needs_rebuild", reason=COMMITTED)
+        return result
     indexing = store.lock_held(root)
     if indexing:
         result.update(state="indexing", reason=INDEXING)
@@ -149,14 +162,8 @@ def status(repo: str) -> dict:
     try:
         result["schema_version"] = store.SCHEMA_VERSION  # open_readonly refuses any other version
         result["last_indexed_at"] = store.get_meta(conn, "last_indexed_at")
-        result["files_indexed"] = conn.execute("SELECT COUNT(*) FROM files WHERE skip_reason IS NULL").fetchone()[0]
-        result["chunks"] = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
-        result["skipped"] = dict(
-            conn.execute(
-                "SELECT skip_reason, COUNT(*) FROM files WHERE skip_reason IS NOT NULL "
-                "GROUP BY skip_reason ORDER BY skip_reason"
-            ).fetchall()
-        )
+        result["files_indexed"], result["skipped"] = store.file_counts(conn)
+        result["chunks"] = store.chunk_count(conn)
         created = store.get_meta(conn, "created_at")
         if not indexing and created is not None and store.get_meta(conn, "chunker") != chunk.fingerprint():
             result.update(state="needs_rebuild", reason=CHUNK_RULES)

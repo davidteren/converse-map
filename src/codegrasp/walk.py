@@ -33,6 +33,7 @@ DENY = (
     ("*.key", SECRET),
     ("*.p12", SECRET),
     ("*.pfx", SECRET),
+    ("*.p8", SECRET),
     ("*.ppk", SECRET),
     ("id_rsa*", SECRET),
     ("id_ed25519*", SECRET),
@@ -47,16 +48,22 @@ DENY = (
     ("config/database.yml", SECRET),
     ("config/application.yml", SECRET),
     ("secrets.yml", SECRET),
+    ("secrets.yaml", SECRET),
+    ("secrets.json", SECRET),
     (".htpasswd", SECRET),
     ("*.jks", SECRET),
     ("*.keystore", SECRET),
     ("*.tfvars", SECRET),
+    ("*.tfvars.json", SECRET),
     ("*.tfstate*", SECRET),
     ("*credentials*.json", SECRET),
     ("*service-account*.json", SECRET),
+    ("*firebase-adminsdk*.json", SECRET),
+    (".dockercfg", SECRET),
     (".aws/", SECRET),
     (".ssh/", SECRET),
     (".docker/", SECRET),
+    (".kube/", SECRET),
     (".bundle/", SECRET),
     ("/vendor/", DEPENDENCY),
     ("/tmp/", DEPENDENCY),
@@ -84,6 +91,7 @@ LOCKFILES = frozenset(
         "composer.lock",
     }
 )
+GIT_TIMEOUT = 60  # seconds; git lists Miela's files in well under one second
 MAX_FILE_BYTES = 1_000_000
 BINARY_SNIFF_BYTES = 8192
 # A longer line marks a minified or generated file. It must not exceed chunk.MAX_CHARS,
@@ -105,21 +113,53 @@ class Entry:
     vanished: bool = False  # listed, but gone by the time it was read
 
 
+# The variables git clears when it moves to another repo (`git rev-parse --local-env-vars`).
+# A git hook or a wrapper can export them, and they would point every git call at that repo.
+GIT_REPO_VARS = frozenset(
+    {
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_CONFIG",
+        "GIT_CONFIG_PARAMETERS",
+        "GIT_CONFIG_COUNT",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_IMPLICIT_WORK_TREE",
+        "GIT_GRAFT_FILE",
+        "GIT_INDEX_FILE",
+        "GIT_NO_REPLACE_OBJECTS",
+        "GIT_REPLACE_REF_BASE",
+        "GIT_PREFIX",
+        "GIT_SHALLOW_FILE",
+        "GIT_COMMON_DIR",
+    }
+)
+
+
 def child_env() -> dict[str, str]:
-    """The environment for a child process: the parent's, without the API key.
+    """The environment for a child process: the parent's, without the API key and without
+    git's repository variables, so `--repo` alone picks the checkout.
 
     git, ripgrep, and a language server never need OPENROUTER_API_KEY.
     """
-    env = dict(os.environ)
-    env.pop("OPENROUTER_API_KEY", None)
-    return env
+    return {key: value for key, value in os.environ.items() if key != "OPENROUTER_API_KEY" and key not in GIT_REPO_VARS}
 
 
 def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess:
     try:
-        return subprocess.run(["git", *args], cwd=cwd, env=child_env(), capture_output=True)
+        # A repo's own config can name a command that git runs when it reads the index
+        # (core.fsmonitor). CodeGrasp may read a folder it did not create, so it turns that off.
+        return subprocess.run(
+            ["git", "-c", "core.fsmonitor=false", *args],
+            cwd=cwd,
+            env=child_env(),
+            capture_output=True,
+            timeout=GIT_TIMEOUT,
+        )
     except FileNotFoundError:
         raise CodegraspError("git is not installed; CodeGrasp needs git to list a repo's files")
+    except subprocess.TimeoutExpired:
+        raise CodegraspError(f"git {args[0]} did not finish in {GIT_TIMEOUT} seconds in {cwd}") from None
 
 
 def repo_root(path: str | os.PathLike) -> Path:
@@ -129,8 +169,19 @@ def repo_root(path: str | os.PathLike) -> Path:
         raise CodegraspError(f"not a folder: {folder}" if folder.exists() else f"no such folder: {folder}")
     result = _git(["rev-parse", "--show-toplevel"], folder)
     if result.returncode != 0:
-        raise CodegraspError(f"not a git repository: {folder}")
-    return Path(os.fsdecode(result.stdout.rstrip(b"\n")))
+        detail = os.fsdecode(result.stderr).strip()
+        if "not a git repository" in detail or not detail:
+            raise CodegraspError(f"not a git repository: {folder}")
+        # For example "detected dubious ownership", when another user owns the checkout.
+        raise CodegraspError(f"git cannot use {folder}: " + "; ".join(detail.splitlines()))
+    root = Path(os.fsdecode(result.stdout.rstrip(b"\n")))
+    if os.path.realpath(root) == os.path.realpath(Path.home()):
+        # A stray `git init` in the home folder makes every folder below it "inside a repo".
+        raise CodegraspError(
+            f"{root} is your home folder, and CodeGrasp does not index it, because it holds private "
+            "files that no deny list can name; use --repo with a folder that is its own git repo"
+        )
+    return root
 
 
 def list_files(root: Path) -> list[str]:
@@ -142,6 +193,12 @@ def list_files(root: Path) -> list[str]:
     paths = sorted({os.fsdecode(raw) for raw in result.stdout.split(b"\0") if raw})
     # A tracked file deleted from the working tree is gone; lexists keeps a broken symlink.
     return [path for path in paths if os.path.lexists(root / path)]
+
+
+def tracked(root: Path, folder: str) -> bool:
+    """True when git tracks a file under `folder`, in any letter case: the repo committed it."""
+    result = _git(["ls-files", "-z", "--cached", "--", f":(icase){folder}"], root)
+    return result.returncode == 0 and bool(result.stdout)
 
 
 def _glob_matches(pattern: str, path: str) -> bool:

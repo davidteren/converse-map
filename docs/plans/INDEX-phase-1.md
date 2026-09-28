@@ -153,7 +153,7 @@ Every command prints plain text by default, with no color and no layout that dep
 | 1 | The command started and could not finish. For a lens command, no lens answered because one failed or timed out. | The embedding API still fails after retries. The language server crashes or times out. |
 | 2 | Bad use or bad setup. Nothing ran, or the only lens cannot run. | Not a git repo. No index yet. A model mismatch. No key for `index`. No ripgrep for `exact`. No language server for `symbol`. A limit out of range. |
 
-- `status` exits 0 in every state. "No index yet" is a state it reports.
+- `status` exits 0 in every state. "No index yet" is a state it reports. Bad setup (a folder outside a git repo, a `.codegrasp` that is a link, an index file it cannot open) is not a state, and it exits 2 as for any command.
 - On exit 2 the message goes to stderr, and stdout stays empty.
 - On exit 1, a lens command still prints its result, so the failed lens and its reason are visible. `index` writes the reason and how far it got to stderr, and with `--json` it also prints the partial summary on stdout.
 - Messages name the next step for a person, because an agent often cannot act on them. For example: "no index yet: a person builds the first index in a terminal with `codegrasp index` (it sends this repo's code to OpenRouter)".

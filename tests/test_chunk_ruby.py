@@ -1,3 +1,4 @@
+import time
 from collections import Counter
 
 import pytest
@@ -227,3 +228,39 @@ def test_a_comment_after_the_last_statement_is_kept():
 )
 def test_qualified_names_follow_ruby(text, symbol):
     assert [c.symbol for c in chunks_of("lib/x.rb", text) if c.kind == "method"] == [symbol]
+
+
+def test_a_comment_after_end_on_the_same_line_is_in_one_chunk():
+    text = "class A\n  def y; end # :nodoc:\n  def z\n  end # def z\nend\n"
+    chunks = chunks_of("lib/a.rb", text)
+    assert max(Counter(covered(chunks)).values()) == 1
+    assert [c.symbol for c in chunks] == ["A#y", "A#z"]
+
+
+def test_a_magic_looking_comment_after_code_is_kept():
+    text = (
+        "# frozen_string_literal: true\n\nclass A\n  def x\n  end\nend\n\n"
+        "# Encoding: we convert invoices to UTF-16\nX = 1\n"
+    )
+    chunks = chunks_of("lib/a.rb", text)
+    assert any("# Encoding: we convert" in c.text for c in chunks)
+    assert all("frozen_string_literal" not in c.text for c in chunks)
+
+
+def test_a_long_run_of_comment_lines_chunks_fast():
+    started = time.perf_counter()
+    chunks = chunks_of("lib/a.rb", "class A\n" + "  # note\n" * 150_000 + "  def x\n  end\nend\n")
+    assert time.perf_counter() - started < 3.0  # about 0.3 s; the old list insert took about 14 s
+    assert {c.symbol for c in chunks if c.kind == "method"} == {"A#x"}  # windows of one long method
+
+
+def test_the_fingerprint_names_the_ruby_grammar():
+    assert "tree-sitter-ruby 0.23.1" in chunk.fingerprint()
+
+
+def test_a_detached_comment_stays_out_of_a_later_method():
+    text = "class A\n  def a\n  end\n\n  # detached\n\n  # attached\n  def b\n  end\nend\n"
+    chunks = chunks_of("lib/a.rb", text)
+    method_b = next(c for c in chunks if c.symbol == "A#b")
+    assert "# attached" in method_b.text and "# detached" not in method_b.text
+    assert any("# detached" in c.text for c in chunks)

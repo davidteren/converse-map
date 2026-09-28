@@ -129,3 +129,7 @@ def test_the_situated_text_of_a_method_names_its_symbol():
 def test_file_types_ignore_letter_case():
     assert chunk.chunk_file("README.MD", "# A\nbody\n")[0].kind == "section"
     assert chunk.chunk_file("lib/Invoice.RB", "class Invoice\n  def x\n  end\nend\n")[0].symbol == "Invoice#x"
+
+
+def test_a_byte_order_mark_does_not_hide_the_first_heading():
+    assert chunk.chunk_file("docs/a.md", "\ufeff# Title\nbody\n")[0].heading == "Title"

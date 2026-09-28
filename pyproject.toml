@@ -6,10 +6,10 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
-    # The standard library cannot parse Ruby. Pinned because the tree-sitter
-    # Python API has changed between minor versions before.
-    "tree-sitter>=0.26,<0.27",
-    "tree-sitter-ruby>=0.23.1,<0.24",
+    # The standard library cannot parse Ruby. Pinned exactly: `uv tool install`
+    # does not read uv.lock, and another grammar would change the chunks.
+    "tree-sitter==0.26.0",
+    "tree-sitter-ruby==0.23.1",
 ]
 
 [project.scripts]

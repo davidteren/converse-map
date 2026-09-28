@@ -43,6 +43,7 @@ def test_the_first_open_creates_only_the_index_and_its_gitignore(tmp_path):
     assert (tmp_path / ".codegrasp/index.sqlite").is_file()
     with sqlite3.connect(tmp_path / ".codegrasp/index.sqlite") as check:
         assert check.execute("PRAGMA user_version").fetchone()[0] == store.SCHEMA_VERSION
+        assert check.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
 
 
 def test_replacing_a_file_keeps_exactly_its_new_chunks(conn):
@@ -190,3 +191,9 @@ def test_an_empty_index_file_opens_as_no_index(tmp_path):
     store.ensure_folder(tmp_path)
     (tmp_path / ".codegrasp/index.sqlite").write_bytes(b"")
     assert store.open_readonly(tmp_path) is None
+
+
+def test_a_plain_file_named_like_the_index_folder_is_refused(tmp_path):
+    (tmp_path / ".codegrasp").write_text("not a folder")
+    with pytest.raises(CodegraspError, match="is a link, holds a link, or is not a folder"):
+        store.ensure_folder(tmp_path)

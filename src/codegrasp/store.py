@@ -235,6 +235,19 @@ def stored_files(conn: sqlite3.Connection) -> dict[str, tuple[str | None, str | 
     return {path: (sha, reason) for path, sha, reason in conn.execute("SELECT path, sha256, skip_reason FROM files")}
 
 
+def chunk_count(conn: sqlite3.Connection) -> int:
+    return conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+
+
+def file_counts(conn: sqlite3.Connection) -> tuple[int, dict[str, int]]:
+    """The number of indexed files, and the skipped files by reason."""
+    indexed = conn.execute("SELECT COUNT(*) FROM files WHERE skip_reason IS NULL").fetchone()[0]
+    skipped = conn.execute(
+        "SELECT skip_reason, COUNT(*) FROM files WHERE skip_reason IS NOT NULL GROUP BY skip_reason ORDER BY skip_reason"
+    ).fetchall()
+    return indexed, dict(skipped)
+
+
 def replace_file(
     conn: sqlite3.Connection,
     path: str,

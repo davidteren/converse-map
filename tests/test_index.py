@@ -6,7 +6,7 @@ import subprocess
 import pytest
 
 from codegrasp import chunk, cli, store, walk
-from conftest import FAKE_SECRET, SECRET_FILES
+from conftest import FAKE_SECRET, SECRET_FILES, git
 
 
 def run_cli(capsys, *args):
@@ -232,10 +232,11 @@ def test_a_folder_that_is_not_a_git_repo_is_bad_use(capsys, tmp_path):
     plain = tmp_path / "plain"
     plain.mkdir()
     for command in ("index", "status"):
-        code, out, err = run_cli(capsys, command, "--repo", str(plain))
-        assert code == 2
-        assert err.startswith("codegrasp: not a git repository")
-        assert out == ""
+        for extra in ([], ["--json"]):
+            code, out, err = run_cli(capsys, command, "--repo", str(plain), *extra)
+            assert code == 2
+            assert err.startswith("codegrasp: not a git repository")
+            assert out == ""  # also with --json: an exit 2 prints no report
     assert not (plain / ".codegrasp").exists()
 
 
@@ -313,7 +314,9 @@ def test_an_index_that_cannot_be_opened_is_bad_setup_not_a_rebuild(capsys, sampl
         assert err.startswith("codegrasp: cannot use the index at ") and "--rebuild" not in err
 
 
-@pytest.mark.parametrize("plant", ["folder", "file"])
+@pytest.mark.parametrize(
+    "plant", ["folder", "index.sqlite", ".gitignore", "index.lock", "index.sqlite-wal", "index.sqlite-shm"]
+)
 def test_a_linked_index_folder_is_refused_and_nothing_is_written_outside(capsys, sample_repo, tmp_path, plant):
     outside = tmp_path / "outside"
     outside.mkdir()
@@ -321,7 +324,7 @@ def test_a_linked_index_folder_is_refused_and_nothing_is_written_outside(capsys,
         (sample_repo / ".codegrasp").symlink_to(outside)
     else:
         (sample_repo / ".codegrasp").mkdir()
-        (sample_repo / ".codegrasp/index.sqlite").symlink_to(outside / "other.sqlite")
+        (sample_repo / ".codegrasp" / plant).symlink_to(outside / "target")
     for command in ("index", "status"):
         code, out, err = run_cli(capsys, command, "--repo", str(sample_repo))
         assert code == 2 and out == ""
@@ -426,3 +429,92 @@ def test_an_empty_index_file_is_no_index_yet(capsys, sample_repo):
     assert status_json(capsys, sample_repo)["state"] == "missing"
     index_json(capsys, sample_repo)
     assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+def test_the_run_lists_its_files_again_under_the_lock(capsys, sample_repo, monkeypatch):
+    (sample_repo / "docs/new.md").write_text("# New\n\nFresh notes.\n")
+    index_json(capsys, sample_repo)  # a run that held the lock first indexed docs/new.md
+    real_list = walk.list_files
+    listings = iter([[p for p in real_list(sample_repo) if p != "docs/new.md"]])  # listed before new.md existed
+    monkeypatch.setattr(walk, "list_files", lambda root: next(listings, None) or real_list(root))
+    report = index_json(capsys, sample_repo)
+    assert report["files"]["removed"] == 0
+    assert "docs/new.md" in chunk_ids(sample_repo).values()
+
+
+@pytest.mark.parametrize("failing_key", ["chunker", "created_at"])
+def test_a_first_run_that_stops_during_setup_can_resume(capsys, sample_repo, monkeypatch, failing_key):
+    real_set = store.set_meta
+
+    def failing_set(conn, key, value):
+        if key == failing_key:
+            raise sqlite3.OperationalError("disk I/O error")
+        real_set(conn, key, value)
+
+    monkeypatch.setattr(store, "set_meta", failing_set)
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 1 and "run `codegrasp index` again to resume" in err
+    monkeypatch.setattr(store, "set_meta", real_set)
+    index_json(capsys, sample_repo)  # the resume works: no "chunk rules changed"
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+def test_a_committed_index_folder_is_not_trusted(capsys, sample_repo):
+    index_json(capsys, sample_repo)
+    git(sample_repo, "add", "-f", ".codegrasp/index.sqlite")  # the repo now ships an index
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and out == "" and "git tracks files under .codegrasp/" in err
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "needs_rebuild" and "git rm -r --cached .codegrasp" in report["reason"]
+
+
+def test_a_file_that_becomes_denied_is_removed(capsys, sample_repo, monkeypatch):
+    index_json(capsys, sample_repo)
+    monkeypatch.setattr(walk, "DENY", walk.DENY + (("guide.md", walk.SECRET),))  # the deny list grew
+    report = index_json(capsys, sample_repo)
+    assert report["files"]["removed"] == 1
+    assert "docs/guide.md" not in chunk_ids(sample_repo).values()
+
+
+def test_status_reports_a_disk_error_as_bad_setup_not_a_state(capsys, sample_repo, monkeypatch):
+    index_json(capsys, sample_repo)
+    real_get = store.get_meta
+
+    def failing_get(conn, key):
+        if key == "last_indexed_at":
+            raise sqlite3.OperationalError("disk I/O error")  # not a damaged file
+        return real_get(conn, key)
+
+    monkeypatch.setattr(store, "get_meta", failing_get)
+    code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
+    assert code == 2 and out == ""
+    assert err.startswith("codegrasp: cannot use the index at ") and "--rebuild" not in err
+
+
+def test_a_damaged_file_found_during_the_run_needs_a_rebuild(capsys, sample_repo, monkeypatch):
+    def damaged_replace(*args, **kwargs):
+        error = sqlite3.DatabaseError("database disk image is malformed")
+        error.sqlite_errorname = "SQLITE_CORRUPT"
+        raise error
+
+    monkeypatch.setattr(store, "replace_file", damaged_replace)
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
+    assert code == 2 and out == ""
+    assert "--rebuild" in err and "resume" not in err
+
+
+def test_status_reports_a_bad_setup_error_with_one_line(capsys, sample_repo, monkeypatch):
+    def denied(root):
+        raise PermissionError(13, "Permission denied", str(root / ".codegrasp/index.lock"))
+
+    monkeypatch.setattr(store, "lock_held", denied)
+    code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
+    assert code == 2 and out == ""
+    assert err.startswith("codegrasp: [Errno 13] Permission denied") and err.count("\n") == 1
+
+
+def test_the_commands_use_the_current_folder_by_default(capsys, sample_repo, monkeypatch):
+    monkeypatch.chdir(sample_repo / "app/models")
+    assert status_json(capsys, ".")["state"] == "missing"
+    code, out, err = run_cli(capsys, "status", "--json")  # no --repo at all
+    assert code == 0 and json.loads(out)["repo"] == str(sample_repo.resolve())

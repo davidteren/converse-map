@@ -10,6 +10,7 @@ import os
 import re
 from dataclasses import dataclass
 from functools import cache
+from importlib.metadata import version
 
 import tree_sitter_ruby
 from tree_sitter import Language, Node, Parser
@@ -44,8 +45,11 @@ RULES = 1
 
 
 def fingerprint() -> str:
-    """The chunk rules and caps an index is built with."""
-    return f"rules {RULES}, lines {MAX_LINES}, chars {MAX_CHARS}, window {WINDOW_LINES}"
+    """The chunk rules, the Ruby grammar, and the caps an index is built with."""
+    return (
+        f"rules {RULES}, tree-sitter-ruby {version('tree-sitter-ruby')}, "
+        f"lines {MAX_LINES}, chars {MAX_CHARS}, window {WINDOW_LINES}"
+    )
 
 
 @dataclass(frozen=True)
@@ -60,8 +64,11 @@ class Chunk:
 
 
 def split_lines(text: str) -> list[str]:
-    """The file's lines as git and ripgrep count them: split on newline only."""
-    lines = text.split("\n")
+    """The file's lines as git and ripgrep count them: split on newline only.
+
+    A byte-order mark at the start is dropped, so it cannot hide a first heading.
+    """
+    lines = text.removeprefix("\ufeff").split("\n")
     if lines and lines[-1] == "":
         lines.pop()
     return [line[:-1] if line.endswith("\r") else line for line in lines]
@@ -219,9 +226,17 @@ class _RubyChunker:
         self.path = path
         self.lines = lines
         self.chunks: list[Chunk] = []
+        self.last = 0  # the last line an emitted chunk holds; chunks come out in line order
 
     def emit(self, start: int, end: int, kind: str, symbol: str | None) -> None:
+        if kind == "code":
+            # A comment after `end`, as in `def y; end # :nodoc:`, starts on a line the
+            # method already holds. Start after it, so no line is in two chunks.
+            start = max(start, self.last + 1)
+            if start > end:
+                return
         self.chunks.extend(span_chunks(self.path, self.lines, start, end, kind, symbol=symbol))
+        self.last = max(self.last, end)
 
     def flush(self, group: _Group, owner: str | None) -> None:
         if group.start is not None:
@@ -280,9 +295,9 @@ class _RubyChunker:
         for comment in reversed(comments):
             if _end(comment) != below - 1 or not self.own_line(comment):
                 break
-            run.insert(0, comment)
+            run.append(comment)
             below = _start(comment)
-        return run
+        return run[::-1]
 
     def method_symbol(self, method: Node, owner: str | None, singleton: bool) -> str:
         name = _name(method)
@@ -298,12 +313,14 @@ class _RubyChunker:
         """The statements of a file, class, module, or `class << self` body."""
         group = _Group()
         comments: list[Node] = []
+        header = owner is None  # magic comments live in the file's first comment block
         for node in statements:
             if node.type == "comment":
-                if owner is None and _MAGIC.match(node.text):
+                if header and _MAGIC.match(node.text):
                     continue
                 comments.append(node)
                 continue
+            header = False
             method = self.definition(node)
             is_namespace = node.type in ("class", "module")
             if (method is not None or is_namespace) and (group.start is None or _start(node) > group.end):
