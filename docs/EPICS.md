@@ -165,7 +165,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 **Done when.** The action runs the local checks without an embedding key, and a spec query returns paths and lines.
 
-**Out of scope.** Hosting, billing, and documents that are not in the repo. Editing the brainstorm, plan, or review skills.
+**Out of scope.** Hosting, billing, and documents that are not in the repo. Editing the skills of a lifecycle, whether that is Compound Engineering, spec-driven development, or another agentic lifecycle.
 
 ---
 

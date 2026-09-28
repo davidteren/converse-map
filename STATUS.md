@@ -1,8 +1,8 @@
 # STATUS
 
-**What this is:** CodeGrasp is the context layer in a larger planning loop, not the loop itself.
-**What we finished:** The plan now requires a same-question comparison with Augment before CodeGrasp can replace it (F-21 in docs/PRD.md).
-**What you do next:** Confirm that order, or say to build Phase 1.
+**What this is:** CodeGrasp is one context call an agent makes while planning, changing, or reviewing.
+**What we finished:** That destination is written in docs/CONTEXT.md. The build order is unchanged (v1.5 in docs/PRD.md).
+**What you do next:** Read docs/CONTEXT.md, or say to build Phase 1.
 
 ## Board
 

@@ -2,7 +2,9 @@
 
 Phases are effort, not dates. Exit lines are things you can do, not files that exist.
 
-v1.1 changed the order. Context comes first, because brainstorm, plan, and work need the repo before a pull request exists. The gate comes second. It is how late findings are recorded, not the reason the product exists.
+The destination is one context call. The picture is [docs/CONTEXT.md](CONTEXT.md). These phases are the first slices of that call. Do not build a later lens because the picture names it. Add the feature to [docs/PRD.md](PRD.md) first.
+
+v1.1 changed the order. Context comes first, because the early stage of the lifecycle needs the repo before a pull request exists. In Compound Engineering that stage is brainstorm, plan, and work. Spec-driven development, and other agentic lifecycles, have their own early stages. The gate comes second. It is how late findings are recorded, not the reason the product exists.
 
 ---
 
@@ -28,7 +30,7 @@ Build EP-01, EP-02, and F-20.
 
 No need for the embedding key.
 
-**Why this is second.** The early stages are only better if late findings are visible next time. The gate produces those findings. It does not rewrite the brainstorm, plan, or review skills.
+**Why this is second.** The early stages are only better if late findings are visible next time. The gate produces those findings. It does not rewrite the skills of the lifecycle.
 
 **Exit.** You can run lint, tests, and Mutineer and get pass or fail. A missing Mutineer is a skip. A failure can be stored against a file for the next planning pass.
 
@@ -48,10 +50,11 @@ Build EP-06 and EP-08.
 
 ## Not in these phases
 
-- Editing the brainstorm, plan, work, or review skills. Those stay outside this repo. They may read F-20 findings.
+- Editing the skills of a lifecycle. Compound Engineering and spec-driven development are two examples. Other agentic lifecycles count too. Those skills stay outside this repo. They may read findings stored against a file (F-20 in docs/PRD.md).
+- The agent's internal harness. A model update can change its reasoning, its built-in skills, and its workflows. This repo does not pin that behaviour.
 - Accounts, billing, or a public server.
-- Documents outside the target repo.
-- Embedding IntelliJ. Symbol lookup is a language server only.
+- Documents outside the target repo, until the PRD gives that lens a feature id. The destination can use a ticket or a requirements file when a person provides it.
+- Embedding IntelliJ. Symbol lookup is a language server only, until the PRD gives IDE-grade facts a feature id. The destination still wants those facts.
 - Copying Mutineer into this repo.
 - Reviving the 2025 local Qodo model.
 - Postgres, unless the shared index cannot serve readers from SQLite.
@@ -67,4 +70,4 @@ Build EP-06 and EP-08.
 | The shared index is slow or locked | Then consider Postgres. Not before. |
 | Mutineer is slow on a large repo | Limit it to the diff (risk R3 in the PRD). |
 | The embedding bill or the model quality is wrong | Change the pinned model and rebuild. Do not mix models. |
-| David wants the early skills to absorb findings on their own | That is a change to those skills, not a CodeGrasp phase. |
+| The early skills of a lifecycle should absorb findings on their own | That is a change to those skills, not a CodeGrasp phase. The lifecycle may be Compound Engineering, spec-driven development, or another agentic lifecycle. |

@@ -1,8 +1,10 @@
 # CodeGrasp
 
-**What.** CodeGrasp gives a coding agent the context of a repo. It answers by meaning, by exact text, and, when a language server is installed, by symbol. Later it can also run checks and keep a note of what failed.
+**What.** CodeGrasp gives a coding agent one call for the context of a repo. The call should return the place in the code, who uses it, what else moves, and the requirement when one was provided. The first build answers by meaning, by exact text, and, when a language server is installed, by symbol. The full picture is [docs/CONTEXT.md](docs/CONTEXT.md).
 
-**Why.** The miss is cheaper to catch while planning than on the pull request. CodeGrasp is the piece that should replace Augment for "where is this handled," but only after the same questions show it is equal or better on hits, speed, and tokens. The brainstorm, the plan, the work, and the reviews stay in their own skills.
+**Why.** The miss is cheaper to catch in an early stage than on the pull request. The lifecycle may be Compound Engineering, spec-driven development, or another agentic lifecycle. CodeGrasp is the piece that should replace Augment for "where is this handled," but only after the same questions show it is equal or better on hits, speed, and tokens. The skills of that lifecycle stay outside this repo.
+
+**Where it sits.** The agent already has an internal harness. That harness can change when the model changes. CodeGrasp serves the external harness a team writes: a few skills, each pointed at one input. One example is Ablefy's spec-driven set: brainstorm, spec, implement epic, verify epic, and init docs. Many checks run under those names. The engineer recalls the names and the next step.
 
 **How.** A local MCP server indexes the code and the docs in one checkout. Exact search uses ripgrep. Symbol lookup uses a language server, not IntelliJ. A team can later host that index on a stronger machine and refresh it when a branch is merged.
 
@@ -31,7 +33,8 @@ This is not a Rails app. It does not own an application database.
 
 | Doc | What it decides |
 |---|---|
-| [docs/PRD.md](docs/PRD.md) | What CodeGrasp is, feature by feature |
+| [docs/CONTEXT.md](docs/CONTEXT.md) | The one call we want an agent to make. The destination, not the build order |
+| [docs/PRD.md](docs/PRD.md) | What is scheduled, feature by feature |
 | [docs/EPICS.md](docs/EPICS.md) | The work, in epics and stories |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | The order to build it |
 | [AGENTS.md](AGENTS.md) | How any agent must work in this repo |

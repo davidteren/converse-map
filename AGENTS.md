@@ -4,10 +4,11 @@ Rules for any agent working in this repo. Product scope is `docs/PRD.md`. Order 
 
 ## What this is
 
-CodeGrasp is the context layer for a repo: meaning search, exact search, and symbol lookup. Phase 1 builds that. Phase 2 adds the check gate. It is not the planning workflow, not the Mutineer gem, and not a Rails app.
+CodeGrasp is the context layer for a repo: meaning search, exact search, and symbol lookup. Phase 1 builds that. Phase 2 adds the check gate. It is not the external harness a team defines, not the agent's own harness, not the Mutineer gem, and not a Rails app.
 
 | Doc | Use it for |
 |---|---|
+| `docs/CONTEXT.md` | The one context call. Destination only. Not a phase and not a feature id |
 | `docs/PRD.md` | Features F-1 to F-21, the Augment bar, and the hard constraints |
 | `docs/EPICS.md` | EP-01 to EP-08 |
 | `docs/ROADMAP.md` | Phase 1, then Phase 2, then Phase 3 |
