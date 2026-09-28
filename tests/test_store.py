@@ -1,0 +1,140 @@
+import sqlite3
+
+import pytest
+
+from codegrasp import CodegraspError, store
+from codegrasp.chunk import Chunk
+
+
+def chunks_for(path, count, marker="v1"):
+    return [Chunk(path, n, n, "code", None, None, f"{marker} line {n}") for n in range(1, count + 1)]
+
+
+def chunk_rows(conn, path):
+    return conn.execute("SELECT id, text FROM chunks WHERE path = ? ORDER BY id", (path,)).fetchall()
+
+
+@pytest.fixture
+def conn(tmp_path):
+    store.ensure_folder(tmp_path)
+    connection = store.connect(tmp_path)
+    yield connection
+    connection.close()
+
+
+def all_paths(root):
+    return {p.relative_to(root).as_posix() for p in root.rglob("*")}
+
+
+def test_the_first_open_creates_only_the_index_and_its_gitignore(tmp_path):
+    store.ensure_folder(tmp_path)
+    store.connect(tmp_path).close()
+    assert (tmp_path / ".codegrasp/.gitignore").read_text() == "*\n"
+    assert {p for p in all_paths(tmp_path) if not p.startswith(".codegrasp")} == set()
+    assert (tmp_path / ".codegrasp/index.sqlite").is_file()
+    with sqlite3.connect(tmp_path / ".codegrasp/index.sqlite") as check:
+        assert check.execute("PRAGMA user_version").fetchone()[0] == store.SCHEMA_VERSION
+
+
+def test_replacing_a_file_keeps_exactly_its_new_chunks(conn):
+    store.replace_file(conn, "a.rb", "sha-a", None, chunks_for("a.rb", 2))
+    other_ids = [row[0] for row in chunk_rows(conn, "a.rb")]
+    store.replace_file(conn, "b.rb", "sha-b1", None, chunks_for("b.rb", 3))
+    written = store.replace_file(conn, "b.rb", "sha-b2", None, chunks_for("b.rb", 2, "v2"))
+    assert written == 2
+    rows = chunk_rows(conn, "b.rb")
+    assert [text for _, text in rows] == ["v2 line 1", "v2 line 2"]  # not zero, not five
+    assert [row[0] for row in chunk_rows(conn, "a.rb")] == other_ids
+
+
+def test_replacing_a_file_twice_keeps_one_row_with_the_second_hash(conn):
+    store.replace_file(conn, "a.rb", "first", None, chunks_for("a.rb", 1))
+    store.replace_file(conn, "a.rb", "second", None, chunks_for("a.rb", 1))
+    assert store.stored_files(conn) == {"a.rb": ("second", None)}
+
+
+def test_a_skipped_file_is_stored_with_its_reason_and_no_chunks(conn):
+    store.replace_file(conn, "a.rb", "sha-a", None, chunks_for("a.rb", 2))
+    store.replace_file(conn, "a.rb", "sha-bin", "binary", [])
+    assert store.stored_files(conn) == {"a.rb": ("sha-bin", "binary")}
+    assert chunk_rows(conn, "a.rb") == []
+
+
+def test_removing_a_file_removes_its_chunks(conn):
+    store.replace_file(conn, "a.rb", "sha-a", None, chunks_for("a.rb", 3))
+    store.remove_file(conn, "a.rb")
+    assert store.stored_files(conn) == {}
+    assert chunk_rows(conn, "a.rb") == []
+
+
+def test_an_error_midway_through_a_replace_rolls_the_file_back(conn):
+    store.replace_file(conn, "a.rb", "old", None, chunks_for("a.rb", 2))
+    broken = [Chunk("a.rb", 1, 1, "code", None, None, "fine"), Chunk("a.rb", 2, 2, "code", None, None, None)]
+    with pytest.raises(sqlite3.IntegrityError):
+        store.replace_file(conn, "a.rb", "new", None, broken)
+    assert store.stored_files(conn) == {"a.rb": ("old", None)}
+    assert [text for _, text in chunk_rows(conn, "a.rb")] == ["v1 line 1", "v1 line 2"]
+
+
+def test_meta_values_are_set_and_replaced(conn):
+    store.set_meta(conn, "run_state", "running")
+    store.set_meta(conn, "run_state", "complete")
+    assert store.get_meta(conn, "run_state") == "complete"
+    assert store.get_meta(conn, "missing") is None
+
+
+def test_another_schema_version_needs_a_rebuild(tmp_path):
+    store.ensure_folder(tmp_path)
+    with sqlite3.connect(tmp_path / ".codegrasp/index.sqlite") as other:
+        other.execute("PRAGMA user_version = 99")
+    with pytest.raises(CodegraspError) as raised:
+        store.connect(tmp_path)
+    assert raised.value.exit_code == 2
+    assert "codegrasp index --rebuild" in raised.value.message
+    store.delete_index(tmp_path)
+    fresh = store.connect(tmp_path)
+    assert fresh.execute("PRAGMA user_version").fetchone()[0] == store.SCHEMA_VERSION
+    fresh.close()
+
+
+def test_a_file_that_is_not_an_index_needs_a_rebuild(tmp_path):
+    store.ensure_folder(tmp_path)
+    (tmp_path / ".codegrasp/index.sqlite").write_bytes(b"this is not sqlite at all, just garbage bytes")
+    for opener in (store.connect, store.open_readonly):
+        with pytest.raises(CodegraspError) as raised:
+            opener(tmp_path)
+        assert "not a readable index" in raised.value.message
+        assert "codegrasp index --rebuild" in raised.value.message
+
+
+def test_a_second_run_lock_is_refused_while_the_first_is_held(tmp_path):
+    store.ensure_folder(tmp_path)
+    with store.run_lock(tmp_path):
+        assert store.lock_held(tmp_path)
+        with pytest.raises(CodegraspError) as raised, store.run_lock(tmp_path):
+            pass
+        assert raised.value.exit_code == 2
+        assert raised.value.message.startswith("an index run is still going in this repo")
+    assert not store.lock_held(tmp_path)
+    with store.run_lock(tmp_path):
+        pass
+
+
+def test_the_lock_probe_never_creates_the_lock_file(tmp_path):
+    store.ensure_folder(tmp_path)
+    assert not store.lock_held(tmp_path)
+    assert not (tmp_path / ".codegrasp/index.lock").exists()
+
+
+def test_a_read_only_open_with_no_index_creates_nothing(tmp_path):
+    assert store.open_readonly(tmp_path) is None
+    assert not (tmp_path / ".codegrasp").exists()
+
+
+def test_a_read_only_open_cannot_write(conn, tmp_path):
+    store.replace_file(conn, "a.rb", "sha-a", None, chunks_for("a.rb", 1))
+    reader = store.open_readonly(tmp_path)
+    with pytest.raises(sqlite3.OperationalError):
+        reader.execute("DELETE FROM files")
+    assert reader.execute("SELECT COUNT(*) FROM chunks").fetchone()[0] == 1
+    reader.close()

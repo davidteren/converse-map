@@ -1,0 +1,209 @@
+"""The SQLite index under `.codegrasp/`: open it, lock it, and write one file at a time.
+
+This module does SQLite work only. `index.py` walks, reads, chunks, and calls it.
+The index is a cache: a schema change needs `codegrasp index --rebuild`, and
+there are no migrations.
+"""
+
+import fcntl
+import sqlite3
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from codegrasp import CodegraspError
+from codegrasp.chunk import Chunk
+
+SCHEMA_VERSION = 1
+FOLDER = ".codegrasp"
+DB_NAME = "index.sqlite"
+LOCK_NAME = "index.lock"
+REBUILD = "run `codegrasp index --rebuild`"
+BUSY = (
+    "an index run is still going in this repo (it may be an earlier call that timed out); "
+    "call status to see when it ends"
+)
+
+_SCHEMA = f"""
+BEGIN;
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE files (path TEXT PRIMARY KEY, sha256 TEXT, skip_reason TEXT);
+CREATE TABLE chunks (
+    id INTEGER PRIMARY KEY,
+    path TEXT NOT NULL REFERENCES files(path) ON DELETE CASCADE,
+    start_line INTEGER NOT NULL,
+    end_line INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    symbol TEXT,
+    heading TEXT,
+    text TEXT NOT NULL
+);
+CREATE INDEX chunks_by_path ON chunks(path);
+PRAGMA user_version = {SCHEMA_VERSION};
+COMMIT;
+"""
+
+
+def folder(root: Path) -> Path:
+    return root / FOLDER
+
+
+def db_path(root: Path) -> Path:
+    return root / FOLDER / DB_NAME
+
+
+def ensure_folder(root: Path) -> Path:
+    """Create `.codegrasp/` with a `.gitignore` of `*`, so git ignores the whole folder."""
+    path = folder(root)
+    path.mkdir(exist_ok=True)
+    ignore = path / ".gitignore"
+    if not ignore.exists():
+        ignore.write_text("*\n")
+    return path
+
+
+@contextmanager
+def run_lock(root: Path) -> Iterator[None]:
+    """Hold the exclusive run lock for one index run. Exit 2 when another run holds it.
+
+    The operating system drops the lock when the process dies, so a crash leaves
+    no stale lock behind.
+    """
+    with open(folder(root) / LOCK_NAME, "a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise CodegraspError(BUSY) from None
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def lock_held(root: Path) -> bool:
+    """True while an index run holds the lock. Never creates the lock file."""
+    try:
+        handle = open(folder(root) / LOCK_NAME, "rb")
+    except FileNotFoundError:
+        return False
+    with handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        fcntl.flock(handle, fcntl.LOCK_UN)
+        return False
+
+
+def _unreadable(path: Path, error: Exception) -> CodegraspError:
+    return CodegraspError(f"{path} is not a readable index ({error}); {REBUILD}")
+
+
+def _wrong_version(path: Path, version: int) -> CodegraspError:
+    return CodegraspError(
+        f"the index at {path} has schema version {version}, and this CodeGrasp reads "
+        f"version {SCHEMA_VERSION}; {REBUILD}"
+    )
+
+
+def connect(root: Path) -> sqlite3.Connection:
+    """Open the index for writing. A new file gets schema version 1."""
+    path = db_path(root)
+    conn = sqlite3.connect(path, isolation_level=None)
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA busy_timeout=5000")
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        if version == 0:
+            conn.executescript(_SCHEMA)
+        elif version != SCHEMA_VERSION:
+            raise _wrong_version(path, version)
+    except sqlite3.DatabaseError as error:
+        conn.close()
+        raise _unreadable(path, error) from None
+    except CodegraspError:
+        conn.close()
+        raise
+    return conn
+
+
+def open_readonly(root: Path) -> sqlite3.Connection | None:
+    """Open the index for reading, or None when there is none.
+
+    It never changes the index. SQLite may still create its `-wal` and `-shm`
+    files next to a WAL index.
+    """
+    path = db_path(root)
+    if not path.exists():
+        return None
+    conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
+    try:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+    except sqlite3.DatabaseError as error:
+        conn.close()
+        raise _unreadable(path, error) from None
+    if version != SCHEMA_VERSION:
+        conn.close()
+        raise _wrong_version(path, version)
+    return conn
+
+
+def delete_index(root: Path) -> None:
+    """Delete the index file and SQLite's side files. Call it under the run lock."""
+    for suffix in ("", "-wal", "-shm"):
+        (folder(root) / f"{DB_NAME}{suffix}").unlink(missing_ok=True)
+
+
+def get_meta(conn: sqlite3.Connection, key: str) -> str | None:
+    row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return row[0] if row else None
+
+
+def set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
+    conn.execute(
+        "INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (key, value),
+    )
+
+
+def stored_files(conn: sqlite3.Connection) -> dict[str, tuple[str | None, str | None]]:
+    """Every stored file: its path, then (sha256, skip_reason)."""
+    return {path: (sha, reason) for path, sha, reason in conn.execute("SELECT path, sha256, skip_reason FROM files")}
+
+
+def replace_file(
+    conn: sqlite3.Connection,
+    path: str,
+    sha256: str | None,
+    skip_reason: str | None,
+    chunks: Iterable[Chunk],
+) -> int:
+    """Write one file's row and its chunks in one transaction. Returns the chunk count.
+
+    The upsert never uses INSERT OR REPLACE: that deletes the row first, and the
+    cascade would then delete the chunks this call writes.
+    """
+    rows = [(c.path, c.start_line, c.end_line, c.kind, c.symbol, c.heading, c.text) for c in chunks]
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        conn.execute(
+            "INSERT INTO files(path, sha256, skip_reason) VALUES (?, ?, ?) "
+            "ON CONFLICT(path) DO UPDATE SET sha256 = excluded.sha256, skip_reason = excluded.skip_reason",
+            (path, sha256, skip_reason),
+        )
+        conn.execute("DELETE FROM chunks WHERE path = ?", (path,))
+        conn.executemany(
+            "INSERT INTO chunks(path, start_line, end_line, kind, symbol, heading, text) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            rows,
+        )
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+    return len(rows)
+
+
+def remove_file(conn: sqlite3.Connection, path: str) -> None:
+    """Delete one file's row. The cascade removes its chunks."""
+    conn.execute("DELETE FROM files WHERE path = ?", (path,))
