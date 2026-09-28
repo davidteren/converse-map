@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** Six checked plans now say how to build the first version, step by step.
-**What you do next:** Say "start EP-03" to begin building the local index (EP-03).
+**What we finished:** The local index works: `codegrasp index` and `codegrasp status` run, and the review's serious findings are fixed.
+**What you do next:** Say "open the EP-03 pull request" to run the PR gate and open it (EP-03).
 
 ## Board
 
