@@ -1,0 +1,258 @@
+import json
+import re
+import sqlite3
+import subprocess
+
+import pytest
+
+from codegrasp import cli, store
+from conftest import FAKE_SECRET, SECRET_FILES
+
+
+def run_cli(capsys, *args):
+    code = cli.main(list(args))
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+def index_json(capsys, repo, *extra):
+    code, out, err = run_cli(capsys, "index", "--repo", str(repo), "--json", *extra)
+    assert code == 0, err
+    return json.loads(out)
+
+
+def status_json(capsys, repo):
+    code, out, err = run_cli(capsys, "status", "--repo", str(repo), "--json")
+    assert code == 0, err
+    return json.loads(out)
+
+
+def db(repo):
+    return sqlite3.connect(repo / ".codegrasp/index.sqlite")
+
+
+def chunk_ids(repo):
+    with db(repo) as conn:
+        return dict(conn.execute("SELECT id, path FROM chunks").fetchall())
+
+
+def ids_by_path(repo, exclude):
+    return sorted(i for i, path in chunk_ids(repo).items() if path != exclude)
+
+
+def test_index_gives_one_chunk_per_method_and_per_markdown_section(capsys, sample_repo):
+    report = index_json(capsys, sample_repo)
+    assert report["stopped_early"] is None
+    with db(sample_repo) as conn:
+        methods = [row[0] for row in conn.execute(
+            "SELECT symbol FROM chunks WHERE path = 'app/models/invoice.rb' AND kind = 'method' ORDER BY start_line"
+        )]
+        sections = [row[0] for row in conn.execute(
+            "SELECT heading FROM chunks WHERE path = 'docs/guide.md' ORDER BY start_line"
+        )]
+    assert methods == [
+        "Billing::Invoice#total",
+        "Billing::Invoice.overdue",
+        "Billing::Invoice#stamp_total",
+        "Billing::Invoice#secret_helper",
+        "Billing::Invoice.build_from",
+    ]
+    assert sections == ["Guide", "Guide > Setup", "Guide > Setup > Install", "Guide > Usage"]
+
+
+def test_a_second_run_with_no_edits_rewrites_nothing(capsys, sample_repo):
+    first = index_json(capsys, sample_repo)
+    before = chunk_ids(sample_repo)
+    second = index_json(capsys, sample_repo)
+    assert second["files"]["changed"] == 0 and second["files"]["new"] == 0
+    assert second["files"]["removed"] == 0
+    assert second["files"]["unchanged"] == first["files"]["indexed"]
+    assert second["chunks"]["written"] == 0
+    assert chunk_ids(sample_repo) == before
+
+
+def test_a_one_line_edit_rewrites_only_that_file(capsys, sample_repo):
+    index_json(capsys, sample_repo)
+    others = ids_by_path(sample_repo, exclude="app/models/invoice.rb")
+    invoice = sample_repo / "app/models/invoice.rb"
+    invoice.write_text(invoice.read_text().replace("lines.sum(&:amount)", "lines.sum(&:amount_cents)"))
+    report = index_json(capsys, sample_repo)
+    assert report["files"]["changed"] == 1
+    assert report["files"]["new"] == 0
+    assert ids_by_path(sample_repo, exclude="app/models/invoice.rb") == others
+
+
+def test_a_deleted_file_loses_its_chunks(capsys, sample_repo):
+    index_json(capsys, sample_repo)
+    (sample_repo / "docs/guide.md").unlink()
+    report = index_json(capsys, sample_repo)
+    assert report["files"]["removed"] == 1
+    assert "docs/guide.md" not in chunk_ids(sample_repo).values()
+
+
+def test_a_new_untracked_file_is_indexed_on_the_next_run(capsys, sample_repo):
+    index_json(capsys, sample_repo)
+    (sample_repo / "docs/new.md").write_text("# New\n\nFresh notes.\n")
+    report = index_json(capsys, sample_repo)
+    assert report["files"]["new"] == 1
+    assert "docs/new.md" in chunk_ids(sample_repo).values()
+
+
+def test_secrets_appear_nowhere_in_the_index_or_the_report(capsys, sample_repo):
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
+    assert code == 0, err
+    report = json.loads(out)
+    assert report["denied"]["secret"] == len(SECRET_FILES)
+    assert FAKE_SECRET not in out
+    for name in SECRET_FILES:
+        assert name not in out  # the report counts; it lists no path
+    for path in (sample_repo / ".codegrasp").iterdir():
+        assert FAKE_SECRET.encode() not in path.read_bytes(), path.name
+
+
+def test_a_file_that_becomes_binary_loses_its_chunks(capsys, sample_repo):
+    index_json(capsys, sample_repo)
+    (sample_repo / "lib/comments_only.rb").write_bytes(b"\x00\x01binary now")
+    report = index_json(capsys, sample_repo)
+    assert report["skipped"]["binary"] == 2
+    assert "lib/comments_only.rb" not in chunk_ids(sample_repo).values()
+
+
+def test_a_run_that_stops_early_exits_1_leaves_incomplete_and_resumes(capsys, sample_repo, monkeypatch):
+    real_replace = store.replace_file
+    calls = []
+
+    def failing_replace(*args, **kwargs):
+        calls.append(args[1])
+        if len(calls) == 2:
+            raise OSError(28, "No space left on device")
+        return real_replace(*args, **kwargs)
+
+    monkeypatch.setattr(store, "replace_file", failing_replace)
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
+    assert code == 1
+    assert err.startswith("codegrasp: index stopped: OSError: [Errno 28] No space left on device; ")
+    assert re.search(r"; \d+ of \d+ files done; run `codegrasp index` again to resume\n$", err)
+    report = json.loads(out)
+    assert report["stopped_early"].startswith("OSError")
+    assert report["files"]["new"] == 1
+
+    assert status_json(capsys, sample_repo)["state"] == "incomplete"
+    monkeypatch.setattr(store, "replace_file", real_replace)
+    index_json(capsys, sample_repo)
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+def test_status_reports_missing_and_creates_nothing(capsys, sample_repo):
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "missing"
+    assert "codegrasp index" in report["reason"]
+    assert not (sample_repo / ".codegrasp").exists()
+
+
+def test_status_reports_indexing_while_a_run_holds_the_lock(capsys, sample_repo):
+    store.ensure_folder(sample_repo)
+    with store.run_lock(sample_repo):
+        report = status_json(capsys, sample_repo)
+    assert report["state"] == "indexing"
+    assert "wait" in report["reason"]
+
+
+@pytest.mark.parametrize("damage", ["garbage", "version"])
+def test_status_reports_needs_rebuild_and_index_refuses_until_rebuild(capsys, sample_repo, damage):
+    index_json(capsys, sample_repo)
+    path = sample_repo / ".codegrasp/index.sqlite"
+    if damage == "garbage":
+        store.delete_index(sample_repo)
+        path.write_bytes(b"not an index")
+    else:
+        with sqlite3.connect(path) as conn:
+            conn.execute("PRAGMA user_version = 99")
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "needs_rebuild"
+    assert "codegrasp index --rebuild" in report["reason"]
+
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2
+    assert "codegrasp index --rebuild" in err
+    assert out == ""
+    index_json(capsys, sample_repo, "--rebuild")
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+def test_status_json_after_a_run_matches_the_tables(capsys, sample_repo):
+    run_report = index_json(capsys, sample_repo)
+    report = status_json(capsys, sample_repo)
+    with db(sample_repo) as conn:
+        files = conn.execute("SELECT COUNT(*) FROM files WHERE skip_reason IS NULL").fetchone()[0]
+        chunks = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+    assert report["state"] == "ready" and report["reason"] is None
+    assert report["files_indexed"] == files and report["chunks"] == chunks
+    assert report["schema_version"] == store.SCHEMA_VERSION
+    assert report["skipped"] == run_report["skipped"]
+    assert report["last_indexed_at"]
+    assert report["lenses"] == []
+
+
+def test_status_text_leads_with_the_state_and_the_reason(capsys, sample_repo):
+    code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
+    assert code == 0
+    assert out.startswith(
+        "state: missing\nreason: no index yet: a person builds the first index in a terminal with `codegrasp index`\n"
+    )
+
+
+def test_index_text_prints_one_fact_per_line(capsys, sample_repo):
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 0 and err == ""
+    labels = [line.split(":", 1)[0] for line in out.splitlines()]
+    assert labels == ["repo", "index", "files", "skipped", "denied", "chunks", "time"]
+
+
+def test_index_json_is_one_object_with_an_empty_stderr(capsys, sample_repo):
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
+    assert code == 0 and err == ""
+    assert isinstance(json.loads(out), dict)
+
+
+def test_the_index_folder_leaves_git_status_clean(capsys, sample_repo):
+    index_json(capsys, sample_repo)
+    porcelain = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=sample_repo, capture_output=True, text=True, check=True
+    ).stdout
+    assert ".codegrasp" not in porcelain
+
+
+def test_a_folder_that_is_not_a_git_repo_is_bad_use(capsys, tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    for command in ("index", "status"):
+        code, out, err = run_cli(capsys, command, "--repo", str(plain))
+        assert code == 2
+        assert err.startswith("codegrasp: not a git repository")
+        assert out == ""
+    assert not (plain / ".codegrasp").exists()
+
+
+def test_a_second_run_is_refused_while_the_lock_is_held(capsys, sample_repo):
+    store.ensure_folder(sample_repo)
+    with store.run_lock(sample_repo):
+        code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2
+    assert err == f"codegrasp: {store.BUSY}\n"
+
+
+def test_deleting_the_index_folder_rebuilds_from_scratch(capsys, sample_repo):
+    first = index_json(capsys, sample_repo)
+    for path in sorted((sample_repo / ".codegrasp").iterdir()):
+        path.unlink()
+    (sample_repo / ".codegrasp").rmdir()
+    again = index_json(capsys, sample_repo)
+    assert again["files"]["new"] == first["files"]["new"]
+    assert again["chunks"]["total"] == first["chunks"]["total"]
+
+
+def test_a_subfolder_resolves_to_the_repo_top_level(capsys, sample_repo):
+    report = index_json(capsys, sample_repo / "app/models")
+    assert report["repo"] == str(sample_repo.resolve())
+    assert (sample_repo / ".codegrasp/index.sqlite").is_file()

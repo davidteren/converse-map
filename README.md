@@ -10,11 +10,60 @@
 
 ## Status
 
-This repository is the plan. The command does not run yet.
+Phase 1 is in progress. The `codegrasp index` and `codegrasp status` commands run. Search, exact search, symbol lookup, and the MCP server are not built yet. The build order is in [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md).
 
 The 2025 attempt is not this product. It tried to run a large embedding model on the Mac, then stopped. That history is on the branch `archive/2025-qodo-local-model`. Do not build on that code. The lesson is in the product requirements: use an embedding API, and split code by syntax.
 
 The GitHub repo is private. The intended license, when David opens it, is MIT.
+
+## Install
+
+CodeGrasp needs git and uv. uv finds or downloads Python 3.12. From a checkout of this repo:
+
+```sh
+uv tool install --editable .
+```
+
+uv puts the `codegrasp` command in its tool folder, usually `~/.local/bin`. If the shell cannot find the command, run `uv tool update-shell` and open a new terminal.
+
+## First index
+
+A person builds the first index in a terminal:
+
+```sh
+cd path/to/your/repo
+codegrasp index
+codegrasp status
+```
+
+The index is one SQLite file, `.codegrasp/index.sqlite`, at the top of the repo. The folder holds a `.gitignore` of `*`, so git ignores it, and CodeGrasp writes nothing else in the repo. A later run splits only new and changed files again, and it drops files that are gone. To start from scratch, delete the `.codegrasp/` folder and run `codegrasp index` again.
+
+The index does not use the network yet. Search (EP-04) adds the embedding step.
+
+## Commands and exit codes
+
+| Command | What it does |
+|---|---|
+| `codegrasp index [--repo PATH] [--rebuild] [--json]` | Builds the index, or brings it up to date. `--rebuild` deletes the index and builds it again. |
+| `codegrasp status [--repo PATH] [--json]` | Reports the state of the index. It changes nothing. |
+
+`--repo` takes any folder inside the repo, and the default is the current folder. `--json` prints one JSON object. Without it, each command prints one fact per line, as `label: value`.
+
+`status` reports one state. Each state except `ready` has a reason that names the next step.
+
+| State | Meaning |
+|---|---|
+| `missing` | There is no index yet. |
+| `indexing` | An index run is in progress. |
+| `incomplete` | The last index run stopped early. |
+| `needs_rebuild` | The index is from another schema version, or it is not a readable index. |
+| `ready` | The last index run finished. |
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The command ran. `status` exits 0 in every state. |
+| 1 | The index run started and could not finish, for example because the disk is full. The message says how far the run got. Run `codegrasp index` again to finish the work. With `--json`, stdout also holds the counts so far. |
+| 2 | Bad use or bad setup: a folder that is not in a git repo, an index that needs a rebuild, or another index run in progress. Stderr holds one line, `codegrasp: <message>`. A usage error prints the usage line instead. |
 
 ## What CodeGrasp never reads and what the index skips
 
@@ -77,4 +126,4 @@ This is not a Rails app. It does not own an application database.
 
 ## What you do next
 
-Read [docs/PRD.md](docs/PRD.md). Phase 1 is the context layer. Do not start with the check runner.
+Install CodeGrasp and build a first index of a repo you know (see "First index"). Phase 1 is the context layer. Do not start with the check runner.

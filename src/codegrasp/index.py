@@ -1,0 +1,151 @@
+"""The index run and the status report.
+
+Both return plain dictionaries. The command prints them now, and EP-05's MCP
+tools will return them as they are.
+"""
+
+import sqlite3
+import time
+from collections import Counter
+from datetime import UTC, datetime
+
+from codegrasp import CodegraspError, chunk, store, walk
+
+MISSING = "no index yet: a person builds the first index in a terminal with `codegrasp index`"
+INDEXING = "an index run is in progress; wait for it to finish"
+INCOMPLETE = "the last index run stopped early; run `codegrasp index` to finish it"
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def run(repo: str, rebuild: bool = False) -> dict:
+    """Walk the repo, chunk new and changed files, and store them. Returns the report."""
+    started = time.perf_counter()
+    root = walk.repo_root(repo)
+    # EP-04 adds its key check here, before `.codegrasp/` exists, so a run that
+    # cannot start leaves nothing behind.
+    store.ensure_folder(root)
+    with store.run_lock(root):
+        if rebuild:
+            store.delete_index(root)
+        conn = store.connect(root)
+        try:
+            return _run(conn, root, started)
+        finally:
+            conn.close()
+
+
+def _run(conn: sqlite3.Connection, root, started: float) -> dict:
+    files = dict.fromkeys(("seen", "indexed", "new", "changed", "unchanged", "removed"), 0)
+    skipped: Counter = Counter()
+    denied: Counter = Counter()
+    written = 0
+
+    def report(stopped_early: str | None) -> dict:
+        try:
+            total = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+        except sqlite3.Error:
+            total = None  # the database is failing too; the reason says why
+        return {
+            "repo": str(root),
+            "index": str(store.db_path(root)),
+            "files": files,
+            "skipped": dict(sorted(skipped.items())),
+            "denied": dict(sorted(denied.items())),
+            "chunks": {"total": total, "written": written},
+            "seconds": round(time.perf_counter() - started, 2),
+            "stopped_early": stopped_early,
+        }
+
+    store.set_meta(conn, "run_state", "running")
+    if store.get_meta(conn, "created_at") is None:
+        store.set_meta(conn, "created_at", _now())
+    stored = store.stored_files(conn)
+    paths = walk.list_files(root)
+    present: set[str] = set()
+    done = 0
+    try:
+        for entry in walk.scan(root, paths):
+            files["seen"] += 1
+            if entry.category:
+                denied[entry.category] += 1
+            elif entry.vanished:
+                pass  # gone since the listing: removed below
+            elif entry.skip_reason:
+                present.add(entry.path)
+                skipped[entry.skip_reason] += 1
+                if stored.get(entry.path) != (entry.sha256, entry.skip_reason):
+                    store.replace_file(conn, entry.path, entry.sha256, entry.skip_reason, [])
+            else:
+                present.add(entry.path)
+                previous = stored.get(entry.path)
+                if previous == (entry.sha256, None):
+                    files["unchanged"] += 1
+                else:
+                    chunks = chunk.chunk_file(entry.path, entry.text)
+                    written += store.replace_file(conn, entry.path, entry.sha256, None, chunks)
+                    files["new" if previous is None else "changed"] += 1
+                files["indexed"] += 1
+            done += 1
+        for path in sorted(stored.keys() - present):
+            store.remove_file(conn, path)
+            files["removed"] += 1
+    except (OSError, sqlite3.Error) as error:
+        reason = f"{type(error).__name__}: {error}"
+        raise CodegraspError(
+            f"index stopped: {reason}; {done} of {len(paths)} files done; "
+            "run `codegrasp index` again to resume",
+            exit_code=1,
+            report=report(reason),
+        ) from error
+    store.set_meta(conn, "last_indexed_at", _now())
+    store.set_meta(conn, "run_state", "complete")
+    return report(None)
+
+
+def status(repo: str) -> dict:
+    """The state of the index. It starts nothing and never changes the index."""
+    root = walk.repo_root(repo)
+    result = {
+        "repo": str(root),
+        "index": str(store.db_path(root)),
+        "state": "ready",
+        "reason": None,
+        "schema_version": None,
+        "last_indexed_at": None,
+        "files_indexed": None,
+        "chunks": None,
+        "skipped": {},
+        "lenses": [],
+    }
+    indexing = store.lock_held(root)
+    if indexing:
+        result.update(state="indexing", reason=INDEXING)
+    try:
+        conn = store.open_readonly(root)
+    except CodegraspError as error:
+        if not indexing:
+            result.update(state="needs_rebuild", reason=error.message)
+        return result
+    if conn is None:
+        if not indexing:
+            result.update(state="missing", reason=MISSING)
+        return result
+    try:
+        result["schema_version"] = conn.execute("PRAGMA user_version").fetchone()[0]
+        result["last_indexed_at"] = store.get_meta(conn, "last_indexed_at")
+        result["files_indexed"] = conn.execute("SELECT COUNT(*) FROM files WHERE skip_reason IS NULL").fetchone()[0]
+        result["chunks"] = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+        result["skipped"] = dict(
+            conn.execute(
+                "SELECT skip_reason, COUNT(*) FROM files WHERE skip_reason IS NOT NULL "
+                "GROUP BY skip_reason ORDER BY skip_reason"
+            ).fetchall()
+        )
+        if not indexing and store.get_meta(conn, "run_state") == "running":
+            result.update(state="incomplete", reason=INCOMPLETE)
+    finally:
+        conn.close()
+    return result

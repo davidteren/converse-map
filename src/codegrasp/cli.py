@@ -1,10 +1,78 @@
 """The `codegrasp` command."""
 
 import argparse
+import json
 import sys
 from importlib.metadata import version
 
-from codegrasp import CodegraspError
+from codegrasp import CodegraspError, index
+
+
+def _print_json(data: dict) -> None:
+    print(json.dumps(data, indent=2))
+
+
+def _counts(counts: dict) -> str:
+    total = sum(counts.values())
+    if not total:
+        return "0"
+    return f"{total} ({', '.join(f'{name} {count}' for name, count in counts.items())})"
+
+
+def format_index(report: dict) -> str:
+    """A complete run. A stopped run prints only its error on stderr (and the report with --json)."""
+    files, chunks = report["files"], report["chunks"]
+    return "\n".join(
+        [
+            f"repo: {report['repo']}",
+            f"index: {report['index']}",
+            "files: "
+            + ", ".join(f"{files[key]} {key}" for key in ("seen", "indexed", "new", "changed", "unchanged", "removed")),
+            f"skipped: {_counts(report['skipped'])}",
+            f"denied: {_counts(report['denied'])}",
+            f"chunks: {chunks['total']} total, {chunks['written']} written",
+            f"time: {report['seconds']} s",
+        ]
+    )
+
+
+def format_status(report: dict) -> str:
+    lines = [f"state: {report['state']}"]
+    if report["reason"]:
+        lines.append(f"reason: {report['reason']}")
+    lines += [f"repo: {report['repo']}", f"index: {report['index']}"]
+    if report["schema_version"] is not None:
+        lines += [
+            f"schema version: {report['schema_version']}",
+            f"last indexed: {report['last_indexed_at'] or 'never'}",
+            f"files indexed: {report['files_indexed']}",
+            f"chunks: {report['chunks']}",
+            f"skipped: {_counts(report['skipped'])}",
+        ]
+    return "\n".join(lines)
+
+
+def cmd_index(args: argparse.Namespace) -> int:
+    try:
+        report = index.run(args.repo, rebuild=args.rebuild)
+    except CodegraspError as error:
+        if args.json and error.report is not None:
+            _print_json(error.report)
+        raise
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_index(report))
+    return 0
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    report = index.status(args.repo)
+    if args.json:
+        _print_json(report)
+    else:
+        print(format_status(report))
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -13,7 +81,18 @@ def build_parser() -> argparse.ArgumentParser:
         description="Find the right place in a repo: an index of the code and docs in one checkout.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {version('codegrasp')}")
-    parser.add_subparsers(dest="command", metavar="COMMAND")
+    commands = parser.add_subparsers(dest="command", metavar="COMMAND")
+
+    repo = argparse.ArgumentParser(add_help=False)
+    repo.add_argument("--repo", default=".", help="a folder inside the git repo (default: the current folder)")
+    repo.add_argument("--json", action="store_true", help="print one JSON object")
+
+    index_cmd = commands.add_parser("index", parents=[repo], help="build or refresh the index")
+    index_cmd.add_argument("--rebuild", action="store_true", help="delete the index and build it again")
+    index_cmd.set_defaults(handler=cmd_index)
+
+    status_cmd = commands.add_parser("status", parents=[repo], help="report the index state; changes nothing")
+    status_cmd.set_defaults(handler=cmd_status)
     return parser
 
 

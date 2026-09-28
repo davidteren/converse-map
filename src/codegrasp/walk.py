@@ -202,9 +202,9 @@ def read_file(root: Path, path: str) -> Entry:
     return Entry(path, text=text, sha256=digest)
 
 
-def scan(root: Path) -> Iterator[Entry]:
-    """Every listed file, labelled. A denied file is never opened."""
-    for path in list_files(root):
+def scan(root: Path, paths: list[str] | None = None) -> Iterator[Entry]:
+    """Every listed file, labelled, one at a time. A denied file is never opened."""
+    for path in list_files(root) if paths is None else paths:
         match = deny_match(path)
         if match:
             yield Entry(path, pattern=match[0], category=match[1])
