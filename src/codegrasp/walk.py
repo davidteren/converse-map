@@ -45,8 +45,8 @@ DENY = (
     (".git-credentials", SECRET),
     (".pypirc", SECRET),
     ("*.yml.enc", SECRET),
-    ("config/database.yml", SECRET),
-    ("config/application.yml", SECRET),
+    ("database.yml", SECRET),  # at any depth: engines and monorepo apps keep passwords there too
+    ("application.yml", SECRET),
     ("secrets.yml", SECRET),
     ("secrets.yaml", SECRET),
     ("secrets.json", SECRET),

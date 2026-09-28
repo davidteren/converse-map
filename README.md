@@ -75,11 +75,11 @@ No lens opens these files, and their contents never appear in any output. The in
 
 | Category | Patterns |
 |---|---|
-| Secret | `.env*`, `*.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.p8`, `*.ppk`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `id_dsa*`, `.npmrc`, `.netrc`, `.pgpass`, `.git-credentials`, `.pypirc`, `*.yml.enc`, `config/database.yml`, `config/application.yml`, `secrets.yml`, `secrets.yaml`, `secrets.json`, `.htpasswd`, `*.jks`, `*.keystore`, `*.tfvars`, `*.tfvars.json`, `*.tfstate*`, `*credentials*.json`, `*service-account*.json`, `*firebase-adminsdk*.json`, `.dockercfg`, `.aws/`, `.ssh/`, `.docker/`, `.kube/`, `.bundle/` |
+| Secret | `.env*`, `*.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.p8`, `*.ppk`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `id_dsa*`, `.npmrc`, `.netrc`, `.pgpass`, `.git-credentials`, `.pypirc`, `*.yml.enc`, `database.yml`, `application.yml`, `secrets.yml`, `secrets.yaml`, `secrets.json`, `.htpasswd`, `*.jks`, `*.keystore`, `*.tfvars`, `*.tfvars.json`, `*.tfstate*`, `*credentials*.json`, `*service-account*.json`, `*firebase-adminsdk*.json`, `.dockercfg`, `.aws/`, `.ssh/`, `.docker/`, `.kube/`, `.bundle/` |
 | Dependency or build output | `/vendor/`, `/tmp/`, `/log/`, `/coverage/`, `/build/`, `/dist/`, `/public/assets/`, `/public/packs/`, `node_modules/` |
 | Tool folder | `.git/`, `.codegrasp/`, `.ruby-lsp/` |
 
-`*.key` covers Rails `config/master.key` and `config/credentials/*.key`. `*.yml.enc` covers Rails encrypted credentials. `config/database.yml` is on the list because many apps keep passwords there, and indexing sends file text to an embedding service. The root folders carry a leading slash, so source folders such as `app/models/log/` stay visible.
+`*.key` covers Rails `config/master.key` and `config/credentials/*.key`. `*.yml.enc` covers Rails encrypted credentials. `database.yml` and `application.yml` are on the list at any depth, because many apps, engines, and monorepo apps keep passwords in them, and indexing sends file text to an embedding service. The root folders carry a leading slash, so source folders such as `app/models/log/` stay visible.
 
 ### Skipped by the index
 
