@@ -1,0 +1,161 @@
+from collections import Counter
+
+import pytest
+
+from codegrasp import chunk
+from conftest import FIXTURES
+
+INVOICE = "app/models/invoice.rb"
+HOOKS = "app/models/concerns/billing_hooks.rb"
+
+
+def load(path):
+    return (FIXTURES / "sample_repo" / path).read_text()
+
+
+def chunks_of(path, text=None):
+    return chunk.chunk_file(path, load(path) if text is None else text)
+
+
+def covered(chunks):
+    return [line for c in chunks for line in range(c.start_line, c.end_line + 1)]
+
+
+def layout(chunks):
+    return [(c.kind, c.start_line, c.end_line, c.symbol) for c in chunks]
+
+
+def test_one_chunk_per_method_with_qualified_names_and_a_class_head():
+    chunks = chunks_of(INVOICE)
+    assert [c.symbol for c in chunks if c.kind == "method"] == [
+        "Billing::Invoice#total",
+        "Billing::Invoice.overdue",
+        "Billing::Invoice#stamp_total",
+        "Billing::Invoice#secret_helper",
+        "Billing::Invoice.build_from",
+    ]
+    heads = [c for c in chunks if c.kind == "class"]
+    assert [(h.symbol, h.start_line, h.end_line) for h in heads] == [("Billing::Invoice", 2, 4)]
+    assert "belongs_to :seller" in heads[0].text
+    assert "before_save :stamp_total" in heads[0].text
+
+
+def test_a_method_chunk_starts_on_its_leading_comment():
+    total = next(c for c in chunks_of(INVOICE) if c.symbol == "Billing::Invoice#total")
+    assert (total.start_line, total.end_line) == (6, 9)
+    assert total.text.lstrip().startswith("# Sum of the line amounts")
+
+
+def test_a_statement_after_the_methods_lands_in_a_code_chunk_of_the_class():
+    code = [c for c in chunks_of(INVOICE) if c.kind == "code"]
+    assert layout(code) == [("code", 27, 27, "Billing::Invoice")]
+    assert "scope :paid" in code[0].text
+
+
+def test_the_class_self_lines_and_a_bare_module_line_are_in_no_chunk():
+    chunks = chunks_of(INVOICE)
+    lines = load(INVOICE).split("\n")
+    assert lines[20].strip() == "class << self"
+    assert {1, 21, 25}.isdisjoint(covered(chunks))
+    assert not [c for c in chunks if c.kind == "module"]
+
+
+def test_a_compact_class_name_gives_the_same_qualified_names():
+    text = "class Billing::Invoice < ApplicationRecord\n  belongs_to :seller\n\n  def total\n    0\n  end\nend\n"
+    assert [c.symbol for c in chunks_of("app/models/compact.rb", text)] == [
+        "Billing::Invoice",
+        "Billing::Invoice#total",
+    ]
+
+
+def test_methods_inside_blocks_are_not_method_chunks():
+    assert layout(chunks_of(HOOKS)) == [("module", 1, 14, "BillingHooks")]
+
+
+def test_each_block_lands_whole_in_its_own_chunk_when_the_cap_is_small(monkeypatch):
+    monkeypatch.setattr(chunk, "MAX_LINES", 5)
+    chunks = chunks_of(HOOKS)
+    assert layout(chunks) == [
+        ("module", 1, 2, "BillingHooks"),
+        ("code", 4, 8, "BillingHooks"),
+        ("code", 10, 14, "BillingHooks"),
+    ]
+    assert Counter(covered(chunks))[5] == 1  # the `def helper` line
+
+
+def test_schema_tables_stay_whole_and_foreign_keys_group(monkeypatch):
+    monkeypatch.setattr(chunk, "MAX_LINES", 5)
+    spans = [(c.start_line, c.end_line) for c in chunks_of("db/schema.rb")]
+    assert spans == [(1, 1), (4, 8), (10, 14), (16, 17)]
+
+
+def test_route_blocks_stay_whole_and_single_routes_group(monkeypatch):
+    monkeypatch.setattr(chunk, "MAX_LINES", 5)
+    spans = [(c.start_line, c.end_line) for c in chunks_of("config/routes.rb")]
+    assert spans == [(2, 2), (4, 8), (10, 11)]
+
+
+def test_an_oversized_describe_splits_between_its_it_blocks(monkeypatch):
+    monkeypatch.setattr(chunk, "MAX_LINES", 5)
+    spans = [(c.start_line, c.end_line) for c in chunks_of("spec/models/invoice_spec.rb")]
+    assert spans == [(1, 1), (5, 8), (10, 13), (16, 20)]
+
+
+def test_a_long_method_splits_into_windows_that_keep_its_symbol(monkeypatch):
+    monkeypatch.setattr(chunk, "MAX_LINES", 5)
+    body = "".join(f"    step_{n}\n" for n in range(10))
+    text = f"class Worker\n  def perform\n{body}  end\nend\n"
+    methods = [c for c in chunks_of("app/jobs/worker.rb", text) if c.kind == "method"]
+    assert [(c.start_line, c.end_line) for c in methods] == [(2, 6), (7, 11), (12, 13)]
+    assert {c.symbol for c in methods} == {"Worker#perform"}
+
+
+def test_a_bare_private_line_is_in_no_chunk():
+    text = "class A\n  def a\n  end\n\n  private\n\n  def b\n  end\nend\n"
+    chunks = chunks_of("lib/a.rb", text)
+    assert [c.symbol for c in chunks] == ["A#a", "A#b"]
+    assert 5 not in covered(chunks)
+
+
+def test_a_one_line_class_is_one_chunk():
+    chunks = chunks_of("lib/errors.rb", "class PaymentError < StandardError; end\n")
+    assert layout(chunks) == [("class", 1, 1, "PaymentError")]
+
+
+def test_a_file_with_a_syntax_error_still_gives_chunks():
+    chunks = chunks_of("lib/broken.rb")
+    assert chunks
+    assert "half_written" in "\n".join(c.text for c in chunks)
+
+
+def test_a_comments_only_file_gives_one_code_chunk():
+    assert layout(chunks_of("lib/comments_only.rb")) == [("code", 1, 2, None)]
+
+
+def test_a_parser_exception_falls_back_to_text_windows(monkeypatch):
+    class Crashing:
+        def parse(self, data):
+            raise RuntimeError("parser crashed")
+
+    monkeypatch.setattr(chunk, "_ruby_parser", lambda: Crashing())
+    chunks = chunks_of(INVOICE)
+    assert chunks
+    assert {c.kind for c in chunks} == {"text"}
+
+
+def test_ruby_is_chosen_by_extension_and_by_name():
+    assert chunks_of("Gemfile")[0].kind == "code"
+    assert chunks_of("lib/tasks/billing.rake", "task :bill do\n  puts 1\nend\n")[0].kind == "code"
+
+
+@pytest.mark.parametrize("path", [INVOICE, HOOKS])
+def test_every_non_blank_line_lies_in_exactly_one_chunk(path):
+    counts = Counter(covered(chunks_of(path)))
+    allowed = {"end", "private", "protected", "public", "class << self", "module Billing"}
+    for number, line in enumerate(load(path).split("\n"), 1):
+        if not line.strip():
+            continue
+        if line.strip() in allowed:
+            assert counts[number] <= 1, (number, line)
+        else:
+            assert counts[number] == 1, (number, line)

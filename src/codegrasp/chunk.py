@@ -1,4 +1,5 @@
-"""Split one file into chunks: Markdown on its headings, anything else into line windows.
+"""Split one file into chunks: Ruby on its syntax tree, Markdown on its headings,
+and anything else into line windows.
 
 A chunk's text is exactly the file's lines from `start_line` to `end_line`, so a
 snippet always matches its line range. `situated_text` adds the path and the
@@ -7,6 +8,10 @@ symbol or section that search reads (F-7: "with the path and the name in the tex
 
 import re
 from dataclasses import dataclass
+from functools import cache
+
+import tree_sitter_ruby
+from tree_sitter import Language, Node, Parser
 
 # NOTE: starting caps, set before any search results existed. Tune them by
 # measuring search on real repos, never on the F-21 comparison questions.
@@ -15,6 +20,15 @@ MAX_CHARS = 6000
 WINDOW_LINES = 60
 
 MARKDOWN_SUFFIXES = (".md", ".markdown")
+RUBY_SUFFIXES = (".rb", ".rake", ".gemspec", ".ru")
+RUBY_NAMES = frozenset({"Gemfile", "Rakefile"})
+
+# A bare visibility line (`private` on its own) belongs to no chunk.
+VISIBILITY_LINES = frozenset({b"private", b"protected", b"public"})
+# A call that wraps one method definition, as in `private def secret_helper`.
+VISIBILITY_WRAPPERS = frozenset(
+    {"private", "protected", "public", "private_class_method", "public_class_method", "module_function"}
+)
 
 _HEADING = re.compile(r"(#{1,6})(?:[ \t]+(.*))?$")
 _CLOSING_HASHES = re.compile(r"(?:^|[ \t]+)#+[ \t]*$")
@@ -125,10 +139,222 @@ def markdown_chunks(path: str, lines: list[str]) -> list[Chunk]:
     return chunks
 
 
+@cache
+def _ruby_parser() -> Parser:
+    return Parser(Language(tree_sitter_ruby.language()))
+
+
+def _start(node: Node) -> int:
+    return node.start_point[0] + 1
+
+
+def _end(node: Node) -> int:
+    row, column = node.end_point
+    # A node that ends at column 0 ended on the newline of the line before.
+    return row if column == 0 and row > node.start_point[0] else row + 1
+
+
+def _name(node: Node) -> str:
+    return node.child_by_field_name("name").text.decode("utf-8", "replace")
+
+
+class _Group:
+    """Consecutive statements that will become one `code` chunk."""
+
+    def __init__(self) -> None:
+        self.start: int | None = None
+        self.end: int | None = None
+
+    def add(self, start: int, end: int) -> None:
+        self.start = start if self.start is None else self.start
+        self.end = end if self.end is None else max(self.end, end)
+
+
+class _RubyChunker:
+    """Chunks for one Ruby file, by the rules in the EP-03 plan.
+
+    A method is a chunk when it sits directly in a class, module, `class << self`,
+    or file body. A class or module gets a head chunk for its leading statements.
+    Everything else groups into `code` chunks within the caps, and a statement
+    over the caps is split along its block, or into line windows.
+    """
+
+    def __init__(self, path: str, lines: list[str]) -> None:
+        self.path = path
+        self.lines = lines
+        self.chunks: list[Chunk] = []
+
+    def emit(self, start: int, end: int, kind: str, symbol: str | None) -> None:
+        if over_cap(self.lines, start, end):
+            self.chunks.extend(windows(self.path, self.lines, start, end, kind, symbol=symbol))
+        else:
+            self.chunks.append(Chunk(self.path, start, end, kind, symbol, None, span_text(self.lines, start, end)))
+
+    def flush(self, group: _Group, owner: str | None) -> None:
+        if group.start is not None:
+            self.emit(group.start, group.end, "code", owner)
+            group.start = group.end = None
+
+    def add(self, group: _Group, node: Node, owner: str | None) -> None:
+        start, end = _start(node), _end(node)
+        if group.start is not None and (start <= group.end or not over_cap(self.lines, group.start, end)):
+            group.add(start, end)  # it fits, or it shares a line with the group
+            return
+        self.flush(group, owner)
+        if over_cap(self.lines, start, end):
+            self.oversized(node, owner)
+        else:
+            group.add(start, end)
+
+    def oversized(self, node: Node, owner: str | None) -> None:
+        """One statement over the caps: group its block's children, or use line windows."""
+        block = node.child_by_field_name("block") if node.type == "call" else None
+        body = block.child_by_field_name("body") if block is not None else None
+        if body is not None and body.named_children:
+            group = _Group()
+            for child in body.named_children:
+                self.add(group, child, owner)
+            self.flush(group, owner)
+        else:
+            self.emit(_start(node), _end(node), "code", owner)
+
+    def definition(self, node: Node) -> Node | None:
+        """The method a statement defines, when the statement is a method chunk."""
+        if node.type in ("method", "singleton_method"):
+            return node
+        if node.type == "call" and node.child_by_field_name("block") is None:
+            called = node.child_by_field_name("method")
+            arguments = node.child_by_field_name("arguments")
+            if called is not None and arguments is not None and called.text.decode() in VISIBILITY_WRAPPERS:
+                inner = arguments.named_children
+                if len(inner) == 1 and inner[0].type in ("method", "singleton_method"):
+                    return inner[0]
+        return None
+
+    def own_line(self, comment: Node) -> bool:
+        """True when nothing but spaces comes before the comment on its line."""
+        return not self.lines[comment.start_point[0]][: comment.start_point[1]].strip()
+
+    def leading(self, comments: list[Node], node: Node) -> list[Node]:
+        """The run of whole-line comments directly above `node`, with no blank line."""
+        run: list[Node] = []
+        below = _start(node)
+        for comment in reversed(comments):
+            if _end(comment) != below - 1 or not self.own_line(comment):
+                break
+            run.insert(0, comment)
+            below = _start(comment)
+        return run
+
+    def method_symbol(self, method: Node, owner: str | None, singleton: bool) -> str:
+        name = _name(method)
+        if method.type == "singleton_method":
+            target = method.child_by_field_name("object").text.decode("utf-8", "replace")
+            prefix = owner if target == "self" else target
+            return f"{prefix}.{name}" if prefix else name
+        return f"{owner}{'.' if singleton else '#'}{name}" if owner else name
+
+    def body(self, statements: list[Node], owner: str | None, singleton: bool) -> None:
+        """The statements of a file, class, module, or `class << self` body."""
+        group = _Group()
+        comments: list[Node] = []
+        for node in statements:
+            if node.type == "comment":
+                comments.append(node)
+                continue
+            method = self.definition(node)
+            is_namespace = node.type in ("class", "module")
+            if (method is not None or is_namespace) and (group.start is None or _start(node) > group.end):
+                attached = self.leading(comments, node)
+                for comment in comments[: len(comments) - len(attached)]:
+                    self.add(group, comment, owner)
+                comments = []
+                self.flush(group, owner)
+                start = _start(attached[0]) if attached else _start(node)
+                if method is not None:
+                    self.emit(start, _end(node), "method", self.method_symbol(method, owner, singleton))
+                else:
+                    self.namespace(node, start, owner)
+                continue
+            for comment in comments:
+                self.add(group, comment, owner)
+            comments = []
+            if node.type == "singleton_class":
+                self.flush(group, owner)
+                inner = node.child_by_field_name("body")
+                self.body(inner.named_children if inner is not None else [], owner, singleton=True)
+            elif node.type == "identifier" and node.text in VISIBILITY_LINES:
+                continue  # a bare `private` line belongs to no chunk
+            else:
+                self.add(group, node, owner)
+        for comment in comments:
+            self.add(group, comment, owner)
+        self.flush(group, owner)
+
+    def namespace(self, node: Node, start: int, owner: str | None) -> None:
+        """A class or module: a head chunk for its leading statements, then its body."""
+        parts = _name(node).removeprefix("::").split("::")
+        qualified = "::".join(([owner] if owner else []) + parts)
+        body = node.child_by_field_name("body")
+        statements = body.named_children if body is not None else []
+
+        stop = next(
+            (
+                index
+                for index, statement in enumerate(statements)
+                if statement.type in ("class", "module", "singleton_class") or self.definition(statement)
+            ),
+            len(statements),
+        )
+        if stop < len(statements):
+            comments_above = [s for s in statements[:stop] if s.type == "comment"]
+            stop -= len(self.leading(comments_above, statements[stop]))
+
+        if _end(node) == _start(node):
+            # A one-line class, such as `class PaymentError < StandardError; end`, is a
+            # complete definition: one head chunk, and nothing else on its line.
+            self.emit(start, _end(node), node.type, qualified)
+            return
+
+        header = [node.child_by_field_name(field) for field in ("name", "superclass")]
+        head_end = max(_end(child) for child in header if child is not None)
+        taken = 0
+        for statement in statements[:stop]:
+            if over_cap(self.lines, start, _end(statement)):
+                break
+            head_end = max(head_end, _end(statement))
+            taken += 1
+        # A head that is only the opening line, such as a bare `module Billing`, is no chunk.
+        if head_end > _start(node) or start < _start(node):
+            self.emit(start, head_end, node.type, qualified)
+        self.body(statements[taken:], qualified, singleton=False)
+
+    def run(self, root: Node) -> list[Chunk]:
+        self.body(root.named_children, None, singleton=False)
+        return self.chunks
+
+
+def ruby_chunks(path: str, lines: list[str]) -> list[Chunk]:
+    """Split Ruby on its syntax tree. A file the parser cannot handle uses line windows."""
+    try:
+        tree = _ruby_parser().parse("\n".join(lines).encode("utf-8"))
+        chunks = _RubyChunker(path, lines).run(tree.root_node)
+    except Exception:  # noqa: BLE001, a bad file must not stop the index run
+        chunks = []
+    if not chunks:
+        # NOTE: tree-sitter tolerates broken code, so this fallback is rare. It keeps
+        # a file searchable when the parser raises or finds no statement at all.
+        chunks = windows(path, lines, 1, len(lines), "text")
+    return chunks
+
+
 def chunk_file(path: str, text: str) -> list[Chunk]:
-    """Split one file by its name: Markdown on headings, anything else into line windows."""
+    """Split one file by its name: Ruby, Markdown, or line windows for anything else."""
     lines = split_lines(text)
-    if path.endswith(MARKDOWN_SUFFIXES):
+    name = path.rsplit("/", 1)[-1]
+    if name in RUBY_NAMES or name.endswith(RUBY_SUFFIXES):
+        return ruby_chunks(path, lines)
+    if name.endswith(MARKDOWN_SUFFIXES):
         return markdown_chunks(path, lines)
     return windows(path, lines, 1, len(lines), "text")
 
