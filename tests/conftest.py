@@ -1,10 +1,54 @@
+import shutil
 import socket
+import subprocess
+from pathlib import Path
 
 import pytest
+
+FIXTURES = Path(__file__).parent / "fixtures"
+FAKE_SECRET = "cg-fake-secret-7f3a"
+SECRET_FILES = (".env", ".envrc", "config/master.key", "config/database.yml")
+OUTSIDE_MARKER = "cg-outside-marker"
 
 
 class NetworkBlocked(RuntimeError):
     """Raised when a test reaches for the network."""
+
+
+def git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+
+
+def make_repo(tmp_path: Path) -> Path:
+    """Copy the shared fixture repo, add the run-time files, and make it a git repo.
+
+    Secret-shaped files are written here, never committed: this repo's .gitignore
+    ignores .env, and AGENTS.md hard rule 5 forbids committing one.
+    """
+    repo = tmp_path / "repo"
+    shutil.copytree(FIXTURES / "sample_repo", repo)
+    for name in SECRET_FILES:
+        target = repo / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(f"TOKEN={FAKE_SECRET}\n")
+    images = repo / "app/assets/images"
+    images.mkdir(parents=True)
+    (images / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + bytes(64))
+    (repo / "docs/legacy_latin1.txt").write_bytes("Caf\xe9 menu\n".encode("latin-1"))
+    outside = tmp_path / "outside.rb"
+    outside.write_text(f'OUTSIDE = "{OUTSIDE_MARKER}"\n')
+    (repo / "app/models/outside_link.rb").symlink_to(outside)
+    (repo / ".gitignore").write_text("ignored_dir/\n")
+    (repo / "ignored_dir").mkdir()
+    (repo / "ignored_dir/x.rb").write_text("IGNORED = true\n")
+    git(repo, "-c", "init.defaultBranch=main", "init", "-q")
+    git(repo, "add", "-A")
+    return repo
+
+
+@pytest.fixture
+def sample_repo(tmp_path) -> Path:
+    return make_repo(tmp_path)
 
 
 @pytest.fixture(autouse=True)

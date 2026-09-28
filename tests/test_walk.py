@@ -1,0 +1,204 @@
+import builtins
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from codegrasp import CodegraspError, walk
+from conftest import FAKE_SECRET, OUTSIDE_MARKER, SECRET_FILES
+
+README = Path(__file__).parents[1] / "README.md"
+
+
+def scan_by_path(repo):
+    return {entry.path: entry for entry in walk.scan(repo)}
+
+
+@pytest.fixture
+def opened(monkeypatch):
+    """Every path the code under test opens with the built-in open."""
+    paths = []
+    real_open = builtins.open
+
+    def spy(file, *args, **kwargs):
+        paths.append(os.fspath(file))
+        return real_open(file, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", spy)
+    return paths
+
+
+def test_the_walk_lists_tracked_and_untracked_files_but_not_ignored_ones(sample_repo):
+    (sample_repo / "notes").mkdir()
+    (sample_repo / "notes/new.md").write_text("# New\n")
+    listed = walk.list_files(sample_repo)
+    assert "app/models/invoice.rb" in listed
+    assert "notes/new.md" in listed
+    assert "ignored_dir/x.rb" not in listed
+    entry = scan_by_path(sample_repo)["app/models/invoice.rb"]
+    assert entry.skip_reason is None and entry.category is None
+    assert "class Invoice" in entry.text
+    assert len(entry.sha256) == 64
+
+
+def test_secret_files_are_denied_and_never_opened(sample_repo, opened):
+    entries = scan_by_path(sample_repo)
+    for name in SECRET_FILES:
+        assert entries[name].category == walk.SECRET, name
+        assert entries[name].text is None
+    assert any(path.endswith("invoice.rb") for path in opened), "the spy saw no reads at all"
+    for name in SECRET_FILES:
+        assert not any(path.endswith(name) for path in opened), name
+    assert not any(FAKE_SECRET in (entry.text or "") for entry in entries.values())
+
+
+def test_dependency_output_is_denied(sample_repo):
+    entry = scan_by_path(sample_repo)["vendor/bundle/ruby/gem.rb"]
+    assert entry.category == walk.DEPENDENCY
+    assert entry.pattern == "/vendor/"
+
+
+def test_the_index_folder_never_appears_in_the_listing(sample_repo):
+    folder = sample_repo / ".codegrasp"
+    folder.mkdir()
+    (folder / ".gitignore").write_text("*\n")
+    (folder / "index.sqlite").write_bytes(b"not listed")
+    assert not any(path.startswith(".codegrasp/") for path in walk.list_files(sample_repo))
+    assert walk.deny_match(".codegrasp/index.sqlite") == (".codegrasp/", walk.TOOL)
+
+
+def test_a_lockfile_is_skipped_not_denied(sample_repo):
+    entry = scan_by_path(sample_repo)["Gemfile.lock"]
+    assert entry.skip_reason == "lockfile"
+    assert entry.category is None
+
+
+def test_binary_and_non_utf8_files_are_skipped(sample_repo):
+    entries = scan_by_path(sample_repo)
+    assert entries["app/assets/images/logo.png"].skip_reason == "binary"
+    assert entries["docs/legacy_latin1.txt"].skip_reason == "not UTF-8"
+
+
+def test_a_file_over_the_size_limit_is_skipped(sample_repo, monkeypatch):
+    monkeypatch.setattr(walk, "MAX_FILE_BYTES", 100)
+    assert scan_by_path(sample_repo)["app/models/invoice.rb"].skip_reason == "too large"
+
+
+def test_a_symlink_out_of_the_repo_is_skipped_and_its_target_never_read(sample_repo, opened):
+    entry = scan_by_path(sample_repo)["app/models/outside_link.rb"]
+    assert entry.skip_reason == "not a regular file"
+    assert not any(path.endswith("outside.rb") for path in opened)
+    assert OUTSIDE_MARKER not in (entry.text or "")
+
+
+def test_a_tracked_file_deleted_from_the_working_tree_is_not_listed(sample_repo):
+    (sample_repo / "lib/comments_only.rb").unlink()
+    assert "lib/comments_only.rb" not in walk.list_files(sample_repo)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can read a file with mode 000")
+def test_an_unreadable_file_is_skipped_with_its_error(sample_repo):
+    locked = sample_repo / "lib/locked.rb"
+    locked.write_text("SECRET_SAUCE = 1\n")
+    locked.chmod(0)
+    try:
+        assert scan_by_path(sample_repo)["lib/locked.rb"].skip_reason == "unreadable (PermissionError)"
+    finally:
+        locked.chmod(0o644)
+
+
+def test_a_file_deleted_between_the_listing_and_the_read_is_vanished(sample_repo, monkeypatch):
+    monkeypatch.setattr(walk, "list_files", lambda root: ["app/models/invoice.rb", "lib/gone.rb"])
+    entries = scan_by_path(sample_repo)
+    assert entries["lib/gone.rb"].vanished
+    assert entries["lib/gone.rb"].skip_reason is None
+    assert not entries["app/models/invoice.rb"].vanished
+
+
+def test_a_folder_that_is_not_a_git_repo_is_bad_use(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    with pytest.raises(CodegraspError) as raised:
+        walk.repo_root(plain)
+    assert raised.value.exit_code == 2
+    assert str(plain) in raised.value.message
+
+
+def test_a_missing_folder_is_bad_use(tmp_path):
+    with pytest.raises(CodegraspError) as raised:
+        walk.repo_root(tmp_path / "nowhere")
+    assert raised.value.exit_code == 2
+    assert "no such folder" in raised.value.message
+
+
+def test_a_missing_git_binary_is_bad_use(tmp_path, monkeypatch):
+    def no_git(*args, **kwargs):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(walk.subprocess, "run", no_git)
+    with pytest.raises(CodegraspError) as raised:
+        walk.repo_root(tmp_path)
+    assert raised.value.exit_code == 2
+    assert "git is not installed" in raised.value.message
+
+
+def test_a_subfolder_resolves_to_the_repo_top_level(sample_repo):
+    assert walk.repo_root(sample_repo / "app/models") == sample_repo.resolve()
+
+
+@pytest.mark.parametrize(
+    ("path", "denied"),
+    [
+        ("a/b/.env", True),
+        ("lib/secrets.key", True),
+        ("config/secrets.yml", True),
+        ("web/node_modules/x/y.js", True),
+        ("src/vendor_helpers.rb", False),
+        ("public/assets/app.css", True),
+        ("lib/public/assets/x.css", False),
+        ("app/models/log/entry.rb", False),
+        ("app/controllers/vendor/payouts_controller.rb", False),
+        ("vendor/bundle/ruby/gem.rb", True),
+        ("config/database.yml", True),
+        ("lib/engine/config/database.yml", False),
+        ("deploy/prod.tfvars", True),
+        ("keys/gcp-service-account-prod.json", True),
+        ("home/.aws/credentials", True),
+        ("log/development.log", True),
+        ("app/models/invoice.rb", False),
+    ],
+)
+def test_the_deny_matcher(path, denied):
+    assert (walk.deny_match(path) is not None) is denied
+
+
+def test_paths_with_spaces_and_non_ascii_letters_come_back_intact(sample_repo):
+    (sample_repo / "docs/Plan über.md").write_text("# Plan\n")
+    entry = scan_by_path(sample_repo)["docs/Plan über.md"]
+    assert entry.text == "# Plan\n"
+
+
+def test_git_runs_without_the_api_key(sample_repo, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-test-sentinel")
+    seen = []
+    real_run = subprocess.run
+
+    def recording_run(*args, **kwargs):
+        seen.append(kwargs.get("env"))
+        return real_run(*args, **kwargs)
+
+    monkeypatch.setattr(walk.subprocess, "run", recording_run)
+    walk.repo_root(sample_repo)
+    walk.list_files(sample_repo)
+    assert len(seen) == 2
+    for env in seen:
+        assert env is not None
+        assert "OPENROUTER_API_KEY" not in env
+    assert os.environ["OPENROUTER_API_KEY"] == "sk-test-sentinel"
+
+
+def test_every_deny_pattern_is_listed_in_the_readme():
+    readme = README.read_text()
+    for pattern, _category in walk.DENY:
+        assert f"`{pattern}`" in readme, pattern

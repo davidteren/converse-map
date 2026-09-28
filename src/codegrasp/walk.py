@@ -1,0 +1,216 @@
+"""List a repo's files once, and sort each one into indexable, skipped, or denied.
+
+One deny list lives here. The index, exact search (F-17), and symbol lookup
+(F-18) all use it. `scan` checks the deny list before it opens anything, so a
+denied file is never read by any lens.
+"""
+
+import hashlib
+import os
+import stat
+import subprocess
+from collections.abc import Iterator
+from dataclasses import dataclass
+from fnmatch import fnmatchcase
+from pathlib import Path
+
+from codegrasp import CodegraspError
+
+SECRET = "secret"
+DEPENDENCY = "dependency or build output"
+TOOL = "tool folder"
+
+# Gitignore glob syntax. A leading slash, or a slash inside the pattern,
+# anchors it at the repo root. A pattern with only a trailing slash matches a
+# folder name at any depth. Any other pattern matches a file name at any depth.
+# The order here is the report order.
+DENY = (
+    (".env*", SECRET),
+    ("*.env", SECRET),
+    ("*.pem", SECRET),
+    ("*.key", SECRET),
+    ("*.p12", SECRET),
+    ("*.pfx", SECRET),
+    ("id_rsa*", SECRET),
+    ("id_ed25519*", SECRET),
+    (".npmrc", SECRET),
+    (".netrc", SECRET),
+    (".pgpass", SECRET),
+    ("*.yml.enc", SECRET),
+    ("config/database.yml", SECRET),
+    ("secrets.yml", SECRET),
+    (".htpasswd", SECRET),
+    ("*.jks", SECRET),
+    ("*.keystore", SECRET),
+    ("*.tfvars", SECRET),
+    ("*credentials*.json", SECRET),
+    ("*service-account*.json", SECRET),
+    (".aws/", SECRET),
+    (".docker/", SECRET),
+    (".bundle/", SECRET),
+    ("/vendor/", DEPENDENCY),
+    ("/tmp/", DEPENDENCY),
+    ("/log/", DEPENDENCY),
+    ("/coverage/", DEPENDENCY),
+    ("/build/", DEPENDENCY),
+    ("/dist/", DEPENDENCY),
+    ("/public/assets/", DEPENDENCY),
+    ("/public/packs/", DEPENDENCY),
+    ("node_modules/", DEPENDENCY),
+    (".git/", TOOL),
+    (".codegrasp/", TOOL),
+    (".ruby-lsp/", TOOL),
+)
+
+LOCKFILES = frozenset(
+    {
+        "Gemfile.lock",
+        "package-lock.json",
+        "yarn.lock",
+        "pnpm-lock.yaml",
+        "uv.lock",
+        "poetry.lock",
+        "Cargo.lock",
+        "composer.lock",
+    }
+)
+MAX_FILE_BYTES = 1_000_000
+BINARY_SNIFF_BYTES = 8192
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One listed file and what the walk decided about it."""
+
+    path: str
+    category: str | None = None  # the deny category, when the file is denied
+    pattern: str | None = None  # the deny pattern that matched
+    skip_reason: str | None = None  # why the index skips this file
+    text: str | None = None
+    sha256: str | None = None
+    vanished: bool = False  # listed, but gone by the time it was read
+
+
+def child_env() -> dict[str, str]:
+    """The environment for a child process: the parent's, without the API key.
+
+    git, ripgrep, and a language server never need OPENROUTER_API_KEY.
+    """
+    env = dict(os.environ)
+    env.pop("OPENROUTER_API_KEY", None)
+    return env
+
+
+def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(["git", *args], cwd=cwd, env=child_env(), capture_output=True)
+    except FileNotFoundError:
+        raise CodegraspError("git is not installed; CodeGrasp needs git to list a repo's files")
+
+
+def repo_root(path: str | os.PathLike) -> Path:
+    """The git top level of `path`. Exit 2 when it is not inside a git repo."""
+    folder = Path(path).expanduser()
+    if not folder.is_dir():
+        raise CodegraspError(f"no such folder: {folder}")
+    result = _git(["rev-parse", "--show-toplevel"], folder)
+    if result.returncode != 0:
+        raise CodegraspError(f"not a git repository: {folder}")
+    return Path(os.fsdecode(result.stdout.rstrip(b"\n")))
+
+
+def list_files(root: Path) -> list[str]:
+    """Tracked files, plus untracked files that the repo's ignore rules do not exclude."""
+    result = _git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"], root)
+    if result.returncode != 0:
+        detail = os.fsdecode(result.stderr).strip()
+        raise CodegraspError(f"git could not list the files in {root}: {detail}")
+    paths = sorted({os.fsdecode(raw) for raw in result.stdout.split(b"\0") if raw})
+    # A tracked file deleted from the working tree is gone; lexists keeps a broken symlink.
+    return [path for path in paths if os.path.lexists(root / path)]
+
+
+def _glob_matches(pattern: str, path: str) -> bool:
+    folder_only = pattern.endswith("/")
+    core = pattern.rstrip("/")
+    anchored = core.startswith("/") or "/" in core
+    wanted = core.lstrip("/").split("/")
+    parts = path.split("/")
+    if anchored:
+        # A folder pattern matches only when the path goes below that folder.
+        if len(parts) < len(wanted) or (folder_only and len(parts) == len(wanted)):
+            return False
+        return all(fnmatchcase(part, want) for part, want in zip(parts, wanted))
+    names = parts[:-1] if folder_only else parts
+    return any(fnmatchcase(name, wanted[0]) for name in names)
+
+
+def deny_match(path: str) -> tuple[str, str] | None:
+    """The (pattern, category) that denies `path`, or None."""
+    for pattern, category in DENY:
+        if _glob_matches(pattern, path):
+            return pattern, category
+    return None
+
+
+def name_skip(path: str) -> str | None:
+    """Why the index skips a file by its name alone, or None."""
+    name = path.rsplit("/", 1)[-1]
+    if name in LOCKFILES:
+        return "lockfile"
+    if name.endswith((".min.js", ".min.css")):
+        return "minified"
+    if name.endswith(".map"):
+        return "source map"
+    if name.endswith(".svg"):
+        return "svg"
+    return None
+
+
+def _inside(root: Path, full: Path) -> bool:
+    real_root = os.path.realpath(root)
+    return os.path.realpath(full).startswith(real_root + os.sep)
+
+
+def read_file(root: Path, path: str) -> Entry:
+    """Read one listed file that no deny pattern matched."""
+    full = root / path
+    try:
+        info = os.lstat(full)
+    except FileNotFoundError:
+        return Entry(path, vanished=True)
+    except OSError as error:
+        return Entry(path, skip_reason=f"unreadable ({type(error).__name__})")
+    if not stat.S_ISREG(info.st_mode) or not _inside(root, full):
+        return Entry(path, skip_reason="not a regular file")
+    if info.st_size > MAX_FILE_BYTES:
+        return Entry(path, skip_reason="too large")
+    try:
+        with open(full, "rb") as handle:
+            data = handle.read()
+    except FileNotFoundError:
+        return Entry(path, vanished=True)
+    except OSError as error:
+        return Entry(path, skip_reason=f"unreadable ({type(error).__name__})")
+    digest = hashlib.sha256(data).hexdigest()
+    if b"\0" in data[:BINARY_SNIFF_BYTES]:
+        return Entry(path, skip_reason="binary", sha256=digest)
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return Entry(path, skip_reason="not UTF-8", sha256=digest)
+    return Entry(path, text=text, sha256=digest)
+
+
+def scan(root: Path) -> Iterator[Entry]:
+    """Every listed file, labelled. A denied file is never opened."""
+    for path in list_files(root):
+        match = deny_match(path)
+        if match:
+            yield Entry(path, pattern=match[0], category=match[1])
+            continue
+        reason = name_skip(path)
+        if reason:
+            yield Entry(path, skip_reason=reason)
+            continue
+        yield read_file(root, path)

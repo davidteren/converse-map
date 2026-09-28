@@ -16,6 +16,34 @@ The 2025 attempt is not this product. It tried to run a large embedding model on
 
 The GitHub repo is private. The intended license, when David opens it, is MIT.
 
+## What CodeGrasp never reads and what the index skips
+
+CodeGrasp lists a repo's files with git: tracked files, plus untracked files that the repo's `.gitignore` does not exclude. Untracked files also follow the machine's global git excludes file, so they can differ between machines. Tracked files are the same everywhere.
+
+### Never read
+
+No lens opens these files, and their contents never appear in any output. The index report only counts them. The patterns follow gitignore rules: a leading slash, or a slash inside a pattern, anchors it at the repo root; a trailing slash means a folder at any depth; any other pattern matches a file name at any depth.
+
+| Category | Patterns |
+|---|---|
+| Secret | `.env*`, `*.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ed25519*`, `.npmrc`, `.netrc`, `.pgpass`, `*.yml.enc`, `config/database.yml`, `secrets.yml`, `.htpasswd`, `*.jks`, `*.keystore`, `*.tfvars`, `*credentials*.json`, `*service-account*.json`, `.aws/`, `.docker/`, `.bundle/` |
+| Dependency or build output | `/vendor/`, `/tmp/`, `/log/`, `/coverage/`, `/build/`, `/dist/`, `/public/assets/`, `/public/packs/`, `node_modules/` |
+| Tool folder | `.git/`, `.codegrasp/`, `.ruby-lsp/` |
+
+`*.key` covers Rails `config/master.key` and `config/credentials/*.key`. `*.yml.enc` covers Rails encrypted credentials. `config/database.yml` is on the list because many apps keep passwords there, and indexing sends file text to an embedding service. The root folders carry a leading slash, so source folders such as `app/models/log/` stay visible.
+
+### Skipped by the index
+
+The index does not split these files into chunks. They are not secret.
+
+- Lockfiles: `Gemfile.lock`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `uv.lock`, `poetry.lock`, `Cargo.lock`, `composer.lock`.
+- Minified files and source maps (`*.min.js`, `*.min.css`, `*.map`), and SVG images (`*.svg`).
+- Files over 1 MB, binary files (a NUL byte in the first 8 KB), and files that are not UTF-8.
+- Symlinks, submodules, and anything else that is not a regular file inside the repo.
+- Files the operating system does not let CodeGrasp read.
+
+Markdown splits on ATX headings (`#` to `######`) only. A setext heading, a line underlined with `===` or `---`, stays inside the section above it.
+
 ## Stack
 
 | Piece | Choice |
