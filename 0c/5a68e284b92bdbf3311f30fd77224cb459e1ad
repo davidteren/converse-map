@@ -1,0 +1,21 @@
+tests/test_chunk.py
+  s_be14d56078e8d2::t_5eadecfc0e7cc9 1-107
+src/codegrasp/chunk.py
+  s_be14d56078e8d2::t_8a71bca9486be3 1-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "0c5a68e284b92bdbf3311f30fd77224cb459e1ad",
+  "prompts": {},
+  "sessions": {
+    "s_be14d56078e8d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a017ee4-da61-4a96-9a80-843bb0f41e07",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
