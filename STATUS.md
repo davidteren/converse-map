@@ -1,7 +1,7 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** Pull request #15 now holds every review fix so far: three rounds of code fixes and the ie-review round.
+**What we finished:** Pull request #15 holds every review fix so far, and the last full review round found nothing it did not fix.
 **What you do next:** Check that the checks on pull request #15 are green, then review and merge it (EP-03).
 
 ## Board

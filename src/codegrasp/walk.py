@@ -212,26 +212,21 @@ def list_files(root: Path) -> list[str]:
     return [path for path in paths if os.path.lexists(root / path)]
 
 
-def tracked(root: Path, folder: str) -> str | None:
+def tracked_name(root: Path, folder: str) -> str | None:
     """The name under which git tracks `folder` itself or files in it, or None: the repo committed them.
 
     A case-insensitive file system maps other names onto the folder, such as `.CodeGrasp`, or
     `.codegraſp` with a long s. git's `:(icase)` matches ASCII letters only, so the check folds
-    each top-level name itself, and asks the file system whether it is the same folder.
+    each top-level name itself. It prefers the exact name when git tracks several.
     """
+    # NOTE: names only, so the check follows no link from the repo. HFS+ also ignores
+    # zero-width characters in names, and casefold does not model that; APFS does not.
     result = _git(["ls-files", "-z", "--cached"], root)
     if result.returncode != 0:  # fail closed: an unanswered check is not a pass
         raise CodegraspError(f"git could not list the files in {root}: {_stderr(result)}")
     tops = {os.fsdecode(raw.split(b"/", 1)[0]) for raw in result.stdout.split(b"\0") if raw}
-    reach = (top for top in sorted(tops) if top.casefold() == folder.casefold() or _same_folder(root / top, root / folder))
-    return next(reach, None)
-
-
-def _same_folder(one: Path, other: Path) -> bool:
-    try:
-        return os.path.samefile(one, other)
-    except OSError:  # one of them does not exist
-        return False
+    names = sorted(top for top in tops if top.casefold() == folder.casefold())
+    return folder if folder in names else next(iter(names), None)
 
 
 def _glob_matches(pattern: str, path: str) -> bool:

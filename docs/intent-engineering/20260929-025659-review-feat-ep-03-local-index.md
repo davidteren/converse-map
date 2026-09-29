@@ -25,7 +25,7 @@
 | 6 | `src/codegrasp/walk.py:263` | `name_skip` folds names with `casefold`, as the deny list and the guard do. | convention |
 | 7 | `tests/test_walk.py:287` | Two new test helpers lose their leading underscore, as every other helper in the suite. | convention |
 | 8 | `docs/plans/2026-09-28-004-feat-f-17-exact-search-plan.md:87` | The F-17 plan no longer says ripgrep folds case as the walk does. The lens also drops a hit that `deny_match` denies, and the parity test adds `config/ſecrets.yml`. | predictability |
-| 9 | `STATUS.md:4` | The handoff names this head and says to wait for the re-review before the merge. | predictability |
+| 9 | `STATUS.md:4` | The handoff says what the PR now holds, and to check that its checks are green before the merge. | predictability |
 
 Three observations were also acted on. The F-21 preflight exits 2 when `--calibrate` is set without an Anthropic key. The EP-03 plan's deny table says it is the list at plan time. The README skip list names nested git repos.
 

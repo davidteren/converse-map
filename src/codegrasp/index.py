@@ -35,7 +35,8 @@ def run(repo: str, rebuild: bool = False) -> dict:
     started = time.perf_counter()
     root = walk.repo_root(repo)
     walk.list_files(root)  # a run whose files git cannot list stops before it creates anything
-    name = walk.tracked(root, store.FOLDER)
+    store.check_folder(root)  # a linked `.codegrasp` gets the link message, as in status
+    name = walk.tracked_name(root, store.FOLDER)
     if name:
         raise CodegraspError(committed(name))
     # EP-04 adds its key check here, before `.codegrasp/` exists, so a run that
@@ -149,7 +150,7 @@ def status(repo: str) -> dict:
         "lenses": [],
     }
     store.check_folder(root)
-    name = walk.tracked(root, store.FOLDER)
+    name = walk.tracked_name(root, store.FOLDER)
     if name:
         result.update(state="needs_rebuild", reason=committed(name))
         return result

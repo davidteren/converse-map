@@ -213,8 +213,8 @@ def test_index_text_prints_one_fact_per_line(capsys, sample_repo):
     labels = [line.split(":", 1)[0] for line in out.splitlines()]
     assert labels == ["repo", "index", "files", "skipped", "denied", "chunks", "time"]
     assert "denied: 5 (dependency or build output: 1, secret: 4)\n" in out
-    assert re.search(r"^files: \d+ \(indexed: \d+, new: \d+, changed: \d+, unchanged: \d+, removed: \d+\)$", out, re.M)
-    assert re.search(r"^chunks: \d+ \(written: \d+\)$", out, re.M)
+    assert re.search(r"^files: seen: \d+, indexed: \d+, new: \d+, changed: \d+, unchanged: \d+, removed: \d+$", out, re.M)
+    assert re.search(r"^chunks: total: \d+, written: \d+$", out, re.M)
 
 
 def test_index_json_is_one_object_with_an_empty_stderr(capsys, sample_repo):
@@ -528,7 +528,7 @@ def test_the_commands_use_the_current_folder_by_default(capsys, sample_repo, mon
 def test_a_pathspec_setting_cannot_switch_off_the_committed_index_check(capsys, sample_repo, monkeypatch):
     index_json(capsys, sample_repo)
     git(sample_repo, "add", "-f", ".codegrasp/index.sqlite")
-    monkeypatch.setenv("GIT_LITERAL_PATHSPECS", "1")  # would make `:(icase)` a literal name
+    monkeypatch.setenv("GIT_LITERAL_PATHSPECS", "1")  # the guard passes no pathspec; this catches one coming back
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 2 and "git tracks files under .codegrasp/" in err
 
@@ -623,6 +623,7 @@ def test_a_committed_index_under_a_look_alike_folder_name_is_refused(capsys, sam
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 2 and "git tracks files under .codegra\u017fp/" in err
     assert "git rm -r --cached -- '.codegra\u017fp'" in err  # the name git tracks, not `.codegrasp`
+    assert "a name that can reach .codegrasp/" in err
     assert status_json(capsys, sample_repo)["state"] == "needs_rebuild"
     git(sample_repo, "rm", "-r", "-q", "--cached", ".codegra\u017fp")  # the advice works
     index_json(capsys, sample_repo, "--rebuild")
@@ -634,3 +635,24 @@ def test_a_submodule_at_the_index_folder_is_refused(capsys, sample_repo):
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 2 and "git tracks files under .codegrasp/," in err
     assert status_json(capsys, sample_repo)["state"] == "needs_rebuild"
+
+
+def test_a_tracked_link_to_the_index_folder_is_not_a_committed_index(capsys, sample_repo):
+    (sample_repo / "cache").symlink_to(".codegrasp")
+    git(sample_repo, "add", "cache")  # git tracks the link itself, never files through it
+    index_json(capsys, sample_repo)
+    index_json(capsys, sample_repo)  # now the folder exists, and the link reaches it
+
+
+def test_index_and_status_agree_on_a_linked_index_folder_that_git_tracks(capsys, sample_repo):
+    (sample_repo / ".codegrasp").mkdir()
+    (sample_repo / ".codegrasp/x").write_text("x\n")
+    git(sample_repo, "add", "-f", ".codegrasp/x")
+    (sample_repo / ".codegrasp/x").unlink()
+    (sample_repo / ".codegrasp").rmdir()
+    (sample_repo / "ci").mkdir()
+    (sample_repo / ".codegrasp").symlink_to("ci")  # both at once: a link, and a tracked name
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and "is a link, holds a link, or is not a folder" in err and "git rm" not in err
+    code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
+    assert code == 2 and "is a link, holds a link, or is not a folder" in err

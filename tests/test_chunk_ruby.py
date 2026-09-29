@@ -310,3 +310,8 @@ def test_only_a_real_magic_comment_leaves_the_file_header(first_line, kept):
 def test_a_trailing_comment_on_the_opening_line_makes_no_chunk():
     chunks = chunks_of("lib/a.rb", "class Foo < Bar # :nodoc:\n  def y\n  end\nend\n")
     assert [c.symbol for c in chunks] == ["Foo#y"]
+
+
+def test_a_doc_comment_above_a_one_line_class_head_stays_with_the_class():
+    chunks = chunks_of("lib/a.rb", "# Doc\nclass Foo; def y\n  end\nend\n")
+    assert [(c.symbol, c.text) for c in chunks] == [("Foo", "# Doc"), ("Foo#y", "class Foo; def y\n  end")]

@@ -297,7 +297,7 @@ def plain_git_runs_the_hook(repo, marker):
 
 def test_git_never_runs_a_command_the_repo_config_names(sample_repo, tmp_path):
     marker = tmp_path / "fsmonitor-ran"
-    git(sample_repo, "config", "core.fsmonitor", f"touch {marker}")
+    git(sample_repo, "config", "core.fsmonitor", f"touch '{marker}' #")  # `#` drops the arguments git adds
     if not plain_git_runs_the_hook(sample_repo, marker):
         pytest.skip("this git never runs the fsmonitor command during ls-files")
     walk.repo_root(sample_repo)
@@ -336,7 +336,7 @@ def test_git_says_why_it_cannot_use_a_folder(sample_repo, monkeypatch):
 def test_a_failed_tracked_check_fails_closed(sample_repo, monkeypatch):
     monkeypatch.setattr(walk, "_git", lambda args, cwd: subprocess.CompletedProcess(args, 128, b"", b"fatal: bad index\n"))
     with pytest.raises(CodegraspError, match="git could not list the files .*fatal: bad index"):
-        walk.tracked(sample_repo, ".codegrasp")
+        walk.tracked_name(sample_repo, ".codegrasp")
 
 
 def test_a_folder_swapped_for_a_link_is_not_followed(sample_repo, tmp_path):
@@ -396,11 +396,11 @@ def test_a_fsmonitor_command_from_the_environment_never_runs(sample_repo, tmp_pa
     marker = tmp_path / "fsmonitor-ran"
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.fsmonitor")
-    monkeypatch.setenv("GIT_CONFIG_VALUE_0", f"touch {marker}")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", f"touch '{marker}' #")  # `#` drops the arguments git adds
     if not plain_git_runs_the_hook(sample_repo, marker):
         pytest.skip("this git never runs the fsmonitor command during ls-files")
     walk.list_files(sample_repo)
-    walk.tracked(sample_repo, ".codegrasp")
+    walk.tracked_name(sample_repo, ".codegrasp")
     assert not marker.exists()
 
 
@@ -422,16 +422,11 @@ def test_no_home_folder_is_not_a_crash(sample_repo, monkeypatch):
     assert walk.repo_root(str(sample_repo)) == sample_repo.resolve()
 
 
-def test_a_tracked_folder_that_is_the_index_folder_on_disk_is_caught(sample_repo):
-    (sample_repo / "alias").mkdir()
-    (sample_repo / "alias/index.sqlite").write_text("a planted index\n")
-    git(sample_repo, "add", "alias/index.sqlite")
-    (sample_repo / "alias/index.sqlite").unlink()
-    (sample_repo / "alias").rmdir()
-    (sample_repo / ".codegrasp").mkdir()
-    (sample_repo / "alias").symlink_to(".codegrasp")  # the file system now maps `alias` onto the index folder
-    assert walk.tracked(sample_repo, ".codegrasp") == "alias"
-    assert walk.tracked(sample_repo, "ignored_dir") is None  # a folder git tracks nothing under
+def test_the_guard_prefers_the_exact_name_and_ignores_other_folders(sample_repo, monkeypatch):
+    listing = b".CodeGrasp/a\0.codegrasp/b\0app/models/invoice.rb\0"
+    monkeypatch.setattr(walk, "_git", lambda args, cwd: subprocess.CompletedProcess(args, 0, listing, b""))
+    assert walk.tracked_name(sample_repo, ".codegrasp") == ".codegrasp"  # `git rm` on it untracks the real one
+    assert walk.tracked_name(sample_repo, "ignored_dir") is None  # a folder git tracks nothing under
 
 
 def test_a_submodule_is_skipped_and_leaves_no_open_descriptor(sample_repo):
@@ -465,4 +460,4 @@ def test_a_file_below_a_search_only_folder_is_read(sample_repo):
 def test_a_tracked_index_folder_name_in_another_case_is_caught(sample_repo, monkeypatch):
     listing = ".CODEGRAſP/index.sqlite\0".encode()  # no such folder on disk, so only the name can tell
     monkeypatch.setattr(walk, "_git", lambda args, cwd: subprocess.CompletedProcess(args, 0, listing, b""))
-    assert walk.tracked(sample_repo, ".codegrasp") == ".CODEGRA\u017fP"
+    assert walk.tracked_name(sample_repo, ".codegrasp") == ".CODEGRA\u017fP"
