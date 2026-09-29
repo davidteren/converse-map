@@ -8,16 +8,18 @@ there are no migrations.
 import fcntl
 import sqlite3
 import stat
+import struct
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import IO
 
 from codegrasp import CodegraspError
 from codegrasp.chunk import Chunk
+from codegrasp.embed import MODEL
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 FOLDER = ".codegrasp"
 DB_NAME = "index.sqlite"
 LOCK_NAME = "index.lock"
@@ -28,7 +30,7 @@ BUSY = (
 )
 
 class NeedsRebuild(CodegraspError):
-    """The index file is from another schema version, or it is not a readable index."""
+    """The index is from another schema version or embedding model, or it is not a readable index."""
 
 
 _SCHEMA = f"""
@@ -43,12 +45,19 @@ CREATE TABLE chunks (
     kind TEXT NOT NULL,
     symbol TEXT,
     heading TEXT,
-    text TEXT NOT NULL
+    text TEXT NOT NULL,
+    vector BLOB NOT NULL
 );
 CREATE INDEX chunks_by_path ON chunks(path);
+CREATE VIRTUAL TABLE chunks_fts USING fts5(keyword_text, tokenize = 'porter unicode61');
+INSERT INTO meta(key, value) VALUES ('model', '{MODEL}');
 PRAGMA user_version = {SCHEMA_VERSION};
 COMMIT;
 """
+NO_FTS5 = (
+    f"this Python's SQLite ({sqlite3.sqlite_version}) has no FTS5, which keyword search needs; "
+    "use a Python whose SQLite has it"
+)
 
 
 def folder(root: Path) -> Path:
@@ -157,6 +166,15 @@ def _wrong_version(path: Path, version: int) -> NeedsRebuild:
     )
 
 
+def rebuild_advice(conn: sqlite3.Connection) -> str:
+    """The rebuild command, with the size of the job when the index can say it."""
+    try:
+        count = chunk_count(conn)
+    except sqlite3.Error:
+        return REBUILD
+    return f"{REBUILD} (re-embeds about {count} chunks; costs cents)"
+
+
 def damaged(error: sqlite3.Error) -> bool:
     """True when SQLite finds the file corrupt, or not a database: only a rebuild helps."""
     return getattr(error, "sqlite_errorname", "").startswith(("SQLITE_CORRUPT", "SQLITE_NOTADB"))
@@ -164,11 +182,12 @@ def damaged(error: sqlite3.Error) -> bool:
 
 FOREIGN = "it holds tables but no CodeGrasp schema version"
 NO_TABLES = "it lacks CodeGrasp's tables"
+TABLES = ("meta", "files", "chunks", "chunks_fts")
 # One statement, so one snapshot: a first run that commits its schema meanwhile cannot
 # show a version from before the commit next to the tables from after it.
 _PROBE = (
     "SELECT user_version, (SELECT count(*) FROM sqlite_master), "
-    "(SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('meta', 'files', 'chunks')) "
+    f"(SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN {TABLES}) "
     "FROM pragma_user_version"
 )
 
@@ -180,8 +199,15 @@ def _schema_version(path: Path, conn: sqlite3.Connection) -> int:
         raise _wrong_version(path, version)
     if version == 0 and objects:  # a SQLite file that CodeGrasp did not create
         raise _unreadable(path, FOREIGN)
-    if version == SCHEMA_VERSION and tables < 3:  # meta, files, and chunks
+    if version == SCHEMA_VERSION and tables < len(TABLES):
         raise _unreadable(path, NO_TABLES)
+    if version == SCHEMA_VERSION:
+        model = get_meta(conn, "model")
+        if model != MODEL:  # one embedding model per index (AGENTS.md hard rule 6)
+            raise NeedsRebuild(
+                f"the index at {path} was built with the embedding model {model or 'none'}, "
+                f"and this CodeGrasp embeds with {MODEL}; {rebuild_advice(conn)}"
+            )
     return version
 
 
@@ -212,7 +238,7 @@ def connect(root: Path) -> sqlite3.Connection:
         # index files once SQLite checkpoints and resets the WAL, instead of staying in free pages.
         conn.execute("PRAGMA secure_delete=ON")
         if version == 0:
-            conn.executescript(_SCHEMA)
+            _create(conn)
     except sqlite3.DatabaseError as error:
         conn.close()
         raise index_error(path, error) from None
@@ -220,6 +246,15 @@ def connect(root: Path) -> sqlite3.Connection:
         conn.close()
         raise
     return conn
+
+
+def _create(conn: sqlite3.Connection) -> None:
+    try:
+        conn.executescript(_SCHEMA)
+    except sqlite3.OperationalError as error:
+        if "no such module: fts5" in str(error):
+            raise CodegraspError(NO_FTS5) from None
+        raise
 
 
 def open_readonly(root: Path) -> sqlite3.Connection | None:
@@ -290,39 +325,84 @@ def file_counts(conn: sqlite3.Connection) -> tuple[int, dict[str, int]]:
     return indexed, dict(skipped)
 
 
-def replace_file(
-    conn: sqlite3.Connection,
-    path: str,
-    sha256: str | None,
-    skip_reason: str | None,
-    chunks: Iterable[Chunk],
-) -> int:
-    """Write one file's row and its chunks in one transaction. Returns the chunk count.
+def pack(vector: Sequence[float]) -> bytes:
+    """A vector as the index stores it: little-endian float32."""
+    return struct.pack(f"<{len(vector)}f", *vector)
 
-    The upsert never uses INSERT OR REPLACE: that deletes the row first, and the
-    cascade would then delete the chunks this call writes.
-    """
-    rows = [(c.path, c.start_line, c.end_line, c.kind, c.symbol, c.heading, c.text) for c in chunks]
+
+def unpack(blob: bytes) -> tuple[float, ...]:
+    return struct.unpack(f"<{len(blob) // 4}f", blob)
+
+
+@contextmanager
+def _transaction(conn: sqlite3.Connection) -> Iterator[None]:
     conn.execute("BEGIN IMMEDIATE")
     try:
-        conn.execute(
-            "INSERT INTO files(path, sha256, skip_reason) VALUES (?, ?, ?) "
-            "ON CONFLICT(path) DO UPDATE SET sha256 = excluded.sha256, skip_reason = excluded.skip_reason",
-            (path, sha256, skip_reason),
-        )
-        conn.execute("DELETE FROM chunks WHERE path = ?", (path,))
-        conn.executemany(
-            "INSERT INTO chunks(path, start_line, end_line, kind, symbol, heading, text) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            rows,
-        )
+        yield
     except BaseException:
         if conn.in_transaction:  # SQLite may have rolled back already, as on a full disk
             conn.execute("ROLLBACK")
         raise
     conn.execute("COMMIT")
+
+
+def replace_file(
+    conn: sqlite3.Connection,
+    path: str,
+    sha256: str | None,
+    skip_reason: str | None,
+    rows: Iterable[tuple[Chunk, Sequence[float], str]],
+) -> int:
+    """Write one file's row, and its chunks with their vectors and keyword rows, in one transaction.
+
+    Each row is (chunk, vector, keyword text). Returns the chunk count. The upsert never
+    uses INSERT OR REPLACE: that deletes the row first, and the cascade would then delete
+    the chunks this call writes.
+    """
+    rows = list(rows)
+    chunks = [(c.path, c.start_line, c.end_line, c.kind, c.symbol, c.heading, c.text, pack(v)) for c, v, _ in rows]
+    with _transaction(conn):
+        conn.execute(
+            "INSERT INTO files(path, sha256, skip_reason) VALUES (?, ?, ?) "
+            "ON CONFLICT(path) DO UPDATE SET sha256 = excluded.sha256, skip_reason = excluded.skip_reason",
+            (path, sha256, skip_reason),
+        )
+        _delete_chunks(conn, path)
+        if rows:
+            _check_dimensions(conn, {len(vector) for _, vector, _ in rows})
+        conn.executemany(
+            "INSERT INTO chunks(path, start_line, end_line, kind, symbol, heading, text, vector) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            chunks,
+        )
+        ids = [row[0] for row in conn.execute("SELECT id FROM chunks WHERE path = ? ORDER BY id", (path,))]
+        conn.executemany(
+            "INSERT INTO chunks_fts(rowid, keyword_text) VALUES (?, ?)",
+            zip(ids, (keywords for _, _, keywords in rows), strict=True),
+        )
     return len(rows)
 
 
+def _delete_chunks(conn: sqlite3.Connection, path: str) -> None:
+    """A file's keyword rows, then its chunks. The keyword table has no cascade."""
+    conn.execute("DELETE FROM chunks_fts WHERE rowid IN (SELECT id FROM chunks WHERE path = ?)", (path,))
+    conn.execute("DELETE FROM chunks WHERE path = ?", (path,))
+
+
+def _check_dimensions(conn: sqlite3.Connection, lengths: set[int]) -> None:
+    """The first vector sets the index's vector length; every later one must match it."""
+    stored = get_meta(conn, "dimensions")
+    if stored is None and len(lengths) == 1:
+        set_meta(conn, "dimensions", str(next(iter(lengths))))
+    elif {int(stored or 0)} != lengths:
+        raise NeedsRebuild(
+            f"the embedding model returned vectors of length {', '.join(map(str, sorted(lengths)))}, "
+            f"and this index holds vectors of length {stored}; {rebuild_advice(conn)}"
+        )
+
+
 def remove_file(conn: sqlite3.Connection, path: str) -> None:
-    """Delete one file's row. The cascade removes its chunks."""
-    conn.execute("DELETE FROM files WHERE path = ?", (path,))
+    """Delete one file's row, its keyword rows, and (by the cascade) its chunks."""
+    with _transaction(conn):
+        _delete_chunks(conn, path)
+        conn.execute("DELETE FROM files WHERE path = ?", (path,))

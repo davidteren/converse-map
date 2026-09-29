@@ -133,3 +133,16 @@ def test_file_types_ignore_letter_case():
 
 def test_a_byte_order_mark_does_not_hide_the_first_heading():
     assert chunk.chunk_file("docs/a.md", "\ufeff# Title\nbody\n")[0].heading == "Title"
+
+
+def test_the_keyword_text_spells_the_header_names_as_words():
+    code = chunk.Chunk("app/models/invoice.rb", 3, 5, "method", "Billing::InvoiceTotal#compute_total", None, "def compute_total\n  1\nend")
+    words = chunk.keyword_text(code).splitlines()[2]
+    assert words.startswith("words: ")
+    assert {"billing", "invoice", "total", "compute", "method"} <= set(words.removeprefix("words: ").split())
+
+
+def test_the_embedding_text_is_the_header_and_the_lines_with_no_words_line_or_prefix():
+    code = chunk.Chunk("app/models/invoice.rb", 3, 5, "method", "Invoice#total", None, "def total\n  1\nend")
+    assert chunk.situated_text(code) == "path: app/models/invoice.rb\nsymbol: Invoice#total\n\ndef total\n  1\nend"
+    assert code.text == "def total\n  1\nend"  # the stored snippet source has no header

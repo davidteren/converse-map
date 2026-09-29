@@ -11,7 +11,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
-from codegrasp import CodegraspError, chunk, store, walk
+from codegrasp import CodegraspError, chunk, embed, store, walk
 
 MISSING = "no index yet: a person builds the first index in a terminal with `codegrasp index`"
 INDEXING = "an index run is in progress; wait for it to finish"
@@ -39,8 +39,9 @@ def run(repo: str, rebuild: bool = False) -> dict:
     name = walk.tracked_name(root, store.FOLDER)
     if name:
         raise CodegraspError(committed(name))
-    # EP-04 adds its key check here, before `.codegrasp/` exists, so a run that
-    # cannot start leaves nothing behind.
+    # The key check, before `.codegrasp/` exists and before --rebuild deletes anything,
+    # so a run that cannot start leaves nothing behind and never destroys an index.
+    client = embed.Client()
     store.ensure_folder(root)
     with store.run_lock(root):
         # List again under the lock: a run that held it first may have indexed new files.
@@ -49,12 +50,12 @@ def run(repo: str, rebuild: bool = False) -> dict:
             store.delete_index(root)
         conn = store.connect(root)
         try:
-            return _run(conn, root, paths, started)
+            return _run(conn, root, paths, started, client)
         finally:
             conn.close()
 
 
-def _run(conn: sqlite3.Connection, root: Path, paths: list[str], started: float) -> dict:
+def _run(conn: sqlite3.Connection, root: Path, paths: list[str], started: float, client: embed.Client) -> dict:
     files = dict.fromkeys(("seen", "indexed", "new", "changed", "unchanged", "removed"), 0)
     skipped: Counter = Counter()
     denied: Counter = Counter()
@@ -112,7 +113,9 @@ def _run(conn: sqlite3.Connection, root: Path, paths: list[str], started: float)
                     files["unchanged"] += 1
                 else:
                     chunks = chunk.chunk_file(entry.path, entry.text)
-                    written += store.replace_file(conn, entry.path, entry.sha256, None, chunks)
+                    vectors = client.documents([chunk.situated_text(c) for c in chunks]).vectors
+                    rows = zip(chunks, vectors, map(chunk.keyword_text, chunks), strict=True)
+                    written += store.replace_file(conn, entry.path, entry.sha256, None, rows)
                     files["new" if previous is None else "changed"] += 1
                 files["indexed"] += 1
             done += 1

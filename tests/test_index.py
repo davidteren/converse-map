@@ -10,6 +10,12 @@ from codegrasp import chunk, cli, store, walk
 from conftest import FAKE_SECRET, SECRET_FILES, git
 
 
+@pytest.fixture(autouse=True)
+def openrouter(fake_openrouter):
+    """`index` needs the key, so every test here runs with the fake OpenRouter."""
+    return fake_openrouter
+
+
 def run_cli(capsys, *args):
     code = cli.main(list(args))
     captured = capsys.readouterr()
