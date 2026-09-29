@@ -20,6 +20,11 @@ def _counts(counts: dict) -> str:
     return f"{total} ({', '.join(f'{name}: {count}' for name, count in counts.items())})"
 
 
+def _unknown(value: float | None, shape: str = "{}") -> str:
+    """A value the API may not report: "unknown" when it did not, never zero."""
+    return "unknown" if value is None else shape.format(value)
+
+
 def format_index(report: dict) -> str:
     """A complete run. A stopped run prints only its error on stderr (and the report with --json)."""
     files, chunks = report["files"], report["chunks"]
@@ -31,6 +36,9 @@ def format_index(report: dict) -> str:
             f"skipped: {_counts(report['skipped'])}",
             f"denied: {_counts(report['denied'])}",
             f"chunks: total: {chunks['total']}, written: {chunks['written']}",
+            f"embedded: {report['chunks_embedded']}",
+            f"tokens: {_unknown(report['tokens'])}",
+            f"cost: {_unknown(report['cost_usd'], '${:.6f}')}",
             f"time: {report['seconds']} s",
         ]
     )
@@ -54,7 +62,7 @@ def format_status(report: dict) -> str:
 
 def cmd_index(args: argparse.Namespace) -> int:
     try:
-        report = index.run(args.repo, rebuild=args.rebuild)
+        report = index.run(args.repo, rebuild=args.rebuild, progress=lambda line: print(line, file=sys.stderr))
     except CodegraspError as error:
         if args.json and error.report is not None:
             _print_json(error.report)

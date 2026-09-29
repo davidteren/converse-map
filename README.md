@@ -28,23 +28,26 @@ uv puts the `codegrasp` command in its tool folder, usually `~/.local/bin`. If t
 
 ## First index
 
-A person builds the first index in a terminal:
+A person builds the first index in a terminal. `index` needs an OpenRouter key in the environment, because it embeds each chunk through OpenRouter:
 
 ```sh
+export OPENROUTER_API_KEY=...   # your own key; CodeGrasp never prints or stores it
 cd path/to/your/repo
 codegrasp index
 codegrasp status
 ```
 
+With no key, `index` exits 2 and writes nothing, not even the `.codegrasp/` folder. A first build of a Rails app the size of Miela (about 7,600 chunks) costs cents. The summary shows the real tokens and cost, or "unknown" when the API does not report them. Progress lines go to stderr, and stdout holds only the summary.
+
 The index is one SQLite file, `.codegrasp/index.sqlite`, at the top of the repo. The folder holds a `.gitignore` of `*`, so git ignores it (CodeGrasp restores that file when it is missing or changed), and CodeGrasp writes nothing else in the repo. A later run splits only new and changed files again, and it drops files that are gone. To start from scratch, delete the `.codegrasp/` folder and run `codegrasp index` again.
 
-The index does not use the network yet. Search (EP-04) adds the embedding step.
+A later run embeds only the chunks of new and changed files, so a one-line edit re-embeds that one file. If a run stops early, for example on a rate limit, the files it finished stay in the index, and the next `codegrasp index` embeds only what is left.
 
 ## Commands and exit codes
 
 | Command | What it does |
 |---|---|
-| `codegrasp index [--repo PATH] [--rebuild] [--json]` | Builds the index, or brings it up to date. `--rebuild` deletes the index and builds it again. |
+| `codegrasp index [--repo PATH] [--rebuild] [--json]` | Builds the index, or brings it up to date. `--rebuild` deletes the index and builds it again, and re-embeds every chunk. |
 | `codegrasp status [--repo PATH] [--json]` | Reports the state of the index. It never changes the index. SQLite may add its `-wal` and `-shm` side files. |
 
 `--repo` takes any folder inside the repo, and the default is the current folder. `--json` prints one JSON object. Without it, each command prints one fact per line, as `label: value`.
@@ -56,14 +59,14 @@ The index does not use the network yet. Search (EP-04) adds the embedding step.
 | `missing` | There is no index yet. |
 | `indexing` | An index run is in progress. |
 | `incomplete` | The last index run stopped early. |
-| `needs_rebuild` | The index was built by another schema version or with other chunk rules, it is not a readable index, or git tracks files under `.codegrasp/`. The reason names the cause and the next step. |
+| `needs_rebuild` | The index was built by another schema version, another embedding model, or other chunk rules, it is not a readable index, or git tracks files under `.codegrasp/`. The reason names the cause and the next step, with the size of the rebuild. A model change always needs `codegrasp index --rebuild`: CodeGrasp never mixes two models in one index. |
 | `ready` | The last index run finished. |
 
 | Exit code | Meaning |
 |---|---|
 | 0 | The command ran. `status` exits 0 in each of its five states, `needs_rebuild` included. |
-| 1 | The index run started and could not finish, for example because the disk is full. The message says how far the run got. Run `codegrasp index` again to finish the work. With `--json`, stdout also holds the counts so far. |
-| 2 | Bad use or bad setup: a folder that is not in a git repo, a home folder, a checkout that CodeGrasp cannot write to, a `.codegrasp` that is a link or that git tracks, an index file that cannot be opened, an index that needs a rebuild, or another index run in progress. `status` exits 2 only for bad setup, never for a state. Stderr holds one line, `codegrasp: <message>`, and stdout is empty, also with `--json`. A usage error prints the usage line instead. |
+| 1 | The index run started and could not finish, for example because OpenRouter kept failing or the disk is full. The message says how far the run got, as "stopped after 40 of 120 changed files". Run `codegrasp index` again to finish the work. With `--json`, stdout also holds the counts so far. |
+| 2 | Bad use or bad setup: no `OPENROUTER_API_KEY` for `index`, a key that OpenRouter rejects, a folder that is not in a git repo, a home folder, a checkout that CodeGrasp cannot write to, a `.codegrasp` that is a link or that git tracks, an index file that cannot be opened, an index that needs a rebuild, or another index run in progress. `status` exits 2 only for bad setup, never for a state. Stderr holds one line, `codegrasp: <message>`, and stdout is empty, also with `--json`. A usage error prints the usage line instead. |
 
 ## What CodeGrasp never reads and what the index skips
 
@@ -94,6 +97,14 @@ The index does not split these files into chunks. They are not secret. These nam
 - Files the operating system does not let CodeGrasp read.
 
 Markdown splits on ATX headings (`#` to `######`) only. A setext heading, a line underlined with `===` or `---`, stays inside the section above it.
+
+## What leaves the machine
+
+- `codegrasp index` sends the text of every file it indexes to OpenRouter, which passes it to Voyage AI to make the vectors. Each chunk goes with its path and its symbol or heading.
+- Files on the deny list above never leave the machine: CodeGrasp never opens them.
+- Every request asks OpenRouter to route only to providers that do not keep their inputs (`provider.data_collection = deny`). The live check on 2026-09-29 showed that this routing works for `voyageai/voyage-code-4`.
+- CodeGrasp adds Voyage's documented query and document prefixes itself and never sends Voyage's `input_type` flag. The live check found the same vectors either way.
+- `scripts/openrouter_live_check.py` reruns that check. It sends only made-up text, never your code, and costs well under one cent. Run it again whenever the model changes.
 
 ## Stack
 

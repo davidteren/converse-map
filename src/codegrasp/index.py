@@ -8,6 +8,7 @@ import shlex
 import sqlite3
 import time
 from collections import Counter
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -16,7 +17,10 @@ from codegrasp import CodegraspError, chunk, embed, store, walk
 MISSING = "no index yet: a person builds the first index in a terminal with `codegrasp index`"
 INDEXING = "an index run is in progress; wait for it to finish"
 INCOMPLETE = "the last index run stopped early; run `codegrasp index` to finish it"
-CHUNK_RULES = f"the chunk rules or caps changed since this index was built; {store.REBUILD}"
+def chunk_rules(conn: sqlite3.Connection) -> str:
+    return f"the chunk rules or caps changed since this index was built; {store.rebuild_advice(conn)}"
+
+
 def committed(name: str) -> str:
     """Why an index that git tracks cannot be trusted. `name` is the folder as git tracks it."""
     alias = "" if name == store.FOLDER else f", a name that can reach {store.FOLDER}/"
@@ -30,8 +34,11 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def run(repo: str, rebuild: bool = False) -> dict:
-    """Walk the repo, chunk new and changed files, and store them. Returns the report."""
+def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None = None) -> dict:
+    """Walk the repo, chunk and embed new and changed files, and store them. Returns the report.
+
+    `progress` gets one line before the first embedding request and one after each request.
+    """
     started = time.perf_counter()
     root = walk.repo_root(repo)
     walk.list_files(root)  # a run whose files git cannot list stops before it creates anything
@@ -50,91 +57,147 @@ def run(repo: str, rebuild: bool = False) -> dict:
             store.delete_index(root)
         conn = store.connect(root)
         try:
-            return _run(conn, root, paths, started, client)
+            return _Run(conn, root, client, progress or (lambda line: None), started).run(paths)
         finally:
             conn.close()
 
 
-def _run(conn: sqlite3.Connection, root: Path, paths: list[str], started: float, client: embed.Client) -> dict:
-    files = dict.fromkeys(("seen", "indexed", "new", "changed", "unchanged", "removed"), 0)
-    skipped: Counter = Counter()
-    denied: Counter = Counter()
-    written = 0
+class _Run:
+    """One index run: walk, remove, then embed changed files in shared requests and commit each file whole."""
 
-    def report(stopped_early: str | None) -> dict:
+    def __init__(self, conn: sqlite3.Connection, root: Path, client: embed.Client, progress, started: float):
+        self.conn, self.root, self.client, self.progress, self.started = conn, root, client, progress, started
+        self.files = dict.fromkeys(("seen", "indexed", "new", "changed", "unchanged", "removed"), 0)
+        self.skipped: Counter = Counter()
+        self.denied: Counter = Counter()
+        self.written = 0
+        self.committed = 0  # changed files committed so far, in walk order
+        self.embedded = 0
+        self.tokens: int | None = 0
+        self.cost: float | None = 0.0
+
+    def report(self, stopped_early: str | None) -> dict:
         try:
-            total = store.chunk_count(conn)
+            total = store.chunk_count(self.conn)
         except sqlite3.Error:
             total = None  # the database is failing too; the reason says why
         return {
-            "repo": str(root),
-            "index": str(store.db_path(root)),
-            "files": files,
-            "skipped": dict(sorted(skipped.items())),
-            "denied": dict(sorted(denied.items())),
-            "chunks": {"total": total, "written": written},
-            "seconds": round(time.perf_counter() - started, 2),
+            "repo": str(self.root),
+            "index": str(store.db_path(self.root)),
+            "files": self.files,
+            "skipped": dict(sorted(self.skipped.items())),
+            "denied": dict(sorted(self.denied.items())),
+            "chunks": {"total": total, "written": self.written},
+            "chunks_embedded": self.embedded,
+            "tokens": self.tokens,
+            "cost_usd": self.cost,
+            "seconds": round(time.perf_counter() - self.started, 2),
             "stopped_early": stopped_early,
         }
 
-    present: set[str] = set()
-    done = 0
-    try:
-        created = store.get_meta(conn, "created_at")
-        if created is not None and store.get_meta(conn, "chunker") != chunk.fingerprint():
-            raise store.NeedsRebuild(CHUNK_RULES)
-        store.set_meta(conn, "run_state", "running")  # the first write: if it fails, nothing ran
-    except sqlite3.Error as error:
-        raise store.index_error(store.db_path(root), error) from None
-    try:
-        if created is None:
-            # The fingerprint first: `created_at` marks the pair as written, so a run
-            # that stops between the two writes writes both again next time.
-            store.set_meta(conn, "chunker", chunk.fingerprint())
-            store.set_meta(conn, "created_at", _now())
-        stored = store.stored_files(conn)
-        for entry in walk.scan(root, paths):
-            files["seen"] += 1
-            if entry.category:
-                denied[entry.category] += 1
-            elif entry.vanished:
-                pass  # gone since the listing: removed below
-            elif entry.skip_reason:
-                present.add(entry.path)
-                skipped[entry.skip_reason] += 1
-                # SQLite cannot store a name that is not UTF-8, so that file is only counted.
-                storable = entry.skip_reason != walk.NAME_NOT_UTF8
-                if storable and stored.get(entry.path) != (entry.sha256, entry.skip_reason):
-                    store.replace_file(conn, entry.path, entry.sha256, entry.skip_reason, [])
-            else:
-                present.add(entry.path)
-                previous = stored.get(entry.path)
-                if previous == (entry.sha256, None):
-                    files["unchanged"] += 1
+    def run(self, paths: list[str]) -> dict:
+        conn = self.conn
+        try:
+            created = store.get_meta(conn, "created_at")
+            if created is not None and store.get_meta(conn, "chunker") != chunk.fingerprint():
+                raise store.NeedsRebuild(chunk_rules(conn))
+            store.set_meta(conn, "run_state", "running")  # the first write: if it fails, nothing ran
+        except sqlite3.Error as error:
+            raise store.index_error(store.db_path(self.root), error) from None
+        done = 0
+        changed: list[tuple[walk.Entry, bool, list[chunk.Chunk]]] = []  # (entry, is new, chunks), in walk order
+        try:
+            if created is None:
+                # The fingerprint first: `created_at` marks the pair as written, so a run
+                # that stops between the two writes writes both again next time.
+                store.set_meta(conn, "chunker", chunk.fingerprint())
+                store.set_meta(conn, "created_at", _now())
+            stored = store.stored_files(conn)
+            present: set[str] = set()
+            for entry in walk.scan(self.root, paths):
+                self.files["seen"] += 1
+                if entry.category:
+                    self.denied[entry.category] += 1
+                elif entry.vanished:
+                    pass  # gone since the listing: removed below
+                elif entry.skip_reason:
+                    present.add(entry.path)
+                    self.skipped[entry.skip_reason] += 1
+                    # SQLite cannot store a name that is not UTF-8, so that file is only counted.
+                    storable = entry.skip_reason != walk.NAME_NOT_UTF8
+                    if storable and stored.get(entry.path) != (entry.sha256, entry.skip_reason):
+                        store.replace_file(conn, entry.path, entry.sha256, entry.skip_reason, [])
                 else:
-                    chunks = chunk.chunk_file(entry.path, entry.text)
-                    vectors = client.documents([chunk.situated_text(c) for c in chunks]).vectors
-                    rows = zip(chunks, vectors, map(chunk.keyword_text, chunks), strict=True)
-                    written += store.replace_file(conn, entry.path, entry.sha256, None, rows)
-                    files["new" if previous is None else "changed"] += 1
-                files["indexed"] += 1
-            done += 1
-        for path in sorted(stored.keys() - present):
-            store.remove_file(conn, path)
-            files["removed"] += 1
-        store.set_meta(conn, "last_indexed_at", _now())
-        store.set_meta(conn, "run_state", "complete")
-    except (OSError, sqlite3.Error) as error:
+                    present.add(entry.path)
+                    previous = stored.get(entry.path)
+                    if previous == (entry.sha256, None):
+                        self.files["unchanged"] += 1
+                        self.files["indexed"] += 1
+                    else:
+                        changed.append((entry, previous is None, chunk.chunk_file(entry.path, entry.text)))
+                done += 1
+            for path in sorted(stored.keys() - present):
+                store.remove_file(conn, path)
+                self.files["removed"] += 1
+        except (OSError, sqlite3.Error) as error:
+            reason = self.reason(error)
+            raise CodegraspError(
+                f"index stopped: {reason}; {done} of {len(paths)} files done; "
+                "run `codegrasp index` again to resume",
+                exit_code=1,
+                report=self.report(reason),
+            ) from error
+        try:
+            self.embed(changed)
+            store.set_meta(conn, "last_indexed_at", _now())
+            store.set_meta(conn, "run_state", "complete")
+        except (embed.CallFailed, embed.TimedOut, OSError, sqlite3.Error) as error:
+            reason = f"stopped after {self.committed} of {len(changed)} changed files: {self.reason(error)}"
+            raise CodegraspError(
+                f"{reason}; run `codegrasp index` again to resume", exit_code=1, report=self.report(reason)
+            ) from error
+        return self.report(None)
+
+    def reason(self, error: Exception) -> str:
+        """Why the run stopped. A damaged index file is bad setup instead: a new run fails the same way."""
         if isinstance(error, sqlite3.Error) and store.damaged(error):
-            raise store.index_error(store.db_path(root), error) from None  # a new run fails the same way
-        reason = f"{type(error).__name__}: {error}"
-        raise CodegraspError(
-            f"index stopped: {reason}; {done} of {len(paths)} files done; "
-            "run `codegrasp index` again to resume",
-            exit_code=1,
-            report=report(reason),
-        ) from error
-    return report(None)
+            raise store.index_error(store.db_path(self.root), error) from None
+        return error.message if isinstance(error, CodegraspError) else f"{type(error).__name__}: {error}"
+
+    def embed(self, changed: list[tuple[walk.Entry, bool, list[chunk.Chunk]]]) -> None:
+        """Embed the changed files' chunks in requests of up to embed.BATCH texts, across files.
+
+        A file commits in its own transaction as soon as its last chunk has a vector. When a
+        request fails, every file not yet committed keeps its old rows, and the next run resumes.
+        """
+        texts = [(n, chunk.situated_text(c)) for n, (_, _, chunks) in enumerate(changed) for c in chunks]
+        vectors: list[list[list[float]]] = [[] for _ in changed]
+        if texts:
+            self.progress(f"embedding {len(texts)} chunks from {len(changed)} files")
+        self.commit_ready(changed, vectors)  # a changed file with no chunks needs no request
+        for start in range(0, len(texts), embed.BATCH):
+            batch = texts[start : start + embed.BATCH]
+            result = self.client.documents([text for _, text in batch])
+            for (n, _), vector in zip(batch, result.vectors, strict=True):
+                vectors[n].append(vector)
+            self.embedded += len(batch)
+            self.tokens = None if self.tokens is None or result.tokens is None else self.tokens + result.tokens
+            self.cost = None if self.cost is None or result.cost is None else self.cost + result.cost
+            self.commit_ready(changed, vectors)
+            self.progress(f"embedded {start + len(batch)} of {len(texts)} chunks")
+
+    def commit_ready(self, changed: list[tuple[walk.Entry, bool, list[chunk.Chunk]]], vectors: list) -> None:
+        """Commit, in walk order, every file whose chunks all have vectors now."""
+        while self.committed < len(changed):
+            entry, new, chunks = changed[self.committed]
+            if len(vectors[self.committed]) < len(chunks):
+                return
+            rows = zip(chunks, vectors[self.committed], map(chunk.keyword_text, chunks), strict=True)
+            self.written += store.replace_file(self.conn, entry.path, entry.sha256, None, rows)
+            self.files["new" if new else "changed"] += 1
+            self.files["indexed"] += 1
+            vectors[self.committed] = []  # the vectors are stored now
+            self.committed += 1
 
 
 def status(repo: str) -> dict:
@@ -185,7 +248,7 @@ def status(repo: str) -> dict:
         )
         created = store.get_meta(conn, "created_at")
         if not indexing and created is not None and store.get_meta(conn, "chunker") != chunk.fingerprint():
-            result.update(state="needs_rebuild", reason=CHUNK_RULES)
+            result.update(state="needs_rebuild", reason=chunk_rules(conn))
         # `ready` needs a run that finished. A run that died before its first write left no state.
         elif not indexing and store.get_meta(conn, "run_state") != "complete":
             if store.lock_held(root):  # a run started after the first probe

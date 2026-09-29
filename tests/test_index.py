@@ -127,25 +127,23 @@ def test_a_file_that_becomes_binary_loses_its_chunks(capsys, sample_repo):
 
 def test_a_run_that_stops_early_exits_1_leaves_incomplete_and_resumes(capsys, sample_repo, monkeypatch):
     real_replace = store.replace_file
-    calls = []
+    committed = []
 
-    def failing_replace(*args, **kwargs):
-        calls.append(args[1])
-        if len(calls) == 2:
-            raise OSError(28, "No space left on device")
-        return real_replace(*args, **kwargs)
+    def failing_replace(conn, path, sha256, skip_reason, rows):
+        if skip_reason is None:
+            committed.append(path)
+            if len(committed) == 2:
+                raise OSError(28, "No space left on device")
+        return real_replace(conn, path, sha256, skip_reason, rows)
 
     monkeypatch.setattr(store, "replace_file", failing_replace)
-    paths = walk.list_files(sample_repo)
+    changed = sum(1 for e in walk.scan(sample_repo) if not (e.category or e.skip_reason or e.vanished))
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
     assert code == 1
-    done = paths.index(calls[1])  # every file listed before the failing one finished
-    assert err == (
-        "codegrasp: index stopped: OSError: [Errno 28] No space left on device; "
-        f"{done} of {len(paths)} files done; run `codegrasp index` again to resume\n"
-    )
+    reason = f"stopped after 1 of {changed} changed files: OSError: [Errno 28] No space left on device"
+    assert err.splitlines()[-1] == f"codegrasp: {reason}; run `codegrasp index` again to resume"
     report = json.loads(out)
-    assert report["stopped_early"].startswith("OSError")
+    assert report["stopped_early"] == reason
     assert report["files"]["new"] == 1
 
     assert status_json(capsys, sample_repo)["state"] == "incomplete"
@@ -215,17 +213,17 @@ def test_status_text_leads_with_the_state_and_the_reason(capsys, sample_repo):
 
 def test_index_text_prints_one_fact_per_line(capsys, sample_repo):
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
-    assert code == 0 and err == ""
+    assert code == 0 and err.startswith("embedding ")  # progress goes to stderr
     labels = [line.split(":", 1)[0] for line in out.splitlines()]
-    assert labels == ["repo", "index", "files", "skipped", "denied", "chunks", "time"]
+    assert labels == ["repo", "index", "files", "skipped", "denied", "chunks", "embedded", "tokens", "cost", "time"]
     assert "denied: 5 (dependency or build output: 1, secret: 4)\n" in out
     assert re.search(r"^files: seen: \d+, indexed: \d+, new: \d+, changed: \d+, unchanged: \d+, removed: \d+$", out, re.M)
     assert re.search(r"^chunks: total: \d+, written: \d+$", out, re.M)
 
 
-def test_index_json_is_one_object_with_an_empty_stderr(capsys, sample_repo):
+def test_index_json_is_one_object_and_progress_goes_only_to_stderr(capsys, sample_repo):
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
-    assert code == 0 and err == ""
+    assert code == 0 and err and all(line.startswith(("embedding ", "embedded ")) for line in err.splitlines())
     assert isinstance(json.loads(out), dict)
 
 
@@ -292,7 +290,8 @@ def test_a_failed_last_write_exits_1_and_leaves_incomplete(capsys, sample_repo, 
     monkeypatch.setattr(store, "set_meta", failing_set)
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 1 and out == ""
-    assert err.startswith("codegrasp: index stopped: OperationalError: disk I/O error; ")
+    last = err.splitlines()[-1]
+    assert last.startswith("codegrasp: stopped after ") and "changed files: OperationalError: disk I/O error; " in last
     monkeypatch.setattr(store, "set_meta", real_set)
     assert status_json(capsys, sample_repo)["state"] == "incomplete"
 
@@ -613,7 +612,10 @@ def test_a_removed_file_leaves_no_text_in_the_index_file(capsys, sample_repo):
 
 def test_the_json_reports_keep_their_keys(capsys, sample_repo):
     report = index_json(capsys, sample_repo)
-    assert set(report) == {"repo", "index", "files", "skipped", "denied", "chunks", "seconds", "stopped_early"}
+    assert set(report) == {
+        "repo", "index", "files", "skipped", "denied", "chunks", "chunks_embedded", "tokens", "cost_usd",
+        "seconds", "stopped_early",
+    }
     assert set(report["chunks"]) == {"total", "written"}
     assert set(status_json(capsys, sample_repo)) == {
         "repo", "index", "state", "reason", "schema_version", "last_indexed_at",
