@@ -1,0 +1,23 @@
+tests/test_index_embed.py
+  s_be14d56078e8d2::t_dfa7838b904c31 230
+src/codegrasp/index.py
+  s_be14d56078e8d2::t_dfa7838b904c31 182-183
+src/codegrasp/cli.py
+  s_be14d56078e8d2::t_dfa7838b904c31 29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "923ec129ca23ae4d4408de787810f1b2eecd857f",
+  "prompts": {},
+  "sessions": {
+    "s_be14d56078e8d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a017ee4-da61-4a96-9a80-843bb0f41e07",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
