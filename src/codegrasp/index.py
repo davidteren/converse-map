@@ -161,6 +161,7 @@ def status(repo: str) -> dict:
             result.update(state="missing", reason=MISSING)
         return result
     try:
+        conn.execute("BEGIN")  # every read below comes from one snapshot, even while a run writes
         last_indexed_at = store.get_meta(conn, "last_indexed_at")
         files_indexed, skipped = store.file_counts(conn)
         chunks = store.chunk_count(conn)

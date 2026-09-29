@@ -197,3 +197,30 @@ def test_a_plain_file_named_like_the_index_folder_is_refused(tmp_path):
     (tmp_path / ".codegrasp").write_text("not a folder")
     with pytest.raises(CodegraspError, match="is a link, holds a link, or is not a folder"):
         store.ensure_folder(tmp_path)
+
+
+def test_a_hard_linked_index_file_is_refused(tmp_path):
+    outside = tmp_path / "outside.sqlite"
+    outside.write_bytes(b"someone else's file")
+    (tmp_path / ".codegrasp").mkdir()
+    (tmp_path / ".codegrasp/index.sqlite-wal").hardlink_to(outside)  # SQLite would overwrite it
+    with pytest.raises(CodegraspError, match="is a link, holds a link, or is not a folder"):
+        store.ensure_folder(tmp_path)
+    assert outside.read_bytes() == b"someone else's file"
+
+
+@pytest.mark.parametrize("content", [b"*\n!index.sqlite\n", b"# *\n", b"\xff\n", b"*"])
+def test_a_changed_index_folder_gitignore_is_restored(tmp_path, content):
+    (tmp_path / ".codegrasp").mkdir()
+    (tmp_path / ".codegrasp/.gitignore").write_bytes(content)
+    store.ensure_folder(tmp_path)
+    assert (tmp_path / ".codegrasp/.gitignore").read_bytes() == b"*\n"
+
+
+def test_a_schema_version_1_file_without_the_tables_needs_a_rebuild(tmp_path):
+    (tmp_path / ".codegrasp").mkdir()
+    with sqlite3.connect(tmp_path / ".codegrasp/index.sqlite") as other:
+        other.execute("PRAGMA user_version = 1")
+    for opener in (store.connect, store.open_readonly):
+        with pytest.raises(store.NeedsRebuild, match="lacks CodeGrasp's tables"):
+            opener(tmp_path)

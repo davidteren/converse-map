@@ -26,8 +26,9 @@ def git(repo: Path, *args: str) -> None:
 def make_repo(tmp_path: Path) -> Path:
     """Copy the shared fixture repo, add the run-time files, and make it a git repo.
 
-    Secret-shaped files are written here, never committed: this repo's .gitignore
-    ignores .env, and AGENTS.md hard rule 5 forbids committing one.
+    Secret-shaped files are written here at test time, so this project's own git never
+    holds one (AGENTS.md hard rule 5). The temporary repo stages them on purpose, because
+    the deny list must hold for tracked files too. No test commits in that repo.
     """
     repo = tmp_path / "repo"
     shutil.copytree(FIXTURES / "sample_repo", repo)

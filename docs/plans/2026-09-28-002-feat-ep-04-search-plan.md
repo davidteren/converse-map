@@ -318,7 +318,7 @@ These are bets made without David's confirmation. Check each one when the unit t
 
 ### Sequencing
 
-The live check comes first, because it confirms the vector length, the response fields, and no-collection routing. Then the client, schema version 2, the index flow, and search, in that order. The status unit needs only schema version 2 and can land at any point after it.
+The live check comes first, because it confirms the vector length, the response fields, and no-collection routing. Then the client, schema version 2, the index flow, and search, in that order. The status unit's code needs only schema version 2, but its tests build an index with the fake transport, so it lands after the index flow.
 
 ---
 
@@ -399,7 +399,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 - One call: embed a list of texts as either documents or a query. The client prepends the matching prefix to each text. It returns the vectors in input order, plus the summed tokens and cost when every response reports them.
 - The request body holds the model id, the input list, and the no-collection field when the live check allowed it. It never holds `input_type`.
 - The client reads `OPENROUTER_API_KEY` when it is built. The core builds it only when it needs to call the API.
-- Response check: the `data` list has one entry per input, entries are placed by their `index` field, and every vector has the same length and holds only numbers. Anything else counts as a provider error and is retried like a 502.
+- Response check: the `data` list has one entry per input, its `index` values are unique and run from 0 to one less than the input count, entries are placed by that field, and every vector has the same length and holds only numbers. Anything else counts as a provider error and is retried like a 502.
 - Retry and failure rules follow the outcome table in High-Level Technical Design. Backoff doubles from 1 second up to a 30-second cap. A whole-number `Retry-After` is seconds; any other form falls back to the backoff; the wait is capped at 30 seconds.
 - Three failure kinds leave the module: key rejected (401 or 403), timed out (with the seconds), and call failed (everything else, after retries). Each names the HTTP status or the cause, and the API's own `error.message` when there is one. An unreachable host gives the cause "could not reach openrouter.ai".
 - Cost and tokens: when any response in a batch of calls lacks `cost`, the total cost is unknown. When any lacks `usage`, the total tokens are unknown. Unknown is null in JSON and "unknown" in text, never zero.
@@ -434,6 +434,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 - A 402 raises "call failed" after exactly one request, and the message says the account has no credits.
 - A 400 raises after exactly one request.
 - A response whose second vector has a different length raises "call failed".
+- A response that repeats an `index` value, or leaves one out, raises "call failed".
 - With the key set to a sentinel value, and a fake error body that echoes the sentinel, the raised message holds `[redacted]` and not the sentinel. The captured logs hold no sentinel.
 - Without the fixture, with a dummy key set, no fake transport, and the sleep patched, a call fails with EP-03's network guard as its cause, and no socket opens. This proves the client goes through the one patched call. (Unpatched, the five retries would wait about 15 seconds.)
 
@@ -547,6 +548,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 - The vector lens is `skipped` when the key is not set, with the INDEX key wording as the reason. Otherwise it embeds the question with the query prefix and the search retry budget, then scans every stored vector and keeps the top 50. A timeout makes the lens `timeout` with the seconds. Any other failed call makes it `failed` with the cause. A query vector of another length exits 2 with the rebuild message.
 - When EP-03's state is `incomplete` or `indexing`, each answered lens carries the partial-index note from Key Technical Decisions.
 - Fusion follows Key Technical Decisions. Each hit lists the lenses that found it in `found_by`, and the list is cut to the limit.
+- Each hit's path goes through EP-03's `deny_match` before it is returned. A file that a newer deny list covers stays out of results until the next index run deletes its rows.
 - Each hit has the five base fields (`path`, `start_line`, `end_line`, `snippet`, `found_by`) plus `kind`, `name`, and `truncated`, on every hit. `name` is the symbol path for code, the heading path for Markdown, and null for plain line windows. The snippet is the chunk's stored source lines, cut to 30 lines and 2,000 characters. `truncated` is true when the snippet was cut and false otherwise. The line range always stays the chunk's full range.
 - The snippet cut is one small helper in `search.py`. F-18 (symbol lookup) reuses it for definition snippets.
 - Exit codes follow Key Technical Decisions. When the keyword lens fails and the vector lens does not answer, the command exits 1 and still prints the result, so both lens reasons are visible.
@@ -571,6 +573,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 - A keyword lens that fails (the SQLite call patched to raise) while the key is missing leaves no lens answered. Search exits 1 and prints the result with both lens reasons.
 - After a run that stopped early (`run_state` running, lock free), every answered lens carries the note "the last index run stopped early; results may miss files".
 - The index main file's hash and size are the same before and after a search.
+- A chunk stored for a path that the deny list matches (written straight into the fixture index) never comes back as a hit.
 - In `--json` output, every hit has the five base fields plus `kind`, `name`, and `truncated`. Every lens entry has `name` and `status`. Every entry that did not answer has a `reason`. An answered entry has a `note` only when it has something to say.
 - In text mode with no key, the first line is the vector lens line, before any hit. An empty result prints `no hits`.
 - With the key set to a sentinel value and a 401 on the query call, the sentinel appears nowhere in the output.
@@ -583,7 +586,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 
 **Requirements.** F-11 acceptance ("Status reports the model name and the time of the last index"). EP-05 returns this same data from its tool. F-9 acceptance (the key is never printed). The INDEX status shape, and the rule that `status` exits 0 in every state.
 
-**Dependencies.** Schema 2.
+**Dependencies.** Schema 2, and Index with embeddings for the test scenarios.
 
 **Files.**
 

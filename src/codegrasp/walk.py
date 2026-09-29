@@ -5,6 +5,7 @@ One deny list lives here. The index, exact search (F-17), and symbol lookup
 denied file is never read by any lens.
 """
 
+import errno
 import hashlib
 import os
 import stat
@@ -115,12 +116,12 @@ class Entry:
 
 # The variables git clears when it moves to another repo (`git rev-parse --local-env-vars`).
 # A git hook or a wrapper can export them, and they would point every git call at that repo.
+# GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT stay: they carry the user's own settings, such
+# as a safe.directory exception, and the `-c` settings in `_git` come after them and win.
 GIT_REPO_VARS = frozenset(
     {
         "GIT_ALTERNATE_OBJECT_DIRECTORIES",
         "GIT_CONFIG",
-        "GIT_CONFIG_PARAMETERS",
-        "GIT_CONFIG_COUNT",
         "GIT_OBJECT_DIRECTORY",
         "GIT_DIR",
         "GIT_WORK_TREE",
@@ -153,18 +154,25 @@ def child_env() -> dict[str, str]:
 
 
 def _stderr(result: subprocess.CompletedProcess) -> str:
-    """git's error lines, joined into one line."""
-    return "; ".join(line.strip() for line in os.fsdecode(result.stderr).splitlines() if line.strip())
+    """git's error lines, joined into one line.
+
+    git's advice lines are left out when it prints an error line: for another user's
+    checkout, that advice is a command that turns off git's ownership check.
+    """
+    lines = [line.strip() for line in os.fsdecode(result.stderr).splitlines() if line.strip()]
+    return "; ".join([line for line in lines if line.startswith(("fatal:", "error:"))] or lines)
 
 
 def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess:
     try:
         # A repo's own config can name a command that git runs when it reads the index
         # (core.fsmonitor). CodeGrasp may read a folder it did not create, so it turns that off.
+        # The empty value does that on every git version; git before 2.36 read `false` as a
+        # program to run.
         return subprocess.run(
-            ["git", "-c", "core.fsmonitor=false", *args],
+            ["git", "-c", "core.fsmonitor=", *args],
             cwd=cwd,
-            env=child_env(),
+            env={**child_env(), "LC_ALL": "C"},  # English messages, which repo_root reads
             capture_output=True,
             timeout=GIT_TIMEOUT,
         )
@@ -176,7 +184,8 @@ def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess:
 
 def repo_root(path: str | os.PathLike) -> Path:
     """The git top level of `path`. Exit 2 when it is not inside a git repo."""
-    folder = Path(path).expanduser().resolve()  # so a message never names just "."
+    # realpath, unlike Path.resolve, does not raise on a symlink loop; a message never names just "."
+    folder = Path(os.path.realpath(os.path.expanduser(path)))
     if not folder.is_dir():
         raise CodegraspError(f"not a folder: {folder}" if folder.exists() else f"no such folder: {folder}")
     result = _git(["rev-parse", "--show-toplevel"], folder)
@@ -187,7 +196,8 @@ def repo_root(path: str | os.PathLike) -> Path:
         # For example "detected dubious ownership", when another user owns the checkout.
         raise CodegraspError(f"git cannot use {folder}: {detail}")
     root = Path(os.fsdecode(result.stdout.rstrip(b"\n")))
-    if os.path.realpath(root) == os.path.realpath(Path.home()):
+    home = os.path.expanduser("~")  # "~" itself when there is no home folder to find
+    if home != "~" and os.path.realpath(root) == os.path.realpath(home):
         # A stray `git init` in the home folder makes every folder below it "inside a repo".
         raise CodegraspError(
             f"{root} is your home folder, and CodeGrasp does not index it, because it holds private "
@@ -260,31 +270,48 @@ def _utf8(path: str) -> bool:
     return True
 
 
-def _inside(root: Path, full: Path) -> bool:
-    real_root = os.path.realpath(root)
-    return os.path.realpath(full).startswith(real_root + os.sep)
+def _open_inside(root: Path, path: str) -> int:
+    """Open `path` below `root` for reading, one folder at a time, following no link.
+
+    A folder or file that became a link after the listing fails to open, so the walk never
+    reads outside the repo. O_NONBLOCK: opening a named pipe must not wait for a writer.
+    """
+    folder = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        *parts, name = path.split("/")
+        for part in parts:
+            below = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=folder)
+            os.close(folder)
+            folder = below
+        return os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+    finally:
+        os.close(folder)
 
 
 def read_file(root: Path, path: str) -> Entry:
-    """Read one listed file that no deny pattern matched."""
-    full = root / path
-    try:
-        info = os.lstat(full)
-    except FileNotFoundError:
-        return Entry(path, vanished=True)
-    except OSError as error:
-        return Entry(path, skip_reason=f"unreadable ({type(error).__name__})")
-    if not stat.S_ISREG(info.st_mode) or not _inside(root, full):
+    """Read one listed file that no deny pattern matched. It follows no link."""
+    if ".." in path.split("/"):
         return Entry(path, skip_reason="not a regular file")
-    if info.st_size > MAX_FILE_BYTES:
-        return Entry(path, skip_reason="too large")
     try:
-        with open(full, "rb") as handle:
-            data = handle.read()
+        fd = _open_inside(root, path)
     except FileNotFoundError:
         return Entry(path, vanished=True)
     except OSError as error:
+        if error.errno in (errno.ELOOP, errno.ENOTDIR):  # a link, or a folder turned into one
+            return Entry(path, skip_reason="not a regular file")
         return Entry(path, skip_reason=f"unreadable ({type(error).__name__})")
+    try:
+        with os.fdopen(fd, "rb") as handle:
+            info = os.fstat(handle.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                return Entry(path, skip_reason="not a regular file")
+            if info.st_size > MAX_FILE_BYTES:
+                return Entry(path, skip_reason="too large")
+            data = handle.read(MAX_FILE_BYTES + 1)
+    except OSError as error:
+        return Entry(path, skip_reason=f"unreadable ({type(error).__name__})")
+    if len(data) > MAX_FILE_BYTES:  # it grew after the size check
+        return Entry(path, skip_reason="too large")
     digest = hashlib.sha256(data).hexdigest()
     if b"\0" in data[:BINARY_SNIFF_BYTES]:
         return Entry(path, skip_reason="binary", sha256=digest)

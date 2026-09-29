@@ -7,6 +7,7 @@ there are no migrations.
 
 import fcntl
 import sqlite3
+import stat
 import time
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
@@ -58,6 +59,15 @@ def db_path(root: Path) -> Path:
     return root / FOLDER / DB_NAME
 
 
+def _linked(path: Path) -> bool:
+    """True for a symlink, or a file with a second hard link: a write there reaches another file."""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    return stat.S_ISLNK(info.st_mode) or (stat.S_ISREG(info.st_mode) and info.st_nlink > 1)
+
+
 def check_folder(root: Path) -> None:
     """Refuse a `.codegrasp` that is a link, holds a link, or is not a folder.
 
@@ -65,7 +75,7 @@ def check_folder(root: Path) -> None:
     """
     path = folder(root)
     names = (".gitignore", LOCK_NAME, DB_NAME, f"{DB_NAME}-wal", f"{DB_NAME}-shm")
-    if path.is_symlink() or (path.exists() and not path.is_dir()) or any((path / n).is_symlink() for n in names):
+    if path.is_symlink() or (path.exists() and not path.is_dir()) or any(_linked(path / n) for n in names):
         raise CodegraspError(
             f"{path} is a link, holds a link, or is not a folder, and CodeGrasp works only inside the repo; "
             "delete it and run again"
@@ -79,8 +89,9 @@ def ensure_folder(root: Path) -> Path:
     try:
         path.mkdir(exist_ok=True)
         ignore = path / ".gitignore"
-        # CodeGrasp's own file: restore it when it is missing or no longer ignores everything.
-        if not ignore.exists() or "*" not in ignore.read_text().split():
+        # CodeGrasp's own file: restore it when it is missing or changed. A `*` line with a
+        # `!index.sqlite` line after it would let git see the index.
+        if not ignore.exists() or ignore.read_bytes() != b"*\n":
             ignore.write_text("*\n")
     except OSError as error:
         raise CodegraspError(
@@ -151,11 +162,27 @@ def damaged(error: sqlite3.Error) -> bool:
     return getattr(error, "sqlite_errorname", "").startswith(("SQLITE_CORRUPT", "SQLITE_NOTADB"))
 
 
-def _has_tables(conn: sqlite3.Connection) -> bool:
-    return conn.execute("SELECT count(*) FROM sqlite_master").fetchone()[0] > 0
-
-
 FOREIGN = "it holds tables but no CodeGrasp schema version"
+NO_TABLES = "it lacks CodeGrasp's tables"
+# One statement, so one snapshot: a first run that commits its schema meanwhile cannot
+# show a version from before the commit next to the tables from after it.
+_PROBE = (
+    "SELECT user_version, (SELECT count(*) FROM sqlite_master), "
+    "(SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('meta', 'files', 'chunks')) "
+    "FROM pragma_user_version"
+)
+
+
+def _schema_version(path: Path, conn: sqlite3.Connection) -> int:
+    """The index's schema version, or 0 for an empty file. NeedsRebuild for a file this CodeGrasp cannot use."""
+    version, objects, tables = conn.execute(_PROBE).fetchone()
+    if version not in (0, SCHEMA_VERSION):
+        raise _wrong_version(path, version)
+    if version == 0 and objects:  # a SQLite file that CodeGrasp did not create
+        raise _unreadable(path, FOREIGN)
+    if version == SCHEMA_VERSION and tables < 3:  # meta, files, and chunks
+        raise _unreadable(path, NO_TABLES)
+    return version
 
 
 def index_error(path: Path, error: sqlite3.Error) -> CodegraspError:
@@ -177,14 +204,11 @@ def connect(root: Path) -> sqlite3.Connection:
     except sqlite3.DatabaseError as error:
         raise index_error(path, error) from None
     try:
-        version = conn.execute("PRAGMA user_version").fetchone()[0]
-        if version not in (0, SCHEMA_VERSION):
-            raise _wrong_version(path, version)
-        if version == 0 and _has_tables(conn):  # a SQLite file that CodeGrasp did not create
-            raise _unreadable(path, FOREIGN)
+        version = _schema_version(path, conn)
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA foreign_keys=ON")
         conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA secure_delete=ON")  # a removed file's text does not stay in free pages
         if version == 0:
             conn.executescript(_SCHEMA)
     except sqlite3.DatabaseError as error:
@@ -210,19 +234,16 @@ def open_readonly(root: Path) -> sqlite3.Connection | None:
     except sqlite3.DatabaseError as error:
         raise index_error(path, error) from None
     try:
-        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        version = _schema_version(path, conn)
     except sqlite3.DatabaseError as error:
         conn.close()
         raise index_error(path, error) from None
-    if version == 0:
-        foreign = _has_tables(conn)
+    except CodegraspError:
         conn.close()
-        if foreign:  # a SQLite file that CodeGrasp did not create
-            raise _unreadable(path, FOREIGN)
-        return None  # a first run stopped before it wrote the schema: no index yet
-    if version != SCHEMA_VERSION:
+        raise
+    if version == 0:  # a first run stopped before it wrote the schema: no index yet
         conn.close()
-        raise _wrong_version(path, version)
+        return None
     return conn
 
 

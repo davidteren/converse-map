@@ -34,7 +34,9 @@ VISIBILITY_LINES = frozenset({b"private", b"protected", b"public"})
 # A file-level magic comment, such as `# frozen_string_literal: true`, belongs to no chunk.
 _MAGIC = re.compile(
     rb"#\s*(?:-\*-\s*)?(?:frozen_string_literal|encoding|coding|typed|warn_indent|shareable_constant_value)"
-    rb"\s*:\s*[\w.-]+\s*(?:-\*-)?\s*$",  # one value, so "# Encoding: we convert ..." is prose
+    # One value, so "# Encoding: we convert ..." is prose. One `\s*` at the end, so a long run
+    # of spaces cannot make the match slow.
+    rb"\s*:\s*[\w.-]+(?:\s*-\*-)?\s*$",
     re.IGNORECASE,
 )
 _HEADING = re.compile(r"(#{1,6})(?:[ \t]+(.*))?$")
@@ -43,14 +45,14 @@ _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 
 
 RULES = 1
+# Read once, at import: a long-running server keeps the parser it loaded, even when an
+# upgrade changes the installed version on disk.
+PARSER = f"tree-sitter {version('tree-sitter')}, tree-sitter-ruby {version('tree-sitter-ruby')}"
 
 
 def fingerprint() -> str:
-    """The chunk rules, the Ruby grammar, and the caps an index is built with."""
-    return (
-        f"rules {RULES}, tree-sitter-ruby {version('tree-sitter-ruby')}, "
-        f"lines {MAX_LINES}, chars {MAX_CHARS}, window {WINDOW_LINES}"
-    )
+    """The chunk rules, the parser, and the caps an index is built with."""
+    return f"rules {RULES}, {PARSER}, lines {MAX_LINES}, chars {MAX_CHARS}, window {WINDOW_LINES}"
 
 
 @dataclass(frozen=True)
@@ -387,7 +389,8 @@ class _RubyChunker:
             head_end = max(head_end, _end(statement))
             taken += 1
         # A head that is only the opening line, such as a bare `module Billing`, is no chunk.
-        if head_end > _start(node) or start < _start(node):
+        # An opening line with a statement on it, as in `class Foo; attr_reader :x`, is one.
+        if taken or head_end > _start(node) or start < _start(node):
             self.emit(start, head_end, node.type, qualified)
         self.body(statements[taken:], qualified, singleton=False)
 

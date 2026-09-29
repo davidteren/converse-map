@@ -70,7 +70,7 @@ Some questions are a string: an error code, a column name, a method name. Meanin
 
 An editor does not treat code as text. IntelliJ's Program Structure Interface (PSI) parses a file into a syntactic and semantic model. From that model the IDE resolves a name to its definition, finds every use, and shows hierarchy and type. The guides "Understanding code" and "Explain code" sit on that model. Explain code is a consumer of the facts. It is not a lens we need to copy. We want the facts.
 
-A language server is the first way to ask for a definition and for references (F-18). It is thinner than RubyMine. Rails callbacks and `send` are the known hole (risk R6 in the PRD). The destination is those IDE facts, including the ones a language server misses, without embedding IntelliJ inside this repo. Until a feature id exists, we do not embed the IDE, and we do not claim its facts.
+A language server is the first way to ask for a definition and for references (F-18). It is thinner than RubyMine (risk R6 in the PRD). Rails callbacks and `send` are the known hole, as they are for the index's syntax chunks (risk R2). The destination is those IDE facts, including the ones a language server misses, without embedding IntelliJ inside this repo. Until a feature id exists, we do not embed the IDE, and we do not claim its facts.
 
 Sources: [PSI](https://plugins.jetbrains.com/docs/intellij/psi.html), [Understanding code](https://www.jetbrains.com/guide/java/tutorials/getting-started-intellij-idea/understanding-code/), [Explain code](https://www.jetbrains.com/guide/ai/tips/explain-code/).
 
@@ -116,11 +116,11 @@ The packet lists the side effects it can show, with the file and the line. It li
 
 | Destination lens | Where it is scheduled |
 |---|---|
-| Meaning search, path and symbol kept on the chunk | F-7, F-10. Phase 1 |
+| Meaning search, path and symbol kept on the chunk | F-6, F-7, F-10. Phase 1 |
 | Exact text | F-17. Phase 1 |
 | Definition and references through a language server | F-18. Phase 1 |
 | Same questions as Augment, then a keep-or-drop decision | F-21. Phase 1 |
-| Lint, tests, Mutineer, a finding on a path | F-1 to F-6, F-16, F-20. Phase 2 |
+| Lint, tests, Mutineer, a finding on a path | F-1 to F-5, F-16, F-20. Phase 2 |
 | Rerank of the best hits | F-13. Phase 3 |
 | A spec file used as a query | F-12. Phase 3 |
 | A shared index that refreshes when the branch moves | F-19. Phase 3 |

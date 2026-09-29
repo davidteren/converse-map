@@ -254,7 +254,7 @@ Deferred, non-blocking:
 
 | Risk | Mitigation |
 |---|---|
-| tree-sitter's Python API has changed between minor versions before. | Pin `tree-sitter` to `>=0.26,<0.27` and `tree-sitter-ruby` to `>=0.23.1,<0.24`, and commit `uv.lock`. |
+| tree-sitter's Python API has changed between minor versions before. | Pin `tree-sitter` to `==0.26.0` and `tree-sitter-ruby` to `==0.23.1`, and commit `uv.lock`. `uv tool install` does not read `uv.lock`, so only an exact pin fixes the parser. |
 | tree-sitter-ruby 0.23.1 dates from November 2024, so newer Ruby syntax may parse with `ERROR` nodes. | Chunk the error-tolerant tree anyway. Fall back to line windows when a non-empty file yields no chunk. A test covers a file with a syntax error. |
 | A secret is tracked in a target repo under a name the deny list misses. | The list covers the common names, and the README table "What CodeGrasp never reads" states the exact list. A new name is a one-line change plus a test. |
 | The untracked-file set differs between machines, because git and ripgrep honor each machine's global excludes file. | Tracked files are the same everywhere. F-21 indexes a fresh clone. The README says so. |
@@ -340,12 +340,14 @@ The test helper adds these to the temporary copy at run time: `.env`, `.envrc`, 
 
     | Category | Patterns |
     |---|---|
-    | secret | `.env*`, `*.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ed25519*`, `.npmrc`, `.netrc`, `.pgpass`, `*.yml.enc`, `config/database.yml`, `secrets.yml`, `.htpasswd`, `*.jks`, `*.keystore`, `*.tfvars`, `*credentials*.json`, `*service-account*.json`, `.aws/`, `.docker/`, `.bundle/` |
+    | secret | `.env*`, `*.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ed25519*`, `.npmrc`, `.netrc`, `.pgpass`, `*.yml.enc`, `database.yml`, `application.yml`, `secrets.yml`, `.htpasswd`, `*.jks`, `*.keystore`, `*.tfvars`, `*credentials*.json`, `*service-account*.json`, `.aws/`, `.docker/`, `.bundle/` |
     | dependency or build output | `/vendor/`, `/tmp/`, `/log/`, `/coverage/`, `/build/`, `/dist/`, `/public/assets/`, `/public/packs/`, `node_modules/` |
     | tool folder | `.git/`, `.codegrasp/`, `.ruby-lsp/` |
 
+    The list of record is `DENY` in `src/codegrasp/walk.py`. Review added secret patterns to it, and the README table is generated from it.
+
     `*.key` covers Rails `config/master.key` and `config/credentials/*.key`. `*.yml.enc` covers Rails encrypted credentials. `secrets.yml` covers `config/secrets.yml` from older Rails apps. `.bundle/` can hold private gem server credentials. The root folders carry a leading slash, so `app/models/log/` and `app/controllers/vendor/` stay visible. `node_modules/`, `.bundle/`, and the tool folders match at any depth.
-  - Index-only skip rules. By name: lockfiles (`Gemfile.lock`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `uv.lock`, `poetry.lock`, `Cargo.lock`, `composer.lock`), `*.min.js`, `*.min.css`, `*.map`, and `*.svg`. By size: over 1 MB from `lstat`. By content, after reading: a NUL byte in the first 8 KB means binary, and a failed strict UTF-8 decode means "not UTF-8".
+  - Index-only skip rules. By name: lockfiles (`Gemfile.lock`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `uv.lock`, `poetry.lock`, `Cargo.lock`, `composer.lock`), `*.min.js`, `*.min.css`, `*.map`, and `*.svg`. By size: over 1 MB from `lstat`. By content, after reading: a NUL byte in the first 8 KB means binary, a failed strict UTF-8 decode means "not UTF-8", and a line longer than 6,000 characters means "line too long".
   - A path is read only when `lstat` says it is a regular file and its resolved path stays inside the root. Otherwise it is skipped as "not a regular file".
   - The read function catches `OSError` from `lstat`, open, and read. `FileNotFoundError` after the listing marks the file as vanished, and the run treats it as removed. Any other `OSError` is a skip with the reason `unreadable (<error name>)`.
   - The module exposes the deny patterns for F-17, a matcher that returns the matching pattern and category, the listed paths for F-18, the read function that returns the text, the SHA-256, and a skip reason, and the child-environment helper that removes `OPENROUTER_API_KEY`.

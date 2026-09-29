@@ -559,3 +559,54 @@ def test_the_index_folder_gitignore_is_restored(capsys, sample_repo):
         ["git", "status", "--porcelain"], cwd=sample_repo, capture_output=True, text=True, check=True
     ).stdout
     assert ".codegrasp" not in porcelain
+
+
+def test_status_on_a_damaged_empty_index_needs_a_rebuild(capsys, sample_repo):
+    store.ensure_folder(sample_repo)
+    with sqlite3.connect(sample_repo / ".codegrasp/index.sqlite") as other:
+        other.execute("CREATE TABLE t (x TEXT)")  # schema version 0, one table
+    path = sample_repo / ".codegrasp/index.sqlite"
+    data = bytearray(path.read_bytes())
+    data[100:200] = b"\xff" * 100  # page 1 below the header: the table list is damaged
+    path.write_bytes(bytes(data))
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "needs_rebuild" and "--rebuild" in report["reason"]
+
+
+def test_status_reads_one_snapshot_while_a_run_writes(capsys, sample_repo, monkeypatch):
+    index_json(capsys, sample_repo)
+    before = status_json(capsys, sample_repo)
+    real_counts = store.file_counts
+
+    def counts_then_a_write(conn):
+        counts = real_counts(conn)
+        writer = db(sample_repo)  # another process, between two reads of status
+        writer.execute("DELETE FROM chunks")
+        writer.commit()
+        writer.close()
+        return counts
+
+    monkeypatch.setattr(store, "file_counts", counts_then_a_write)
+    assert status_json(capsys, sample_repo)["chunks"] == before["chunks"] > 0
+
+
+def test_a_removed_file_leaves_no_text_in_the_index_file(capsys, sample_repo):
+    (sample_repo / "notes").mkdir()
+    (sample_repo / "notes/gone.md").write_text("# Gone\n\ncg-removed-marker\n")
+    index_json(capsys, sample_repo)
+    (sample_repo / "notes/gone.md").unlink()
+    index_json(capsys, sample_repo)
+    with db(sample_repo) as conn:
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    for path in (sample_repo / ".codegrasp").glob("index.sqlite*"):
+        assert b"cg-removed-marker" not in path.read_bytes(), path.name
+
+
+def test_the_json_reports_keep_their_keys(capsys, sample_repo):
+    report = index_json(capsys, sample_repo)
+    assert set(report) == {"repo", "index", "files", "skipped", "denied", "chunks", "seconds", "stopped_early"}
+    assert set(report["chunks"]) == {"total", "written"}
+    assert set(status_json(capsys, sample_repo)) == {
+        "repo", "index", "state", "reason", "schema_version", "last_indexed_at",
+        "files_indexed", "chunks", "skipped", "lenses",
+    }

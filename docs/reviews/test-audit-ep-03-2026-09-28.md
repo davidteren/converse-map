@@ -1,6 +1,6 @@
 # dte-test-auditor: EP-03 The local index
 
-_2026-09-28. Branch `feat/ep-03-local-index`, audited at `6280942`; the fixes are in `b309648`._
+_2026-09-28. Branch `feat/ep-03-local-index`, audited at `6280942`. The fixes are in `b309648`, except the first finding: the deep review found it first, and `6280942` fixed it._
 
 - **Tools used:** coverage.py, for line and branch coverage (run through `uv run --with coverage`, so the lockfile does not change). A mutation script that removes one guard at a time and runs the whole suite.
 - **Tools unavailable:** SimpleCov and mutant are Ruby tools, and this is a Python package. The rails-test-smell-checker reads Rails tests only. mutmut is not set up here. The ce-code-review testing reviewer stalled twice, so I read the tests myself.

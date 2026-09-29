@@ -79,7 +79,7 @@ No lens opens these files, and their contents never appear in any output. The in
 | Dependency or build output | `/vendor/`, `/tmp/`, `/log/`, `/coverage/`, `/build/`, `/dist/`, `/public/assets/`, `/public/packs/`, `node_modules/` |
 | Tool folder | `.git/`, `.codegrasp/`, `.ruby-lsp/` |
 
-`*.key` covers Rails `config/master.key` and `config/credentials/*.key`. `*.yml.enc` covers Rails encrypted credentials. `database.yml` and `application.yml` are on the list at any depth, because many apps, engines, and monorepo apps keep passwords in them, and indexing sends file text to an embedding service. The root folders carry a leading slash, so source folders such as `app/models/log/` stay visible.
+`*.key` covers Rails `config/master.key` and `config/credentials/*.key`. `*.yml.enc` covers Rails encrypted credentials. `database.yml` and `application.yml` are on the list at any depth, because many apps, engines, and monorepo apps keep passwords in them, and a later embedding step will send indexed file text to a service. The root folders carry a leading slash, so source folders such as `app/models/log/` stay visible.
 
 ### Skipped by the index
 
@@ -90,7 +90,7 @@ The index does not split these files into chunks. They are not secret. These nam
 - Files over 1 MB, binary files (a NUL byte in the first 8 KB), and files that are not UTF-8.
 - Files with a line longer than 6,000 characters. Such a file is almost always minified or generated, and that line would not fit in one chunk.
 - Files whose name is not valid UTF-8, which Linux allows. The report counts them, but the index cannot store them.
-- Symlinks, submodules, and anything else that is not a regular file inside the repo.
+- Symlinks, paths that go through a symlinked folder, submodules, and anything else that is not a regular file inside the repo. CodeGrasp follows no link when it reads a file.
 - Files the operating system does not let CodeGrasp read.
 
 Markdown splits on ATX headings (`#` to `######`) only. A setext heading, a line underlined with `===` or `---`, stays inside the section above it.

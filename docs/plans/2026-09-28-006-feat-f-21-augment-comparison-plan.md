@@ -108,7 +108,7 @@ The comparison is only worth its verdict if the verdict cannot drift toward pass
 - **One harness, both tools over MCP, CodeGrasp from this checkout.** One script starts `auggie --mcp` and CodeGrasp as child servers through the `mcp` client and calls each tool the same way. The same client times both, so transport cost is equal. CodeGrasp starts as `uv run --project <this repo> codegrasp serve --repo <clone>`, so the code that answers is the code in this checkout, not whatever `codegrasp` is on the PATH. The harness adds no dependency.
 - **The auggie flags are constants.** The harness starts `auggie --mcp -w <clone> --wait-for-indexing`. The implementer checks these flags by hand against `auggie --help` at the warm-up. A wrong flag fails the start, which stops the run before any timed call.
 - **Count what the model reads.** CodeGrasp returns one compact JSON text block and no structured content (EP-05, the agent connection), so the harness counts exactly the text each tool hands the model. It parses CodeGrasp's hits from that same text. It records raw characters for every call.
-- **Calibrate tokens when a key allows.** Characters divided by four is rough, and JSON and prose tokenize differently. When an Anthropic API key is in the environment, the harness counts the two warm-up answers once with Anthropic's token-counting endpoint, stores each tool's characters per token, and computes each tool's tokens with its own ratio. That sends only the two warm-up answers to Anthropic. Without a key, tokens are characters divided by four, and the token rule then needs a 15 percent margin. The results say which basis was used.
+- **Calibrate tokens only when asked.** Characters divided by four is rough, and JSON and prose tokenize differently. With `--calibrate` and an Anthropic API key in the environment, the harness counts the two warm-up answers once with Anthropic's token-counting endpoint, stores each tool's characters per token, and computes each tool's tokens with its own ratio. The warm-up answers hold Miela code, so the flag is the opt-in: without it, nothing goes to Anthropic, even when a key is set. Without calibration, tokens are characters divided by four, and the token rule then needs a 15 percent margin. The results say which basis was used.
 - **Each tool returns what it chooses.** CodeGrasp answers with its own default limit, and Augment decides its own answer size. The harness does not cap either tool. The depth rule scores hits, and the token rule prices a longer answer.
 - **The token rule uses a total.** The rule compares the sum of tokens over the questions both tools hit. A per-question rule would fail on one long method even when CodeGrasp is leaner overall. The per-question numbers stay in the table.
 - **The speed rule uses the median.** Both tools call remote services, so single calls can stall. The median over the calls that answered resists that. The results keep every raw time.
@@ -128,7 +128,7 @@ flowchart TB
   P[Preflight: set loads with drafted_with and hit_depth; clone at the pinned commit; expected files present; this checkout clean for src, pyproject.toml, uv.lock; key set; status state ready with the expected model] -->|a check fails| X[Exit 2, no call is made]
   P --> S[Start auggie and CodeGrasp from this checkout as child MCP servers]
   S -->|a server fails to start| Y[Exit 1, no results file]
-  S --> W[One untimed warm-up call to each tool; token calibration when a key allows]
+  S --> W[One untimed warm-up call to each tool; token calibration when asked]
   W --> Q[Each question: call both tools, order alternates, each call timed and capped at 120 seconds, one progress line]
   Q -->|CodeGrasp tool error, CodeGrasp vector lens skipped, or an Augment parser gap| Y
   Q --> R[Score the rules at depth five]
@@ -152,7 +152,7 @@ How this record reads the bar. The record carries this table under the same head
 | "whether the right place is in the top results" | An expected file is among the first five distinct files of the answer. The depth is fixed in the set before any run. Scoring is by file, not by line. |
 | "CodeGrasp must hit at least as many questions as Augment" | The CodeGrasp hit count is at least the Augment count. Equal passes. |
 | "how many tokens of snippet were handed back" | The tokens of the whole text a tool returns to the model. For CodeGrasp, that is its one JSON text block. |
-| "it must not return more tokens for a weaker answer" | On the questions both tools hit, the CodeGrasp token sum does not exceed Augment's, with a 15 percent margin when tokens are not calibrated. |
+| "it must not return more tokens for a weaker answer" | On the questions both tools hit, the CodeGrasp token sum does not exceed Augment's, with a 15 percent margin when tokens are not calibrated. Both hits count as equal answers, because scoring is by file, so this is stricter than the PRD's words: CodeGrasp may not cost more tokens even for an equal answer. |
 | "how long the answer took once the index already exists" and "The query must not be slower than Augment" | The wall time of each MCP call from the same client, after an untimed warm-up. The median CodeGrasp time is at most the median Augment time. The first index build is not timed. |
 
 ### Assumptions
@@ -161,7 +161,7 @@ How this record reads the bar. The record carries this table under the same head
 - `codegrasp status --json` reports `state` and `model` (EP-03 and EP-04). `state` is `ready` only when the last index run completed.
 - auggie 0.36.0 accepts `--mcp -w <clone> --wait-for-indexing`, and its answer names files in a form the parser can read. The warm-up confirms both, and the "nothing found" wording.
 - The auggie child finds its login through `HOME`, which the MCP client passes by default. The harness passes `OPENROUTER_API_KEY` to the CodeGrasp child only.
-- One run costs about 31 Augment calls, and a few cents of OpenRouter embeddings to index Miela. Calibration makes two small calls to Anthropic's token-counting endpoint.
+- One run costs about 31 Augment calls, and a few cents of OpenRouter embeddings to index Miela. With `--calibrate`, calibration makes two small calls to Anthropic's token-counting endpoint.
 - A thirty-entry set is reviewable by David in one sitting.
 
 ### Open Questions
@@ -180,7 +180,7 @@ Part one starts now and needs nothing built. Its pull request stays open, approv
 | Augment's text format differs from what the parser expects | The warm-up shows the format. The parser test uses a synthetic answer in that format. The run stops on an unparsed answer. |
 | Network noise skews the speed rule | The median, the alternating order, the per-call timeout, and every raw time in the results. |
 | Question text leaks names and favors keyword search | The loader rejects a question that holds an expected file's base name. David reviews the class and method names. |
-| Characters divided by four misprices JSON against prose | Calibration with a real tokenizer when a key allows. Without it, the token rule needs a 15 percent margin. |
+| Characters divided by four misprices JSON against prose | Calibration with a real tokenizer, when David runs with `--calibrate`. Without it, the token rule needs a 15 percent margin. |
 | CodeGrasp's text block is verbose and costs tokens | An agent pays that cost, so the harness counts it. EP-05 returns one compact JSON block. |
 | A failure on one side quietly helps the other | One failure rule for both tools. A run with any failed call cannot pass. |
 | The recorded commit is not the code that answered | CodeGrasp starts from this checkout through `uv run`. The preflight refuses a checkout with changes in `src/`, `pyproject.toml`, or `uv.lock`. The results record the version and the commit. |
@@ -266,7 +266,7 @@ docs/
   - Depth: an expected file at the sixth distinct path is not a hit, and it is recorded as found anywhere with rank 6. A path repeated in an answer counts once toward the depth.
   - Hits: CodeGrasp 20 against Augment 19 holds. Equal counts hold. CodeGrasp 18 against Augment 19 fails.
   - Tokens: only the questions both tools hit count. A question that one tool missed does not change the sums. With no question hit by both, the rule has no evidence and the verdict is fail. On the calibrated basis, equal sums hold. On the uncalibrated basis, a CodeGrasp sum at 90 percent of Augment's fails and one at 80 percent holds.
-  - Calibration: with a fake counter, each tool's ratio comes from its own warm-up answer and is applied to its own calls.
+  - Calibration: with a fake counter, each tool's ratio comes from its own warm-up answer and is applied to its own calls. Without `--calibrate`, the counter is never called, even with a key set.
   - Speed: equal medians hold. A higher CodeGrasp median fails. Failed and timed-out calls are left out of the median.
   - Failures: one Augment `error` call gives fail with the reason "incomplete run: 1 Augment and 0 CodeGrasp calls failed". A CodeGrasp call whose vector lens is `failed` while the keyword lens answered is recorded as `failed`, its hits are scored, and the verdict is fail with the incomplete-run reason.
   - Seen set: with a fake earlier results file that has the same `miela_commit` and set hash, a run that meets every rule is recorded as "pass on a seen set: not the Augment bar". With a different hash, it is a pass.
@@ -280,11 +280,11 @@ docs/
 - **Dependencies:** "Score and verdict rules". EP-05 (`codegrasp serve --repo PATH` and its `search` tool).
 - **Files:** `eval/augment/augment_compare.py`, `tests/test_augment_compare.py`.
 - **Approach:**
-  - The command takes the path of the Miela clone, parsed with `argparse`.
-  - The preflight exits 2 before any call when: the set is missing or fails the loader; the clone is not at `miela_commit`; an expected file is missing from the clone; `git status --porcelain -- src/ pyproject.toml uv.lock` in this checkout is not empty; `OPENROUTER_API_KEY` is not set; or `codegrasp status --json`, run from this checkout, does not show `state` `ready` with the expected model id.
+  - The command takes the path of the Miela clone and an optional `--calibrate` flag, parsed with `argparse`.
+  - The preflight exits 2 before any call when: the set is missing or fails the loader; the clone is not at `miela_commit`; an expected file is missing from the clone; `git status --porcelain -- src/ pyproject.toml uv.lock` in this checkout is not empty; `OPENROUTER_API_KEY` is not set; or `uv run --project <this repo> codegrasp status --repo <clone> --json` does not show `state` `ready` with the expected model id. The index lives in the clone, so status must look there.
   - The shell starts `auggie --mcp -w <clone> --wait-for-indexing` and `uv run --project <this repo> codegrasp serve --repo <clone>` through the `mcp` client. It passes `OPENROUTER_API_KEY` to the CodeGrasp child only, and no key to auggie or to any git command. A server that fails to start stops the run with exit 1 and no results file.
   - Augment gets `codebase-retrieval` with the question as `information_request` and the clone's path as `directory_path`. CodeGrasp gets `search` with the question only.
-  - One untimed warm-up call goes to each tool, with a neutral question that is not in the set. When an Anthropic key is in the environment, the two warm-up answers are counted once for calibration.
+  - One untimed warm-up call goes to each tool, with a neutral question that is not in the set. With `--calibrate` and an Anthropic key in the environment, the two warm-up answers are counted once for calibration.
   - The loop takes the two ask functions and a clock as arguments, so tests can pass fakes. The call order alternates per question. Each call is capped at 120 seconds. One line per question goes to stderr: the slug and each tool's status and time.
   - The loop stops with exit 1 and no results file on a CodeGrasp tool error, a CodeGrasp vector lens that is `skipped`, or an Augment parser gap. Every other failure is recorded and the loop goes on.
   - The results JSON holds: the run date; the CodeGrasp commit and version; the EP-04 merge commit and the question-set commit; the Miela commit; the set's SHA-256; the hit depth; the model id; the auggie version; and the token basis. Per question it holds, for each tool: status, reason, paths, hit at depth, found anywhere, rank, characters, tokens, and milliseconds. It never holds snippets or environment values.
@@ -297,7 +297,7 @@ docs/
   - A CodeGrasp result whose vector lens is `skipped` stops the loop and names that reason.
   - A CodeGrasp result whose vector lens is `failed` is recorded, and the loop goes on.
   - An unparsed Augment answer stops the loop, and no results file is written.
-  - The preflight, on temporary git repos standing in for the clone and this checkout, exits 2 on a commit mismatch, on a missing expected file, on a change in `src/`, and on a missing key, before any ask function runs.
+  - The preflight, on temporary git repos standing in for the clone and this checkout, exits 2 on a commit mismatch, on a missing expected file, on a change in `src/`, on a missing key, and on a clone whose index is not ready, before any ask function runs.
   - Each question writes one progress line to stderr.
   - A results file written from fake answers holds no snippet text and no key value.
 - **Verification:** The tests pass in the default suite. The first real start of both servers happens in "Run on Miela and commit the record".

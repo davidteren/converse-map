@@ -17,15 +17,20 @@ def scan_by_path(repo):
 
 @pytest.fixture
 def opened(monkeypatch):
-    """Every path the code under test opens with the built-in open."""
+    """Every path the code under test opens: with the built-in open, or with the walk's opener."""
     paths = []
-    real_open = builtins.open
+    real_open, real_open_inside = builtins.open, walk._open_inside
 
     def spy(file, *args, **kwargs):
         paths.append(os.fspath(file))
         return real_open(file, *args, **kwargs)
 
+    def spy_inside(root, path):
+        paths.append(path)
+        return real_open_inside(root, path)
+
     monkeypatch.setattr(builtins, "open", spy)
+    monkeypatch.setattr(walk, "_open_inside", spy_inside)
     return paths
 
 
@@ -182,6 +187,7 @@ def test_a_subfolder_resolves_to_the_repo_top_level(sample_repo):
         ("docs/.environment/setup.md", True),  # a folder that matches `.env*` covers what is below it
         ("ios/AuthKey_ABC123.p8", True),
         ("config/secrets.yaml", True),
+        ("config/secrets.json", True),
         ("deploy/prod.tfvars.json", True),
         ("keys/app-firebase-adminsdk-x1.json", True),
         ("home/.kube/config", True),
@@ -295,7 +301,7 @@ def test_a_git_call_that_hangs_stops_with_a_clear_error(sample_repo, monkeypatch
 
 
 def test_a_home_folder_is_never_indexed(sample_repo, monkeypatch):
-    monkeypatch.setattr(walk.Path, "home", classmethod(lambda cls: sample_repo))
+    monkeypatch.setenv("HOME", str(sample_repo))
     with pytest.raises(CodegraspError, match="is your home folder"):
         walk.repo_root(sample_repo)
 
@@ -317,3 +323,80 @@ def test_a_failed_tracked_check_fails_closed(sample_repo, monkeypatch):
     monkeypatch.setattr(walk, "_git", lambda args, cwd: subprocess.CompletedProcess(args, 128, b"", b"fatal: bad index\n"))
     with pytest.raises(CodegraspError, match="git could not list the files .*fatal: bad index"):
         walk.tracked(sample_repo, ".codegrasp")
+
+
+def test_a_folder_swapped_for_a_link_is_not_followed(sample_repo, tmp_path):
+    outside = tmp_path / "outside_dir"
+    outside.mkdir()
+    (outside / "notes.rb").write_text(f'X = "{OUTSIDE_MARKER}"\n')
+    (sample_repo / "lib/extra").symlink_to(outside)  # as if `lib/extra/` became a link after the listing
+    for path in ("lib/extra/notes.rb", "../outside.rb"):
+        entry = walk.read_file(sample_repo, path)
+        assert entry.skip_reason == "not a regular file" and entry.text is None, path
+
+
+def test_a_named_pipe_is_skipped_without_waiting(sample_repo):
+    os.mkfifo(sample_repo / "lib/pipe.rb")  # opening it for reading would wait for a writer
+    assert walk.read_file(sample_repo, "lib/pipe.rb").skip_reason == "not a regular file"
+
+
+def test_a_file_that_grows_past_the_limit_while_read_is_skipped(sample_repo, monkeypatch):
+    real_fstat = os.fstat
+    monkeypatch.setattr(walk, "MAX_FILE_BYTES", 10)
+    monkeypatch.setattr(os, "fstat", lambda fd: _one_byte(real_fstat(fd)))  # the size check passes
+    assert walk.read_file(sample_repo, "app/models/invoice.rb").skip_reason == "too large"
+
+
+def _one_byte(info):
+    """A stat result that reports one byte, as a file does before it grows."""
+    values = list(info)
+    values[6] = 1  # st_size
+    return os.stat_result(values)
+
+
+def test_child_processes_get_no_key_and_no_repo_or_pathspec_variable(monkeypatch):
+    for name in walk.GIT_REPO_VARS | walk.GIT_PATHSPEC_VARS | {"OPENROUTER_API_KEY"}:
+        monkeypatch.setenv(name, "x")
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "0")
+    env = walk.child_env()
+    assert not (walk.GIT_REPO_VARS | walk.GIT_PATHSPEC_VARS | {"OPENROUTER_API_KEY"}) & env.keys()
+    assert env["GIT_CONFIG_COUNT"] == "0"  # the user's own git settings still reach git
+
+
+def test_a_safe_directory_setting_in_the_environment_still_reaches_git(sample_repo, monkeypatch):
+    monkeypatch.setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")  # git acts as if another user owns it
+    with pytest.raises(CodegraspError) as refused:
+        walk.repo_root(sample_repo)
+    assert "dubious ownership" in refused.value.message and "safe.directory" not in refused.value.message
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "safe.directory")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "*")
+    assert walk.repo_root(sample_repo) == sample_repo.resolve()
+
+
+def test_a_fsmonitor_command_from_the_environment_never_runs(sample_repo, tmp_path, monkeypatch):
+    marker = tmp_path / "fsmonitor-ran"
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.fsmonitor")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", f"touch {marker}")
+    walk.list_files(sample_repo)
+    walk.tracked(sample_repo, ".codegrasp")
+    assert not marker.exists()
+
+
+def test_a_git_failure_with_no_message_is_not_a_git_repository(tmp_path, monkeypatch):
+    monkeypatch.setattr(walk, "_git", lambda args, cwd: subprocess.CompletedProcess(args, 128, b"", b""))
+    with pytest.raises(CodegraspError, match="not a git repository"):
+        walk.repo_root(tmp_path)
+
+
+def test_a_symlink_loop_is_no_such_folder(tmp_path):
+    loop = tmp_path / "loop"
+    loop.symlink_to(loop)
+    with pytest.raises(CodegraspError, match="no such folder"):
+        walk.repo_root(loop)
+
+
+def test_no_home_folder_is_not_a_crash(sample_repo, monkeypatch):
+    monkeypatch.setattr(walk.os.path, "expanduser", lambda path: path)  # as with no HOME and no passwd entry
+    assert walk.repo_root(str(sample_repo)) == sample_repo.resolve()

@@ -238,14 +238,28 @@ def test_a_comment_after_end_on_the_same_line_is_in_one_chunk():
     assert [c.symbol for c in chunks] == ["A#y", "A#z"]
 
 
-def test_a_magic_looking_comment_after_code_is_kept():
-    text = (
-        "# frozen_string_literal: true\n\nclass A\n  def x\n  end\nend\n\n"
-        "# Encoding: we convert invoices to UTF-16\nX = 1\n"
-    )
+def test_a_magic_comment_after_code_is_kept():
+    text = "# frozen_string_literal: true\n\nclass A\n  def x\n  end\nend\n\n# typed: strict\nX = 1\n"
     chunks = chunks_of("lib/a.rb", text)
-    assert any("# Encoding: we convert" in c.text for c in chunks)
+    assert any("# typed: strict" in c.text for c in chunks)  # only the file header drops it
     assert all("frozen_string_literal" not in c.text for c in chunks)
+
+
+def test_a_long_header_line_does_not_slow_the_magic_comment_check():
+    started = time.perf_counter()
+    chunk.chunk_file("lib/x.rb", ("# coding: a" + " " * 5_980 + "x\n") * 8 + "class A\nend\n")
+    assert time.perf_counter() - started < 1  # two `\s*` in a row took 0.5 s for each such line
+
+
+@pytest.mark.parametrize(
+    ("text", "statement"),
+    [
+        ("class Foo; attr_reader :x\n  def y\n  end\nend\n", "attr_reader :x"),
+        ("module Billing; VERSION = 1\n  def self.run\n  end\nend\n", "VERSION = 1"),
+    ],
+)
+def test_a_statement_on_the_opening_line_is_in_a_chunk(text, statement):
+    assert any(statement in c.text for c in chunks_of("lib/a.rb", text))
 
 
 def test_a_long_run_of_comment_lines_is_collected_in_linear_time():
@@ -261,8 +275,8 @@ def test_a_long_run_of_comment_lines_is_collected_in_linear_time():
     assert len(run) == count and run[0] is comments[0]
 
 
-def test_the_fingerprint_names_the_ruby_grammar():
-    assert "tree-sitter-ruby 0.23.1" in chunk.fingerprint()
+def test_the_fingerprint_names_the_parser():
+    assert "tree-sitter 0.26.0, tree-sitter-ruby 0.23.1" in chunk.fingerprint()
 
 
 def test_a_detached_comment_stays_out_of_a_later_method():

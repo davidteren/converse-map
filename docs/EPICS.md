@@ -19,7 +19,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 | Size | Story |
 |---|---|
 | S | Add the check command to the package EP-03 created. An empty check list exits 0. |
-| S | Read the config file. A missing file uses defaults. A broken file exits 2 and names the error. |
+| S | Read the config file. A missing file uses defaults. A broken file exits 2 and names the error. The file lives outside `.codegrasp/`: git ignores that folder, and a tracked file inside it makes CodeGrasp refuse the repo. |
 | M | Run configured checks in order. Each child has a timeout. |
 | S | Print the text report and the JSON report. |
 | S | Map results to exit codes: 0 pass, 1 failed check, 2 bad use or bad config. |

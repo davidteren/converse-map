@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** The local index works: `codegrasp index` and `codegrasp status` run, and the review's serious findings are fixed.
-**What you do next:** Say "open the EP-03 pull request" to run the PR gate and open it (EP-03).
+**What we finished:** Pull request #15 for the local index is open, and the second round of review fixes is in it.
+**What you do next:** Review pull request #15 and merge it when you are happy with it (EP-03).
 
 ## Board
 
