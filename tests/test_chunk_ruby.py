@@ -314,4 +314,7 @@ def test_a_trailing_comment_on_the_opening_line_makes_no_chunk():
 
 def test_a_doc_comment_above_a_one_line_class_head_stays_with_the_class():
     chunks = chunks_of("lib/a.rb", "# Doc\nclass Foo; def y\n  end\nend\n")
-    assert [(c.symbol, c.text) for c in chunks] == [("Foo", "# Doc"), ("Foo#y", "class Foo; def y\n  end")]
+    assert [(c.kind, c.symbol, c.text) for c in chunks] == [
+        ("class", "Foo", "# Doc"),
+        ("method", "Foo#y", "class Foo; def y\n  end"),
+    ]
