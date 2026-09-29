@@ -18,19 +18,19 @@ import sys
 import urllib.error
 import urllib.request
 
-from codegrasp.embed import BAD_KEY, DOCUMENT_PREFIX, MODEL, PROVIDER, QUERY_PREFIX, URL, header_safe
+from codegrasp.embed import BAD_KEY, DOCUMENT_PREFIX, MODEL, PROVIDER, QUERY_PREFIX, URL, header_safe, parse_reply
 
 METHOD = "def total\n  line_items.sum(&:amount_cents)\nend\n"
 QUESTION = "where is the invoice total computed"
 
 
 def call(key: str, body: dict) -> tuple[int, dict]:
-    """POST one embeddings request. Returns the HTTP status and the parsed body ({} when unreadable)."""
-    request = urllib.request.Request(
-        URL,
-        data=json.dumps(body).encode(),
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-    )
+    """POST one embeddings request. Returns the HTTP status and the parsed body ({} when unreadable).
+
+    Status 0 means no HTTP answer: a refused or dropped connection, a timeout, or a body that is not JSON.
+    """
+    request = urllib.request.Request(URL, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    request.add_unredirected_header("Authorization", f"Bearer {key}")  # never sent on to a redirect
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
             return response.status, json.load(response)
@@ -39,10 +39,16 @@ def call(key: str, body: dict) -> tuple[int, dict]:
             return error.code, json.load(error)
         except ValueError:
             return error.code, {}
+    except (OSError, ValueError) as error:
+        return 0, {"error": {"message": f"{type(error).__name__}: {error}"}}
 
 
-def vectors(reply: dict) -> list[list[float]]:
-    return [item["embedding"] for item in sorted(reply["data"], key=lambda item: item["index"])]
+def vectors(reply: dict, count: int) -> list[list[float]]:
+    """The vectors, after the client's own checks of the reply. A ValueError says why the client refuses it."""
+    try:
+        return parse_reply(reply, count).vectors
+    except Exception as error:  # the client's retry signal, which names what is wrong
+        raise ValueError(f"a reply that the client refuses: {error}") from None
 
 
 def cosine(one: list[float], other: list[float]) -> float:
@@ -61,14 +67,17 @@ def main() -> int:
 
     def problem(status: int, reply: dict) -> str:
         message = (reply.get("error") or {}).get("message", "no message")
-        return f"HTTP {status}: {message}".replace(key, "[redacted]")
+        return (f"HTTP {status}: {message}" if status else f"no answer: {message}").replace(key, "[redacted]")
 
     print(f"model: {MODEL}")
     status, prefixed = call(key, {"model": MODEL, "input": [DOCUMENT_PREFIX + METHOD, QUERY_PREFIX + QUESTION]})
-    if status != 200:
-        print(f"1. prefixed texts: {problem(status, prefixed)}")
+    try:
+        if status != 200:
+            raise ValueError(problem(status, prefixed))
+        document, query = vectors(prefixed, 2)
+    except ValueError as error:
+        print(f"1. prefixed texts: {error}")
         return 1
-    document, query = vectors(prefixed)
     usage = prefixed.get("usage")
     print(f"1. prefixed texts, no flag: HTTP 200, {len(prefixed['data'])} vectors of length {len(document)}")
     print(f"   response fields: {', '.join(sorted(prefixed))}")
@@ -78,17 +87,26 @@ def main() -> int:
     flagged = {}
     for name, text, kind in (("document", METHOD, "document"), ("query", QUESTION, "query")):
         status, reply = call(key, {"model": MODEL, "input": [text], "input_type": kind})
-        flagged[name] = vectors(reply)[0] if status == 200 else None
-        print(f"2. {name} with input_type={kind!r}: " + ("HTTP 200" if status == 200 else problem(status, reply)))
+        try:
+            if status != 200:
+                raise ValueError(problem(status, reply))
+            flagged[name], outcome = vectors(reply, 1)[0], "HTTP 200"
+        except ValueError as error:
+            flagged[name], outcome = None, str(error)
+        print(f"2. {name} with input_type={kind!r}: {outcome}")
     for name, own in (("document", document), ("query", query)):
         twin = flagged[name]
         print(f"   cosine, prefixed vs flagged {name}: " + (f"{cosine(own, twin):.6f}" if twin else "not available"))
 
     status, reply = call(key, {"model": MODEL, "input": [DOCUMENT_PREFIX + METHOD], "provider": PROVIDER})
-    if status != 200:
-        print(f"3. no-collection routing (provider.data_collection=deny): refused, {problem(status, reply)}")
+    try:
+        if status != 200:
+            raise ValueError(problem(status, reply))
+        [routed] = vectors(reply, 1)
+    except ValueError as error:
+        print(f"3. no-collection routing (provider.data_collection=deny): refused, {error}")
         return 1
-    same = cosine(vectors(reply)[0], document)
+    same = cosine(routed, document)
     print(f"3. no-collection routing (provider.data_collection=deny): works, HTTP 200, cosine to call 1: {same:.6f}")
     return 0
 

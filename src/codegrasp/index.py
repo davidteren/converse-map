@@ -4,6 +4,7 @@ Both return plain dictionaries. The command prints them now, and EP-05's MCP
 tools will return them as they are.
 """
 
+import contextlib
 import itertools
 import os
 import shlex
@@ -22,6 +23,11 @@ MISSING = (
 )
 INDEXING = "an index run is in progress; wait for it to finish"
 INCOMPLETE = "the last index run stopped early; run `codegrasp index` to finish it"
+
+
+def incomplete(cause: str | None) -> str:
+    """The `incomplete` reason, with the cause the stopped run recorded when there is one."""
+    return f"the last index run stopped early ({cause}); run `codegrasp index` to finish it" if cause else INCOMPLETE
 
 
 def chunk_rules(conn: sqlite3.Connection) -> str:
@@ -52,6 +58,7 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
     `progress` gets one line before the first embedding request and one after each request.
     """
     started = time.perf_counter()
+    store.check_sqlite()  # before the paid key check, and before --rebuild deletes anything
     root = walk.repo_root(repo)
     walk.list_files(root)  # a run whose files git cannot list stops before it creates anything
     store.check_folder(root)  # a linked `.codegrasp` gets the link message, as in status
@@ -60,8 +67,11 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
         raise CodegraspError(committed(name))
     # The key check, before `.codegrasp/` exists, so a run with no usable key leaves nothing behind.
     client = embed.Client()
-    if rebuild:
-        client.query("codegrasp")  # one tiny paid request, so a bad key, no credits, or no network deletes nothing
+    if rebuild:  # one tiny paid request, so a bad key, no credits, or no network deletes nothing
+        try:
+            client.query("codegrasp")
+        except (embed.KeyRejected, embed.CallFailed, embed.TimedOut) as error:
+            raise CodegraspError(f"the rebuild stopped before it deleted anything: {error.message}") from None
     store.ensure_folder(root)
     with store.run_lock(root):
         # List again under the lock: a run that held it first may have indexed new files.
@@ -117,6 +127,7 @@ class _Run:
             if rules_changed(conn):
                 raise store.NeedsRebuild(chunk_rules(conn))
             store.set_meta(conn, "run_state", "running")  # the first write: if it fails, nothing ran
+            store.set_meta(conn, "stop_cause", "")  # a cause from an earlier run no longer applies
         except sqlite3.Error as error:
             raise store.index_error(store.db_path(self.root), error) from None
         done = 0
@@ -154,7 +165,7 @@ class _Run:
                 store.remove_file(conn, path)
                 self.files["removed"] += 1
         except (OSError, sqlite3.Error) as error:
-            reason = self.reason(error)
+            reason = self.stopped(self.reason(error))
             raise CodegraspError(
                 f"index stopped: {reason}; {done} of {len(paths)} files checked, and no new or changed file "
                 "was stored yet; run `codegrasp index` again to resume",
@@ -165,12 +176,21 @@ class _Run:
             self.embed(changed)
             store.set_meta(conn, "last_indexed_at", _now())
             store.set_meta(conn, "run_state", "complete")
+        except embed.KeyRejected as error:  # the setup is wrong, so exit 2, but say how far the run got
+            reason = f"stopped after {self.committed} of {len(changed)} changed files: {self.stopped(error.message)}"
+            raise embed.KeyRejected(f"{reason}; then run `codegrasp index` again to resume") from error
         except (embed.CallFailed, embed.TimedOut, OSError, sqlite3.Error) as error:
-            reason = f"stopped after {self.committed} of {len(changed)} changed files: {self.reason(error)}"
+            reason = f"stopped after {self.committed} of {len(changed)} changed files: {self.stopped(self.reason(error))}"
             raise CodegraspError(
                 f"{reason}; run `codegrasp index` again to resume", exit_code=1, report=self.report(reason)
             ) from error
         return self.report(None)
+
+    def stopped(self, cause: str) -> str:
+        """Record why the run stopped, so a later status can say it. Best effort: the index may be failing too."""
+        with contextlib.suppress(sqlite3.Error):
+            store.set_meta(self.conn, "stop_cause", cause)
+        return cause
 
     def reason(self, error: Exception) -> str:
         """Why the run stopped. A damaged index file is bad setup instead: a new run fails the same way."""
@@ -288,7 +308,7 @@ def _status(root: Path) -> dict:
             if store.lock_held(root):  # a run started after the first probe
                 result.update(state="indexing", reason=INDEXING)
             else:
-                result.update(state="incomplete", reason=INCOMPLETE)
+                result.update(state="incomplete", reason=incomplete(store.get_meta(conn, "stop_cause")))
     except sqlite3.Error as error:
         problem = store.index_error(store.db_path(root), error)
         if not isinstance(problem, store.NeedsRebuild):

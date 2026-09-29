@@ -1,11 +1,12 @@
 import json
+import logging
 import sqlite3
 import urllib.error
 from collections import Counter
 
 import pytest
 
-from codegrasp import chunk, embed, store, walk
+from codegrasp import chunk, embed, index, store, walk
 from conftest import failing, git, http_error
 from test_index import db, ids_by_path, index_json, run_cli, status_json
 
@@ -138,8 +139,9 @@ def test_another_model_in_the_index_is_refused_before_any_request(capsys, sample
     assert f"run `codegrasp index --rebuild` (re-embeds about {report['chunks']['total']} chunks; costs cents)" in err
 
 
-@pytest.mark.parametrize("status", [401, 503])
+@pytest.mark.parametrize("status", [401, 402, 403, 503])
 def test_the_key_appears_nowhere(capsys, sample_repo, fake_openrouter, monkeypatch, caplog, status):
+    caplog.set_level(logging.DEBUG)  # the default level would miss a debug line
     sentinel = "sk-or-sentinel-9876543210"
     monkeypatch.setenv(embed.KEY, sentinel)
     fake_openrouter.every = failing(lambda: http_error(status, f"no such key {sentinel}"))
@@ -154,19 +156,33 @@ def test_a_key_rejected_in_the_middle_of_a_run_keeps_the_finished_files(capsys, 
     monkeypatch.setattr(embed, "BATCH", 5)
     fake_openrouter.on[1] = lambda reply: reply
     fake_openrouter.every = failing(lambda: http_error(401, "User not found"))
-    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
     finished = finished_files(sample_repo, fake_openrouter.requests[:1])
-    assert code == 2 and "OpenRouter rejected the key" in err
+    changed = sum(1 for e in walk.scan(sample_repo) if not (e.category or e.skip_reason or e.vanished))
+    cause = "OpenRouter rejected the key: HTTP 401 (User not found); check OPENROUTER_API_KEY"
+    assert code == 2 and out == ""  # exit 2 keeps stdout empty, also with --json
+    assert err.splitlines()[-1] == (
+        f"codegrasp: stopped after {len(finished)} of {changed} changed files: {cause}; "
+        "then run `codegrasp index` again to resume"
+    )
     assert finished and stored_paths(sample_repo) == finished
-    assert status_json(capsys, sample_repo)["state"] == "incomplete"
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "incomplete"
+    assert report["reason"] == f"the last index run stopped early ({cause}); run `codegrasp index` to finish it"
+    fake_openrouter.every = None
+    index_json(capsys, sample_repo)  # a good key finishes the run
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+    with db(sample_repo) as conn:  # a later run that dies without a word must not show the old cause
+        conn.execute("UPDATE meta SET value = 'running' WHERE key = 'run_state'")
+    assert status_json(capsys, sample_repo)["reason"] == index.INCOMPLETE
 
 
 @pytest.mark.parametrize(
     ("answer", "code", "requests"),
     [
         (lambda: http_error(401, "User not found"), 2, 1),
-        (lambda: http_error(402, "Insufficient credits"), 1, 1),
-        (lambda: urllib.error.URLError(ConnectionRefusedError(61, "Connection refused")), 1, 5),
+        (lambda: http_error(402, "Insufficient credits"), 2, 1),
+        (lambda: urllib.error.URLError(ConnectionRefusedError(61, "Connection refused")), 2, 5),
     ],
 )
 def test_a_rebuild_whose_key_check_fails_deletes_nothing(capsys, sample_repo, fake_openrouter, answer, code, requests):
@@ -175,8 +191,9 @@ def test_a_rebuild_whose_key_check_fails_deletes_nothing(capsys, sample_repo, fa
     before = path.read_bytes()
     fake_openrouter.requests.clear()
     fake_openrouter.every = failing(answer)
-    status, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--rebuild")
-    assert status == code and path.read_bytes() == before
+    status, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--rebuild", "--json")
+    assert status == 2 and out == "" and path.read_bytes() == before  # nothing ran, so exit 2
+    assert err.startswith("codegrasp: the rebuild stopped before it deleted anything: ")
     assert [len(body["input"]) for body in fake_openrouter.requests] == [1] * requests  # only the key check went out
 
 
@@ -240,3 +257,14 @@ def test_status_says_a_key_with_a_line_break_cannot_serve_the_vector_lens(capsys
     vector = next(entry for entry in json.loads(out)["lenses"] if entry["name"] == "vector")
     assert code == 0 and vector == {"name": "vector", "available": False, "reason": embed.BAD_KEY}
     assert "sentinel" not in out + err
+
+
+def test_a_sqlite_too_old_for_the_index_is_refused_before_a_rebuild_deletes_anything(capsys, sample_repo, fake_openrouter, monkeypatch):
+    index_json(capsys, sample_repo)
+    path = sample_repo / ".codegrasp/index.sqlite"
+    before = path.read_bytes()
+    fake_openrouter.requests.clear()
+    monkeypatch.setattr(sqlite3, "sqlite_version_info", (3, 41, 2))
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--rebuild")
+    assert code == 2 and "is older than 3.42" in err
+    assert fake_openrouter.requests == [] and path.read_bytes() == before

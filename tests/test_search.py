@@ -6,7 +6,7 @@ import ssl
 
 import pytest
 
-from codegrasp import chunk, cli, embed, search, store, walk
+from codegrasp import chunk, cli, embed, index, search, store, walk
 from conftest import failing, git, http_error
 from test_index import db, index_json, run_cli
 
@@ -247,7 +247,7 @@ def test_a_database_error_in_the_vector_scan_fails_only_that_lens(capsys, indexe
     assert result["hits"] and all(hit["found_by"] == ["keyword"] for hit in result["hits"])
 
 
-@pytest.mark.parametrize("target", ["keyword_ids", "vectors"])
+@pytest.mark.parametrize("target", ["keyword_matches", "vectors"])
 def test_a_damaged_index_file_that_a_lens_finds_needs_a_rebuild(capsys, indexed, monkeypatch, target):
     def damaged(*args):
         error = sqlite3.DatabaseError("database disk image is malformed")
@@ -304,18 +304,18 @@ def test_a_key_with_a_line_break_fails_the_vector_lens_and_is_never_shown(capsys
 
 
 def test_both_lenses_read_one_snapshot_while_a_run_writes(capsys, indexed, monkeypatch):
-    real = store.keyword_ids
+    real = store.keyword_matches
 
-    def keyword_ids_then_a_write(conn, query, limit):
-        ids = real(conn, query, limit)
+    def matches_then_a_write(conn, query):
+        rows = list(real(conn, query))
         writer = db(indexed)  # another connection writes between the two lenses
         writer.execute("DELETE FROM chunks_fts")
         writer.execute("DELETE FROM chunks")
         writer.commit()
         writer.close()
-        return ids
+        return rows
 
-    monkeypatch.setattr(store, "keyword_ids", keyword_ids_then_a_write)
+    monkeypatch.setattr(store, "keyword_matches", matches_then_a_write)
     result = search_json(capsys, indexed, "invoice total")
     assert result["hits"] and result["hits"][0]["found_by"] == ["keyword", "vector"]
 
@@ -324,3 +324,30 @@ def test_a_snippet_is_cut_at_30_lines_or_2000_characters():
     assert search.cut_snippet("short\ntext") == ("short\ntext", False)
     snippet, cut = search.cut_snippet("\n".join(["y" * 100] * 25))  # 25 lines, 2,524 characters
     assert cut and len(snippet) == 2000
+
+
+def test_denied_chunks_leave_each_lens_before_its_cut(capsys, tmp_path, fake_openrouter, monkeypatch):
+    repo = small_repo(tmp_path, {
+        "notes/a.md": "# Payout\npayout payout payout\n",
+        "notes/b.md": "# Payout\npayout payout payout\n",
+        "lib/c.rb": "def payout\n  1\nend\n",
+    })
+    index_json(capsys, repo)
+    monkeypatch.setattr(search, "DEPTH", 2)
+    monkeypatch.setattr(walk, "DENY", walk.DENY + (("notes/", walk.SECRET),))  # the deny list grew; the rows stay
+    [hit] = search_json(capsys, repo, "payout")["hits"]
+    assert (hit["path"], hit["found_by"]) == ("lib/c.rb", ["keyword", "vector"])  # not crowded out by denied chunks
+
+
+def test_a_hit_with_no_heading_or_symbol_has_no_name(capsys, tmp_path, fake_openrouter):
+    repo = small_repo(tmp_path, {"docs/notes.md": "release notes with no heading\n"})
+    index_json(capsys, repo)
+    [hit] = search_json(capsys, repo, "release notes")["hits"]
+    assert hit["name"] is None
+
+
+def test_with_no_index_file_while_a_run_holds_the_lock_search_says_so(capsys, sample_repo):
+    store.ensure_folder(sample_repo)
+    with store.run_lock(sample_repo):
+        code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(sample_repo))
+    assert code == 2 and out == "" and err == f"codegrasp: {index.INDEXING}\n"

@@ -131,20 +131,35 @@ def build_parser() -> argparse.ArgumentParser:
     repo.add_argument("--json", action="store_true", help="print one JSON object")
 
     index_cmd = commands.add_parser(
-        "index", parents=[repo], help="build or refresh the index; sends the code to OpenRouter and needs OPENROUTER_API_KEY"
+        "index",
+        parents=[repo],
+        help="build or refresh the index; sends the code to OpenRouter and needs OPENROUTER_API_KEY",
+        description="Build or refresh the index. It sends the text of each new or changed file to OpenRouter, "
+        "which costs money, and it needs OPENROUTER_API_KEY.",
+        epilog="Exits 0 when the run finished, 1 when it stopped early (run it again to resume), "
+        "and 2 for bad use or bad setup, such as no key.",
     )
     index_cmd.add_argument(
         "--rebuild", action="store_true", help="delete the index and build it again, re-embedding every chunk (a paid call)"
     )
     index_cmd.set_defaults(handler=cmd_index)
 
-    status_cmd = commands.add_parser("status", parents=[repo], help="report the index state; never changes the index")
+    status_cmd = commands.add_parser(
+        "status",
+        parents=[repo],
+        help="report the index state; never changes the index",
+        description="Report the state of the index, and whether each lens can be asked. "
+        "It never changes the index and calls no network.",
+        epilog="Exits 0 in every state, and 2 only for bad setup.",
+    )
     status_cmd.set_defaults(handler=cmd_status)
 
     search_cmd = commands.add_parser(
         "search",
         parents=[repo],
         help="find the places that answer a question; never changes the index",
+        description="Find the places that answer a question, from the keyword and vector lenses. "
+        "It never changes the index.",
         epilog="Exits 0 when a lens answered, 1 when none did, and 2 for bad use or bad setup.",
     )
     search_cmd.add_argument(

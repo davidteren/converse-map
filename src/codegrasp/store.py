@@ -226,6 +226,7 @@ def index_error(path: Path, error: sqlite3.Error) -> CodegraspError:
 
 def connect(root: Path) -> sqlite3.Connection:
     """Open the index for writing. A new file gets the current schema version."""
+    check_sqlite()
     path = db_path(root)
     try:
         conn = sqlite3.connect(path, isolation_level=None)
@@ -250,12 +251,16 @@ def connect(root: Path) -> sqlite3.Connection:
     return conn
 
 
-def _create(conn: sqlite3.Connection) -> None:
+def check_sqlite() -> None:
+    """Refuse a SQLite too old for the index, before a run sends, deletes, or writes anything."""
     if sqlite3.sqlite_version_info < (3, 42):  # FTS5's secure-delete option
         raise CodegraspError(
             f"this Python's SQLite ({sqlite3.sqlite_version}) is older than 3.42, and its keyword index "
             "would keep the words of removed files; use a Python whose SQLite is 3.42 or newer"
         )
+
+
+def _create(conn: sqlite3.Connection) -> None:
     try:
         conn.executescript(_SCHEMA)
     except sqlite3.OperationalError as error:
@@ -402,24 +407,26 @@ def _check_dimensions(conn: sqlite3.Connection, lengths: set[int]) -> None:
     if stored is None and len(lengths) == 1:
         set_meta(conn, "dimensions", str(next(iter(lengths))))
     elif {int(stored or 0)} != lengths:
+        held = f"this index holds vectors of length {stored}" if stored else "one index cannot hold two lengths"
         raise NeedsRebuild(
             f"the embedding model returned vectors of length {', '.join(map(str, sorted(lengths)))}, "
-            f"and this index holds vectors of length {stored}; {rebuild_advice(conn)}"
+            f"and {held}; {rebuild_advice(conn)}"
         )
 
 
-def keyword_ids(conn: sqlite3.Connection, query: str, limit: int) -> list[int]:
-    """Chunk ids whose keyword rows match an FTS5 query, best bm25 first."""
-    rows = conn.execute(
-        "SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ? ORDER BY bm25(chunks_fts) LIMIT ?", (query, limit)
+def keyword_matches(conn: sqlite3.Connection, query: str) -> Iterator[tuple[int, str]]:
+    """The chunk id and path of each keyword row that matches an FTS5 query, best bm25 first."""
+    yield from conn.execute(
+        "SELECT chunks_fts.rowid, chunks.path FROM chunks_fts JOIN chunks ON chunks.id = chunks_fts.rowid "
+        "WHERE chunks_fts MATCH ? ORDER BY bm25(chunks_fts)",
+        (query,),
     )
-    return [row[0] for row in rows]
 
 
-def vectors(conn: sqlite3.Connection) -> Iterator[tuple[int, tuple[float, ...]]]:
-    """Every chunk id with its vector, one row at a time."""
-    for chunk_id, blob in conn.execute("SELECT id, vector FROM chunks"):
-        yield chunk_id, unpack(blob)
+def vectors(conn: sqlite3.Connection) -> Iterator[tuple[int, str, tuple[float, ...]]]:
+    """Every chunk id with its path and its vector, one row at a time."""
+    for chunk_id, path, blob in conn.execute("SELECT id, path, vector FROM chunks"):
+        yield chunk_id, path, unpack(blob)
 
 
 def chunks_by_id(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[int, Chunk]:

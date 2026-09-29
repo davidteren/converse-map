@@ -4,11 +4,13 @@ Search opens the index read-only, embeds only the question, and never changes th
 It returns the INDEX result shape, which F-17 and F-18 reuse with their own lenses.
 """
 
+import functools
 import heapq
+import itertools
 import math
 import os
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 
 from codegrasp import CodegraspError, chunk, embed, index, store, walk
 
@@ -39,17 +41,20 @@ def search(repo: str, question: str, limit: int = LIMIT) -> dict:
     if name:
         raise CodegraspError(index.committed(name))
     conn = store.open_readonly(root)  # refuses another schema version or model
-    if conn is None:
-        raise CodegraspError(index.MISSING)
+    if conn is None:  # a first run, or a rebuild, may not have made the file yet
+        raise CodegraspError(index.INDEXING if store.lock_held(root) else index.MISSING)
     try:
         store.begin_read(conn)  # both lenses read one snapshot, even while a run writes
         if index.rules_changed(conn):  # the answer status gives
             raise store.NeedsRebuild(index.chunk_rules(conn))
         partial = _partial(root, conn)
+        # A file that a newer deny list covers keeps its rows until the next index run deletes them.
+        # Each lens skips its chunks before it keeps its best DEPTH, so they take no place there.
+        shown = functools.cache(lambda path: walk.deny_match(path) is None)
         ranked: dict[str, list[int]] = {}
         lenses = []
         for lens, run in (("keyword", _keyword), ("vector", _vector)):
-            ids, entry = run(conn, question)
+            ids, entry = run(conn, question, shown)
             if entry["status"] == "answered":
                 ranked[lens] = ids
                 entry = _with_note(entry, partial)
@@ -88,7 +93,19 @@ def keyword_query(question: str) -> tuple[str | None, list[str]]:
     return (" OR ".join(f'"{word}"' for word in kept) or None), dropped
 
 
-def _keyword(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
+def _top(matches: Iterable[tuple[int, str]], shown: Callable[[str], bool]) -> list[int]:
+    """The first DEPTH chunk ids, best first, whose paths the deny list does not cover."""
+    return list(itertools.islice((chunk_id for chunk_id, path in matches if shown(path)), DEPTH))
+
+
+def _best_first(heap: list[tuple[float, int, str]]) -> Iterator[tuple[int, str]]:
+    """Pops (chunk id, path) off a heap of (-score, chunk id, path), best score first."""
+    while heap:
+        _, chunk_id, path = heapq.heappop(heap)
+        yield chunk_id, path
+
+
+def _keyword(conn: sqlite3.Connection, question: str, shown: Callable[[str], bool]) -> tuple[list[int], dict]:
     query, dropped = keyword_query(question)
     if query is None:
         note = (
@@ -97,7 +114,7 @@ def _keyword(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
         )
         return [], {"name": "keyword", "status": "answered", "note": note}
     try:
-        ids = store.keyword_ids(conn, query, DEPTH)
+        ids = _top(store.keyword_matches(conn, query), shown)
     except sqlite3.Error as error:
         return [], _failed("keyword", error)
     entry = {"name": "keyword", "status": "answered"}
@@ -106,7 +123,7 @@ def _keyword(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
     return ids, entry
 
 
-def _vector(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
+def _vector(conn: sqlite3.Connection, question: str, shown: Callable[[str], bool]) -> tuple[list[int], dict]:
     if not os.environ.get(embed.KEY):
         return [], {"name": "vector", "status": "skipped", "reason": embed.NO_KEY}
     try:
@@ -124,10 +141,12 @@ def _vector(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
             )
         # NOTE: a plain-Python scan of every vector, about 0.25 s at 8,000 chunks and 0.85 s at
         # 30,000 (measured). Past that, move the scan to numpy or sqlite-vec.
-        best = heapq.nlargest(DEPTH, ((math.sumprod(query, vector), chunk_id) for chunk_id, vector in store.vectors(conn)))
+        scored = [(-math.sumprod(query, vector), chunk_id, path) for chunk_id, path, vector in store.vectors(conn)]
+        heapq.heapify(scored)
+        ids = _top(_best_first(scored), shown)
     except sqlite3.Error as error:
         return [], _failed("vector", error)
-    return [chunk_id for _, chunk_id in best], {"name": "vector", "status": "answered"}
+    return ids, {"name": "vector", "status": "answered"}
 
 
 def _failed(name: str, error: sqlite3.Error) -> dict:
@@ -160,10 +179,6 @@ def cut_snippet(text: str) -> tuple[str, bool]:
 
 def _hits(conn: sqlite3.Connection, ranked: dict[str, list[int]], limit: int) -> list[dict]:
     chunks = store.chunks_by_id(conn, {chunk_id for found in ranked.values() for chunk_id in found})
-    # A file that a newer deny list covers keeps its rows until the next index run deletes them.
-    # Its chunks leave the lists before the fusion, so they take no rank and no place in the limit.
-    shown = {chunk_id for chunk_id, found in chunks.items() if walk.deny_match(found.path) is None}
-    ranked = {lens: [chunk_id for chunk_id in ids if chunk_id in shown] for lens, ids in ranked.items()}
     hits = []
     for chunk_id, found_by in fuse(ranked, lambda chunk_id: (chunks[chunk_id].path, chunks[chunk_id].start_line))[:limit]:
         found = chunks[chunk_id]
@@ -176,7 +191,7 @@ def _hits(conn: sqlite3.Connection, ranked: dict[str, list[int]], limit: int) ->
                 "snippet": snippet,
                 "found_by": found_by,
                 "kind": found.kind,
-                "name": found.symbol or found.heading,
+                "name": found.symbol or found.heading or None,  # a section with no heading has none
                 "truncated": truncated,
             }
         )

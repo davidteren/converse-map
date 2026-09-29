@@ -1,6 +1,8 @@
 import email.message
 import http.client
 import io
+import json
+import logging
 import math
 import ssl
 import urllib.error
@@ -68,7 +70,9 @@ def test_a_rate_limit_waits_for_retry_after_then_succeeds(fake_openrouter):
     assert len(fake_openrouter.requests) == 2 and fake_openrouter.sleeps == [2]
 
 
-@pytest.mark.parametrize(("header", "wait"), [("120", 30), ("Wed, 21 Oct 2026 07:28:00 GMT", 1)])
+@pytest.mark.parametrize(
+    ("header", "wait"), [("120", 30), ("Wed, 21 Oct 2026 07:28:00 GMT", 1), ("\u00b2", 1), ("1234567", 1)]
+)
 def test_retry_after_is_capped_and_a_date_falls_back_to_the_backoff(fake_openrouter, header, wait):
     fake_openrouter.on[1] = failing(lambda: http_error(429, retry_after=header))
     embed.Client().documents(["a"])
@@ -161,9 +165,10 @@ def test_a_repeated_or_missing_index_fails(fake_openrouter, indexes):
 
 
 def test_the_key_never_appears_in_a_message(fake_openrouter, monkeypatch, caplog):
+    caplog.set_level(logging.DEBUG)  # the default level would miss a debug line
     sentinel = "sk-or-sentinel-0123456789"
     monkeypatch.setenv(embed.KEY, sentinel)
-    for status in (401, 400, 503):
+    for status in (401, 402, 403, 400, 503):
         fake_openrouter.every = failing(lambda: http_error(status, f"no such key {sentinel}"))
         with pytest.raises(CodegraspError) as error:
             embed.Client().documents(["a"])
@@ -221,6 +226,7 @@ def test_an_error_body_that_is_not_json_still_names_the_status(fake_openrouter):
         ([True, 1.0], "a vector that is not a list of numbers"),
         ([], "a vector that is not a list of numbers"),
         ([0.0, 0.0], "a zero vector"),
+        ([10**400, 1.0], "a vector that is not a list of numbers"),  # too large for a float
     ],
 )
 def test_a_vector_that_is_not_numbers_or_is_all_zeros_is_retried(fake_openrouter, embedding, cause):
@@ -248,3 +254,38 @@ def test_a_403_says_that_openrouter_refused_the_request(fake_openrouter):
         embed.Client().documents(["a"])
     assert len(fake_openrouter.requests) == 1 and refused.value.exit_code == 2
     assert refused.value.message.startswith("OpenRouter refused the request: HTTP 403 (Your input was flagged); ")
+
+
+def test_a_reply_that_is_not_an_object_is_retried(fake_openrouter):
+    fake_openrouter.every = lambda reply: [1, 2]
+    with pytest.raises(embed.CallFailed, match="a response with no vectors for 1 texts after 5 attempts"):
+        embed.Client().documents(["a"])
+
+
+def test_a_cost_too_large_for_a_float_is_unknown(fake_openrouter):
+    fake_openrouter.every = lambda reply: {**reply, "usage": {"total_tokens": 10, "cost": 10**400}}
+    assert embed.Client().documents(["a"]).cost is None
+
+
+def test_an_error_message_that_is_not_text_is_left_out(fake_openrouter):
+    body = json.dumps({"error": {"code": 400, "message": {"detail": "nested"}}}).encode()
+    fake_openrouter.every = failing(lambda: urllib.error.HTTPError(embed.URL, 400, "error", email.message.Message(), io.BytesIO(body)))
+    with pytest.raises(embed.CallFailed) as failed:
+        embed.Client().documents(["a"])
+    assert failed.value.message == "HTTP 400 from OpenRouter"
+
+
+def test_an_unreachable_host_names_the_cause(fake_openrouter):
+    fake_openrouter.every = failing(lambda: urllib.error.URLError(ConnectionRefusedError(61, "Connection refused")))
+    with pytest.raises(embed.CallFailed) as failed:
+        embed.Client().documents(["a"])
+    assert failed.value.message == "could not reach openrouter.ai after 5 attempts ([Errno 61] Connection refused)"
+
+
+def test_the_key_is_never_forwarded_to_a_redirect(fake_openrouter, monkeypatch):
+    sent = []
+    monkeypatch.setattr(embed, "urlopen", lambda request, timeout=None: sent.append(request) or fake_openrouter(request, timeout))
+    embed.Client().query("a")
+    [request] = sent
+    assert request.unredirected_hdrs["Authorization"] == "Bearer test-key-not-real"
+    assert "Authorization" not in request.headers  # urllib copies these headers onto a redirect

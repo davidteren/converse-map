@@ -311,3 +311,10 @@ def test_a_sqlite_older_than_3_42_is_named(tmp_path, monkeypatch):
     store.ensure_folder(tmp_path)
     with pytest.raises(CodegraspError, match=r"SQLite \(3.41.2\) is older than 3.42"):
         store.connect(tmp_path)
+
+
+def test_a_first_file_with_vectors_of_two_lengths_says_so(conn):
+    rows = rows_for("a.rb", 1, size=4) + rows_for("a.rb", 1, size=8)
+    with pytest.raises(store.NeedsRebuild) as raised:
+        store.replace_file(conn, "a.rb", "sha-a", None, rows)
+    assert "vectors of length 4, 8" in raised.value.message and "None" not in raised.value.message

@@ -1,7 +1,11 @@
 import importlib.util
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import pytest
+
+from conftest import FakeResponse
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/openrouter_live_check.py"
 
@@ -36,3 +40,61 @@ def test_the_live_check_refuses_a_key_that_a_header_cannot_carry(monkeypatch, ca
     assert live.main() == 2
     captured = capsys.readouterr()
     assert "sentinel" not in captured.out + captured.err and "OPENROUTER_API_KEY" in captured.err
+
+
+def replies(duplicate=False):
+    """A fake of the live check's one network call: every request works."""
+
+    def call(key, body):
+        count = len(body["input"])
+        indexes = [0] * count if duplicate else list(range(count))
+        data = [{"index": index, "embedding": [1.0, float(n + 1)]} for n, index in enumerate(indexes)]
+        return 200, {"data": data, "usage": {"total_tokens": 20, "cost": 1e-6}}
+
+    return call
+
+
+def test_the_live_check_passes_when_every_call_works(monkeypatch, capsys):
+    live = live_check()
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-not-real")
+    monkeypatch.setattr(live, "call", replies())
+    assert live.main() == 0
+
+
+def test_the_live_check_fails_on_a_reply_that_the_client_rejects(monkeypatch, capsys):
+    live = live_check()
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-not-real")
+    monkeypatch.setattr(live, "call", replies(duplicate=True))
+    assert live.main() == 1
+    assert "index values are not 0 to 1" in capsys.readouterr().out
+
+
+def test_the_live_check_reports_no_answer_without_a_traceback(monkeypatch, capsys):
+    live = live_check()
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-not-real")
+
+    def unreachable(request, timeout=None):
+        raise urllib.error.URLError(ConnectionRefusedError(61, "Connection refused"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", unreachable)
+    assert live.main() == 1
+    assert "1. prefixed texts: no answer: " in capsys.readouterr().out
+
+
+def test_the_live_check_hides_a_key_that_an_error_echoes(monkeypatch, capsys):
+    live = live_check()
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-sentinel-7777")
+    monkeypatch.setattr(live, "call", lambda key, body: (401, {"error": {"message": f"no such key {key}"}}))
+    assert live.main() == 1
+    out = capsys.readouterr().out
+    assert "[redacted]" in out and "sk-or-sentinel-7777" not in out
+
+
+def test_the_live_check_never_forwards_the_key_to_a_redirect(monkeypatch):
+    live = live_check()
+    sent = []
+    monkeypatch.setattr(urllib.request, "urlopen", lambda request, timeout=None: sent.append(request) or FakeResponse({"data": []}))
+    assert live.call("test-key-not-real", {"input": []}) == (200, {"data": []})
+    [request] = sent
+    assert request.unredirected_hdrs["Authorization"] == "Bearer test-key-not-real"
+    assert "Authorization" not in request.headers  # urllib copies these headers onto a redirect

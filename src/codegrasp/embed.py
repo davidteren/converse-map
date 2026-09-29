@@ -117,7 +117,7 @@ class Client:
         body = json.dumps({"model": MODEL, "input": inputs, "provider": PROVIDER}).encode()
         for attempt in range(1, self.attempts + 1):
             try:
-                return _parse(self._post(body, attempt), len(inputs))
+                return parse_reply(self._post(body, attempt), len(inputs))
             except _Retry as retry:
                 last = retry
                 if attempt < self.attempts:
@@ -128,9 +128,8 @@ class Client:
         raise CallFailed(self._clean(f"{last.cause} {tries}{_note(last.said)}"))
 
     def _post(self, body: bytes, attempt: int) -> dict:
-        request = urllib.request.Request(
-            URL, data=body, headers={"Authorization": f"Bearer {self._key}", "Content-Type": "application/json"}
-        )
+        request = urllib.request.Request(URL, data=body, headers={"Content-Type": "application/json"})
+        request.add_unredirected_header("Authorization", f"Bearer {self._key}")  # never sent on to a redirect
         try:
             with urlopen(request, timeout=self.timeout) as response:
                 return json.load(response)
@@ -153,9 +152,9 @@ class Client:
         except urllib.error.URLError as error:
             if isinstance(error.reason, TimeoutError):
                 raise _Retry("no answer", timed_out=True) from None
-            raise _Retry("could not reach openrouter.ai") from None
-        except OSError:  # refused, dropped, or a TLS failure after the request went out
-            raise _Retry("could not reach openrouter.ai") from None
+            raise _Retry("could not reach openrouter.ai", str(error.reason)) from None
+        except OSError as error:  # refused, dropped, or a TLS failure after the request went out
+            raise _Retry("could not reach openrouter.ai", str(error)) from None
         except (ValueError, http.client.HTTPException):  # a body that is not JSON, or a cut-off one
             raise _Retry("a broken response from OpenRouter") from None
 
@@ -187,13 +186,17 @@ def _backoff(attempt: int) -> int:
 
 def _retry_after(header: str | None, attempt: int) -> int:
     """A whole number of seconds from `Retry-After`; any other form falls back to the backoff."""
-    if header and header.strip().isdigit():
-        return min(int(header), MAX_WAIT)
+    value = (header or "").strip()
+    if value.isascii() and value.isdigit() and len(value) <= 6:  # `str.isdigit` also accepts "²"
+        return min(int(value), MAX_WAIT)
     return _backoff(attempt)
 
 
-def _parse(reply: dict, count: int) -> Embedded:
-    """Vectors in input order. A reply of the wrong shape is retried like an HTTP 502."""
+def parse_reply(reply: dict, count: int) -> Embedded:
+    """Vectors in input order. A reply of the wrong shape is retried like an HTTP 502.
+
+    The live check reuses it, so a reply that it accepts is one that indexing accepts.
+    """
     data = reply.get("data") if isinstance(reply, dict) else None
     if not isinstance(data, list) or len(data) != count:
         found = len(data) if isinstance(data, list) else "no"
@@ -218,7 +221,12 @@ def _whole(value: object) -> bool:
 
 
 def _number(value: object) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:  # an int too large for a float
+        return False
 
 
 def _unit(vector: list[float]) -> list[float]:

@@ -21,8 +21,8 @@ SECRET = "secret"
 DEPENDENCY = "dependency or build output"
 TOOL = "tool folder"
 
-# Gitignore glob syntax. A leading slash, or a slash inside the pattern,
-# anchors it at the repo root. A pattern with only a trailing slash matches a
+# Gitignore glob syntax. A leading `**/` matches at any depth. Otherwise a leading
+# slash, or a slash inside the pattern, anchors it at the repo root. A pattern with only a trailing slash matches a
 # folder name at any depth. Any other pattern matches a file or folder name at
 # any depth, and a matching folder covers everything below it.
 # Matching ignores letter case, so every pattern is lower case. The order here is
@@ -66,7 +66,7 @@ DENY = (
     (".docker/", SECRET),
     (".kube/", SECRET),
     (".bundle/", SECRET),
-    ("/.kamal/secrets*", SECRET),  # Kamal's secrets files, which may hold passwords
+    ("**/.kamal/secrets*", SECRET),  # Kamal's secrets files, which may hold passwords
     ("/vendor/", DEPENDENCY),
     ("/tmp/", DEPENDENCY),
     ("/log/", DEPENDENCY),
@@ -231,6 +231,9 @@ def tracked_name(root: Path, folder: str) -> str | None:
 
 
 def _glob_matches(pattern: str, path: str) -> bool:
+    if pattern.startswith("**/"):  # the rest of the pattern, anchored, at every depth
+        parts = path.split("/")
+        return any(_glob_matches(pattern[3:], "/".join(parts[n:])) for n in range(len(parts)))
     folder_only = pattern.endswith("/")
     core = pattern.rstrip("/")
     anchored = core.startswith("/") or "/" in core

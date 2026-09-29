@@ -37,7 +37,7 @@ codegrasp index
 codegrasp status
 ```
 
-With no key, `index` exits 2 and writes nothing, not even the `.codegrasp/` folder. A first build costs cents: on 2026-09-29, Miela, a Rails app of 7,384 chunks, took 106 seconds and 2.4 million tokens, for $0.29. The summary shows the real tokens and cost, or "unknown" when the API does not report them. Progress lines go to stderr, and stdout holds only the summary.
+With no key, `index` exits 2 and writes nothing, not even the `.codegrasp/` folder. A first build costs cents: on 2026-09-29, Miela, a Rails app of 7,384 chunks, took 106 seconds and 2.4 million tokens, for $0.29. The summary shows the real tokens and cost, or "unknown" when the API does not report them. A `--rebuild` first sends one tiny check request, which the summary does not count. Progress lines go to stderr, and stdout holds only the summary.
 
 The index is one SQLite file, `.codegrasp/index.sqlite`, at the top of the repo. The folder holds a `.gitignore` of `*`, so git ignores it (CodeGrasp restores that file when it is missing or changed), and CodeGrasp writes nothing else in the repo. A later run splits only new and changed files again, and it drops files that are gone. To start from scratch, delete the `.codegrasp/` folder and run `codegrasp index` again.
 
@@ -86,7 +86,7 @@ Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad u
 |---|---|
 | `missing` | There is no index yet. |
 | `indexing` | An index run is in progress. |
-| `incomplete` | The last index run stopped early. |
+| `incomplete` | The last index run stopped early. The reason names the cause when the run recorded one, such as a rejected key. |
 | `needs_rebuild` | The index was built by another schema version, another embedding model, or other chunk rules, it is not a readable index, or git tracks files under `.codegrasp/`. The reason names the cause and the next step, with the size of the rebuild. A model change always needs `codegrasp index --rebuild`: CodeGrasp never mixes two models in one index. |
 | `ready` | The last index run finished. |
 
@@ -95,8 +95,8 @@ Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad u
 | Exit code | Meaning |
 |---|---|
 | 0 | The command ran. `status` exits 0 in each of its five states, `needs_rebuild` included. |
-| 1 | The index run started and could not finish, for example because OpenRouter kept failing or the disk is full. The message says how far the run got, as "stopped after 40 of 120 changed files". Run `codegrasp index` again to finish the work. With `--json`, stdout also holds the counts so far. |
-| 2 | Bad use or bad setup: no `OPENROUTER_API_KEY` for `index`, a key with a space or a line break in it, a key that OpenRouter rejects or a request that it refuses (HTTP 401 or 403), a folder that is not in a git repo, a home folder, a checkout that CodeGrasp cannot write to, a `.codegrasp` that is a link or that git tracks, an index file that cannot be opened, an index that needs a rebuild, or another index run in progress. `status` exits 2 only for bad setup, never for a state. Stderr ends with one line, `codegrasp: <message>` (`index` may print its progress lines before it), and stdout is empty, also with `--json`. A usage error prints the usage line instead. |
+| 1 | The command started and could not finish. For `index`, the run stopped, for example because OpenRouter kept failing or the disk is full. The message says how far the run got, as "stopped after 40 of 120 changed files", and the next `codegrasp index` finishes the work. With `--json`, stdout also holds the counts so far. For `search`, no lens answered; the result still prints, with each lens's reason. |
+| 2 | Bad use or bad setup: no `OPENROUTER_API_KEY` for `index`, a key with a space or a line break in it, a key that OpenRouter rejects or a request that it refuses (HTTP 401 or 403), a `--rebuild` whose first check request fails (it deletes nothing), an empty question, a `--limit` outside 1 to 50, a SQLite older than 3.42, a folder that is not in a git repo, a home folder, a checkout that CodeGrasp cannot write to, a `.codegrasp` that is a link or that git tracks, an index file that cannot be opened, an index that needs a rebuild, or another index run in progress. `status` exits 2 only for bad setup, never for a state. Stderr ends with one line, `codegrasp: <message>` (`index` may print its progress lines before it), and stdout is empty, also with `--json`. A usage error prints the usage line instead. |
 
 ## What CodeGrasp never reads and what the index skips
 
@@ -104,15 +104,15 @@ CodeGrasp lists a repo's files with git: tracked files, plus untracked files tha
 
 ### Never read
 
-No lens opens these files, and their contents never appear in any output. The index report only counts them. The patterns follow gitignore rules: a leading slash, or a slash inside a pattern, anchors it at the repo root; a trailing slash means a folder at any depth; any other pattern matches a file or folder name at any depth, and a matching folder covers everything below it. Matching ignores letter case, so `.ENV` counts as `.env`.
+No lens opens these files, and their contents never appear in any output. The index report only counts them. The patterns follow gitignore rules: a leading `**/` matches at any depth; otherwise a leading slash, or a slash inside a pattern, anchors it at the repo root; a trailing slash means a folder at any depth; any other pattern matches a file or folder name at any depth, and a matching folder covers everything below it. Matching ignores letter case, so `.ENV` counts as `.env`.
 
 | Category | Patterns |
 |---|---|
-| Secret | `.env*`, `*.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.p8`, `*.ppk`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `id_dsa*`, `.npmrc`, `.netrc`, `.pgpass`, `.git-credentials`, `.pypirc`, `*.yml.enc`, `database.yml`, `application.yml`, `secrets.yml`, `secrets.yaml`, `secrets.json`, `.htpasswd`, `*.jks`, `*.keystore`, `*.tfvars`, `*.tfvars.json`, `*.tfstate*`, `*credentials*.json`, `*service-account*.json`, `*firebase-adminsdk*.json`, `.dockercfg`, `.aws/`, `.ssh/`, `.docker/`, `.kube/`, `.bundle/`, `/.kamal/secrets*` |
+| Secret | `.env*`, `*.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.p8`, `*.ppk`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `id_dsa*`, `.npmrc`, `.netrc`, `.pgpass`, `.git-credentials`, `.pypirc`, `*.yml.enc`, `database.yml`, `application.yml`, `secrets.yml`, `secrets.yaml`, `secrets.json`, `.htpasswd`, `*.jks`, `*.keystore`, `*.tfvars`, `*.tfvars.json`, `*.tfstate*`, `*credentials*.json`, `*service-account*.json`, `*firebase-adminsdk*.json`, `.dockercfg`, `.aws/`, `.ssh/`, `.docker/`, `.kube/`, `.bundle/`, `**/.kamal/secrets*` |
 | Dependency or build output | `/vendor/`, `/tmp/`, `/log/`, `/coverage/`, `/build/`, `/dist/`, `/public/assets/`, `/public/packs/`, `node_modules/` |
 | Tool folder | `.git/`, `.codegrasp/`, `.ruby-lsp/` |
 
-`*.key` covers Rails `config/master.key` and `config/credentials/*.key`. `*.yml.enc` covers Rails encrypted credentials. `database.yml` and `application.yml` are on the list at any depth, because many apps, engines, and monorepo apps keep passwords in them, and a later embedding step will send indexed file text to a service. `/.kamal/secrets*` covers Kamal's secrets files at the top of the repo, which may hold passwords when they do not use a secrets helper. The root folders carry a leading slash, so source folders such as `app/models/log/` stay visible.
+`*.key` covers Rails `config/master.key` and `config/credentials/*.key`. `*.yml.enc` covers Rails encrypted credentials. `database.yml` and `application.yml` are on the list at any depth, because many apps, engines, and monorepo apps keep passwords in them, and a later embedding step will send indexed file text to a service. `**/.kamal/secrets*` covers Kamal's secrets files at any depth, which may hold passwords when they do not use a secrets helper. The root folders carry a leading slash, so source folders such as `app/models/log/` stay visible.
 
 ### Skipped by the index
 
@@ -132,6 +132,7 @@ Markdown splits on ATX headings (`#` to `######`) only. A setext heading, a line
 
 - `codegrasp index` sends the text of every file it indexes to OpenRouter, which passes it to Voyage AI to make the vectors. Each chunk goes with its path and its symbol or heading.
 - Files on the deny list above never leave the machine: CodeGrasp never opens them.
+- The deny list works on file names. A secret written into an ordinary source file, such as an initializer, is indexed and sent like any other text.
 - `codegrasp search` sends only the question to OpenRouter, to embed it. It sends no file text.
 - Every request asks OpenRouter to route only to providers that do not keep their inputs (`provider.data_collection = deny`). The live check on 2026-09-29 showed that this routing works for `voyageai/voyage-code-4`.
 - CodeGrasp adds Voyage's documented query and document prefixes itself and never sends Voyage's `input_type` flag. The live check found the same vectors either way.
