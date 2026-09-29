@@ -193,11 +193,14 @@ class _Run:
             pending = sum(len(chunks) for _, new, chunks in changed[self.committed :] if new)
             cause = f"{error.message}; {store.rebuild_advice(conn, pending)}"
             self.record("rebuild_cause", cause)
-            raise store.NeedsRebuild(cause) from error
+            detail = self.partway(len(changed), cause)
+            raise store.NeedsRebuild(detail, report=self.report(detail)) from error
         except embed.KeyRejected as error:  # the setup is wrong, so exit 2, but say how far the run got
             self.record("stop_cause", error.message)
-            reason = f"stopped after {self.committed} of {len(changed)} changed files: {error.message}"
-            raise embed.KeyRejected(f"{reason}; then run `codegrasp index` again to resume") from error
+            detail = self.partway(len(changed), error.message)
+            raise embed.KeyRejected(
+                f"{detail}; then run `codegrasp index` again to resume", report=self.report(detail)
+            ) from error
         except (embed.CallFailed, embed.TimedOut, OSError, sqlite3.Error) as error:
             cause = self.reason(error)
             self.record("stop_cause", cause)
@@ -206,6 +209,15 @@ class _Run:
                 f"{reason}; run `codegrasp index` again to resume", exit_code=1, report=self.report(reason)
             ) from error
         return self.report(None)
+
+    def partway(self, changed_count: int, detail: str) -> str:
+        """What a run spent before an exit-2 stop, then the cause."""
+        tokens = "unknown" if self.tokens is None else format(self.tokens, "g")
+        cost = "unknown" if self.cost is None else f"${self.cost:.6f}"
+        return (
+            f"the run stopped partway, after {self.committed} of {changed_count} changed files, "
+            f"with {self.embedded} chunks embedded, {tokens} tokens, and a cost of {cost}: {detail}"
+        )
 
     def record(self, key: str, cause: str) -> None:
         """Record why the run stopped, so a later status can say it. Best effort: the index may be failing too."""

@@ -137,10 +137,14 @@ def _vector(conn: sqlite3.Connection, asked: tuple[list[float] | None, dict | No
     try:
         stored = store.get_meta(conn, "dimensions")
         if stored is not None and int(stored) != len(query):
-            raise store.NeedsRebuild(
-                f"the embedding model returned a vector of length {len(query)}, and this index holds "
-                f"vectors of length {stored}; {store.rebuild_advice(conn)}"
-            )
+            return [], {
+                "name": "vector",
+                "status": "failed",
+                "reason": (
+                    f"the embedding model returned a vector of length {len(query)}, and this index holds "
+                    f"vectors of length {stored}; {store.rebuild_advice(conn)}"
+                ),
+            }
         # NOTE: a plain-Python scan of every vector, about 0.25 s at 8,000 chunks and 0.85 s at
         # 30,000 (measured). Past that, move the scan to numpy or sqlite-vec.
         # Negated scores, so equal scores keep the lower chunk id first.

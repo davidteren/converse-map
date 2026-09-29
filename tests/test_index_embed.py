@@ -160,11 +160,15 @@ def test_a_key_rejected_in_the_middle_of_a_run_keeps_the_finished_files(capsys, 
     finished = finished_files(sample_repo, fake_openrouter.requests[:1])
     changed = sum(1 for e in walk.scan(sample_repo) if not (e.category or e.skip_reason or e.vanished))
     cause = "OpenRouter rejected the key: HTTP 401 (User not found); check OPENROUTER_API_KEY"
-    assert code == 2 and out == ""  # exit 2 keeps stdout empty, also with --json
-    assert err.splitlines()[-1] == (
-        f"codegrasp: stopped after {len(finished)} of {changed} changed files: {cause}; "
-        "then run `codegrasp index` again to resume"
+    detail = (
+        f"the run stopped partway, after {len(finished)} of {changed} changed files, "
+        f"with 5 chunks embedded, 50 tokens, and a cost of $0.000005: {cause}"
     )
+    assert code == 2
+    assert err.splitlines()[-1] == f"codegrasp: {detail}; then run `codegrasp index` again to resume"
+    stopped = json.loads(out)  # this exit 2 already did work, so --json prints the partial summary
+    assert stopped["stopped_early"] == detail
+    assert (stopped["chunks_embedded"], stopped["tokens"]) == (5, 50) and stopped["cost_usd"] == pytest.approx(5e-6)
     assert finished and stored_paths(sample_repo) == finished
     report = status_json(capsys, sample_repo)
     assert report["state"] == "incomplete"
@@ -286,7 +290,10 @@ def test_a_model_that_starts_returning_another_vector_length_needs_a_rebuild(cap
     path = sample_repo / "app/models/invoice.rb"
     path.write_text(path.read_text() + "\n# edited\n")
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
-    assert code == 2 and out == "" and "vectors of length 32, and this index holds vectors of length 64" in err
+    message = err.splitlines()[-1].removeprefix("codegrasp: ")
+    assert code == 2 and message.startswith("the run stopped partway,")
+    assert "vectors of length 32, and this index holds vectors of length 64" in message
+    assert json.loads(out)["stopped_early"] == message
     report = status_json(capsys, sample_repo)
     assert report["state"] == "needs_rebuild" and not any(lens["available"] for lens in report["lenses"])
     assert report["reason"].startswith("the last index run found that the embedding model returned vectors of length 32, ")
@@ -317,7 +324,7 @@ def test_a_length_change_in_the_middle_of_a_first_build_keeps_the_finished_files
     fake_openrouter.every = shorter
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     finished = finished_files(sample_repo, fake_openrouter.requests[:1])
-    assert code == 2 and finished and stored_paths(sample_repo) == finished
+    assert code == 2 and "the run stopped partway," in err and finished and stored_paths(sample_repo) == finished
     report = status_json(capsys, sample_repo)
     assert report["state"] == "needs_rebuild" and report["reason"].startswith("the last index run found that ")
     rebuilt = index_json(capsys, sample_repo, "--rebuild")  # every vector now has the new length
@@ -331,8 +338,12 @@ def test_a_length_change_that_only_search_meets_leaves_status_ready(capsys, samp
     fake_openrouter.requests.clear()
     index_json(capsys, sample_repo)  # no file changed, so no request goes out and nothing is learned
     assert fake_openrouter.requests == [] and status_json(capsys, sample_repo)["state"] == "ready"
-    code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(sample_repo))
-    assert code == 2 and "vector of length 32, and this index holds vectors of length 64" in err
+    code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(sample_repo), "--json")
+    assert code == 0 and err == ""
+    result = json.loads(out)
+    vector = next(entry for entry in result["lenses"] if entry["name"] == "vector")
+    assert vector["status"] == "failed" and "vector of length 32, and this index holds vectors of length 64" in vector["reason"]
+    assert any(hit["found_by"] == ["keyword"] for hit in result["hits"])
     assert status_json(capsys, sample_repo)["state"] == "ready"  # search never writes (AGENTS.md rule 9)
 
 

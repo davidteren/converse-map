@@ -236,11 +236,14 @@ def test_search_refuses_a_linked_index_folder(capsys, sample_repo, tmp_path):
     assert code == 2 and "is a link, holds a link, or is not a folder" in err
 
 
-def test_a_question_vector_of_another_length_needs_a_rebuild(capsys, indexed):
+def test_a_question_vector_of_another_length_fails_only_the_vector_lens(capsys, indexed):
     with db(indexed) as conn:
         conn.execute("UPDATE meta SET value = '32' WHERE key = 'dimensions'")
     code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(indexed))
-    assert code == 2 and "vector of length 64, and this index holds vectors of length 32" in err
+    assert code == 0 and err == ""
+    assert out.splitlines()[0].startswith("vector failed: ")
+    assert "vector of length 64, and this index holds vectors of length 32" in out
+    assert "app/models/invoice.rb" in out  # the keyword hits stay
 
 
 def test_a_file_the_deny_list_now_covers_never_comes_back_as_a_hit(capsys, indexed, monkeypatch):

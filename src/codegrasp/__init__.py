@@ -4,8 +4,10 @@
 class CodegraspError(Exception):
     """A failure the command reports as `codegrasp: <message>` with its exit code.
 
-    Exit code 2 means bad use or bad setup, so nothing ran. Exit code 1 means a
-    run started and could not finish. `report` holds what that run did finish.
+    Exit code 2 means bad use or bad setup. Exit code 1 means a run started and
+    could not finish. An index run that already did work can still exit 2, when
+    the key is rejected or the vector length changes. `report` holds what that
+    run did finish.
     """
 
     def __init__(self, message: str, exit_code: int = 2, report: dict | None = None):

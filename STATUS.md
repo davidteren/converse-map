@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** Search is in pull request #16, with the third round of review fixes in and every thread answered.
-**What you do next:** Answer issues #17 to #20 below, then review pull request #16 (EP-04).
+**What we finished:** Search keeps keyword hits when the vector length changes, and a stopped index run says what it spent (issues #17 to #20).
+**What you do next:** Merge pull request #16, then start the agent connection (EP-05, F-11).
 
 ## Board
 
@@ -18,11 +18,14 @@ The Phase 1 plans use these ids. Their worklist, in build order, is `docs/plans/
 
 Do not invent a second set of labels in chat.
 
+## Decisions on 2026-09-29
+
+- Issue #17: the shared plan (INDEX) says `index` may print progress lines before the exit-2 message.
+- Issue #18: keep the missing-key message that says to restart the client. Refine the wording later if a terminal user needs it.
+- Issue #19: when search meets a new vector length first, only the vector lens fails. Keyword hits stay. `status` stays `ready` until an index run meets the change.
+- Issue #20: when an index run stops partway on exit 2, the message says so and names what the run spent. With `--json`, the partial summary prints.
+
 ## Open questions for David
 
-- Issue #17: `index` can print progress lines before its exit-2 error line, but the INDEX says the error line is the only stderr output. Should the INDEX say so, as the README now does?
-- Issue #18: the missing-key message says "restart the client", which suits the MCP server (EP-05) but not a terminal user. The INDEX fixes that wording. Should it change?
-- Issue #19: when the model changes its vector length and search meets it first, search exits 2 and drops its keyword hits, while `status` still says `ready`. Should search fail only the vector lens instead? This changes the EP-04 plan.
-- Issue #20: when an index run stops mid-way with exit 2 (a rejected key or a vector-length change), it prints no partial report, so the caller cannot see what the run spent. Should the exit-2 rule change?
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
 - Issue #12 is still a design call.

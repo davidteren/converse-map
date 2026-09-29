@@ -143,7 +143,7 @@ Every command prints plain text by default, with no color and no layout that dep
 - Then each hit prints a `path:start-end` line (a one-line hit prints `path:line`), then its snippet indented by two spaces. A lens may add one short label after the location, in parentheses, such as `(definition)` or `(reference)`. A cut snippet ends with the line `(snippet cut; the hit covers lines A to B)`.
 - No hits prints `no hits`.
 - `index` and `status` print one fact per line, as `label: value`. A problem or a needed step prints first.
-- On exit 2, the only output is `codegrasp: <message>` on stderr. The one exception is argparse's own usage errors (no subcommand, an unknown flag), which print argparse's usage line and error to stderr, also with exit 2.
+- On exit 2, stderr ends with the line `codegrasp: <message>`. `index` may print progress lines before that line: one before the first embedding request, one after each request, and one before the check request of a `--rebuild`. The other exception is argparse's own usage errors (no subcommand, an unknown flag), which print argparse's usage line and error to stderr, also with exit 2.
 
 ### Exit codes and errors
 
@@ -151,15 +151,15 @@ Every command prints plain text by default, with no color and no layout that dep
 |---|---|---|
 | 0 | The command ran. At least one lens answered. Hits can be empty. | Search with no key: the vector lens is `skipped`, the keyword lens answers. |
 | 1 | The command started and could not finish. For a lens command, no lens answered because one failed or timed out. | The embedding API still fails after retries. The language server crashes or times out. |
-| 2 | Bad use or bad setup. Nothing ran, or the only lens cannot run. | Not a git repo. No index yet. A model mismatch. No key for `index`. No ripgrep for `exact`. No language server for `symbol`. A limit out of range. |
+| 2 | Bad use or bad setup. Nothing ran, or the only lens cannot run. An index run that already did work still uses this code when the key is rejected or the vector length changes. The message then says what that run spent. | Not a git repo. No index yet. A model mismatch. No key for `index`. No ripgrep for `exact`. No language server for `symbol`. A limit out of range. |
 
 - `status` exits 0 in every state. "No index yet" is a state it reports. Bad setup (a folder outside a git repo, a `.codegrasp` that is a link, an index file it cannot open) is not a state, and it exits 2 as for any command.
-- On exit 2 the message goes to stderr, and stdout stays empty.
+- On exit 2 the message goes to stderr, and stdout stays empty. Two `index` stops are different, because the run has already done work: a key that OpenRouter rejects during the run, and a model that starts to return vectors of another length. The message then says the run stopped partway, and it names the changed files finished, the chunks embedded, the tokens, and the cost. With `--json`, stdout holds the partial summary. A parser still reads the last stderr line as the message.
 - On exit 1, a lens command still prints its result, so the failed lens and its reason are visible. `index` writes the reason and how far it got to stderr, and with `--json` it also prints the partial summary on stdout.
 - Messages name the next step for a person, because an agent often cannot act on them. For example: "no index yet: a person builds the first index in a terminal with `codegrasp index` (it sends this repo's code to OpenRouter)".
 - Over MCP, where the command would exit 2, the tool raises a tool error. Its text contains the command's message word for word. The SDK adds "Error executing tool <name>: " and the CLI adds "codegrasp: ", so tests compare the message without those prefixes.
 - Over MCP, where a lens command would exit 1, the tool returns the full result marked as an error (`isError` true), so the hits and the lens reasons stay visible.
-- Over MCP, where `index` would exit 1, the tool raises a tool error that says how far the run got and that the next run resumes.
+- Over MCP, where `index` would exit 1, the tool raises a tool error that says how far the run got and that the next run resumes. Where `index` would exit 2 after work has started, the tool error uses that same message, so the spend stays visible.
 - A skip is never a pass. A missing tool, a timeout, and a failed child each get their own status and reason.
 
 ### The index and the target repo

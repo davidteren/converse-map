@@ -51,8 +51,8 @@ urlopen = urllib.request.urlopen  # the one network call; tests replace it
 class KeyRejected(CodegraspError):
     """The key cannot be used: OpenRouter refused it (HTTP 401 or 403), or no header can carry it. Exit 2."""
 
-    def __init__(self, message: str):
-        super().__init__(message, exit_code=2)
+    def __init__(self, message: str, report: dict | None = None):
+        super().__init__(message, exit_code=2, report=report)
 
 
 class TimedOut(CodegraspError):

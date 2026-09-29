@@ -26,7 +26,7 @@ def _unknown(value: float | None, shape: str = "{}") -> str:
 
 
 def format_index(report: dict) -> str:
-    """A complete run. A stopped run prints only its error on stderr (and the report with --json when it exits 1)."""
+    """A complete run. A stopped run prints its error on stderr, and the report with --json when the error carries one."""
     files, chunks = report["files"], report["chunks"]
     return "\n".join(
         [
@@ -143,7 +143,8 @@ def build_parser() -> argparse.ArgumentParser:
         description="Build or refresh the index. It sends the text of each new or changed file to OpenRouter, "
         "which costs money, and it needs OPENROUTER_API_KEY.",
         epilog="Exits 0 when the run finished, 1 when it stopped early (run it again to resume), "
-        "and 2 for bad use or bad setup, such as no key.",
+        "and 2 for bad use or bad setup, such as no key. When a run stops partway on exit 2, "
+        "the message says what it spent.",
     )
     index_cmd.add_argument(
         "--rebuild", action="store_true", help="delete the index and build it again, re-embedding every chunk (a paid call)"
@@ -166,7 +167,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="find the places that answer a question; never changes the index",
         description="Find the places that answer a question, from the keyword and vector lenses. "
         "The vector lens sends the question, and only the question, to OpenRouter, and needs OPENROUTER_API_KEY; "
-        "without the key, keyword hits still come back. It never changes the index.",
+        "without the key, or when the vector length does not match the index, keyword hits still come back. "
+        "It never changes the index.",
         epilog="Exits 0 when a lens answered, 1 when none did, and 2 for bad use or bad setup.",
     )
     search_cmd.add_argument(
