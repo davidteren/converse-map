@@ -7,7 +7,7 @@ _2026-09-29. Branch `feat/ep-04-search` against `main` (`e2ba212`, after PR #15 
 EP-04 is ready for the pre-PR gate. Health: 7 of 10 before the fixes, 9 of 10 after.
 
 - The review found 29 issues: 1 high, 7 medium, and 21 low. Every high and medium issue is fixed in `28ce7a4`, and so are 11 of the low ones. Ten low issues stay as they are, each with a reason.
-- The high issue was a missed plan requirement: search must check each hit against the deny list. Seven lenses found it.
+- The high issue was a missed plan requirement: search must check each hit against the deny list. Eight lenses raised it.
 - Each code fix started with a test that failed on the reviewed code. A mutation sweep then bent each new guard, and a test caught every change (see the test audit).
 - The suite has 387 tests, up from 333.
 
@@ -71,7 +71,7 @@ Severity: 🔴 high, 🟠 medium, 🟡 low. "Lenses" names every reviewer that r
 - While a run holds the lock, `status` shows both lenses as available, even when the index is missing. (correctness)
 - The live check has no negative control for `data_collection: deny`. It proves that OpenRouter accepts the field, not that it enforces it. (security)
 - A key rejected in the middle of a run exits 2 with no partial report, as the exit-2 contract says. (predictability)
-- If the model starts to return another vector length in the middle of a run, `index` says to rebuild and `status` says `incomplete`. (predictability, adversarial)
+- If the model starts to return another vector length in the middle of a run, `index` says to rebuild and `status` says `incomplete`. (predictability, adversarial) Fixed later, in pull request #16: the run records the cause, and `status`, `index`, and `search` all say `needs_rebuild`.
 
 ## How much of the review ran
 

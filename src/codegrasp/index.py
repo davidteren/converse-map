@@ -34,9 +34,18 @@ def chunk_rules(conn: sqlite3.Connection) -> str:
     return f"the chunk rules or caps changed since this index was built; {store.rebuild_advice(conn)}"
 
 
-def rules_changed(conn: sqlite3.Connection) -> bool:
-    """True when a written index was built with other chunk rules or caps. `created_at` marks the rules as written."""
-    return store.get_meta(conn, "created_at") is not None and store.get_meta(conn, "chunker") != chunk.fingerprint()
+def rebuild_reason(conn: sqlite3.Connection) -> str | None:
+    """Why a written index needs `--rebuild`, or None.
+
+    A run records the cause when the model starts to return vectors of another length. Otherwise
+    the cause is changed chunk rules or caps; `created_at` marks the rules as written.
+    """
+    cause = store.get_meta(conn, "rebuild_cause")
+    if cause:
+        return cause
+    if store.get_meta(conn, "created_at") is not None and store.get_meta(conn, "chunker") != chunk.fingerprint():
+        return chunk_rules(conn)
+    return None
 
 
 def committed(name: str) -> str:
@@ -126,8 +135,9 @@ class _Run:
         conn = self.conn
         try:
             created = store.get_meta(conn, "created_at")
-            if rules_changed(conn):
-                raise store.NeedsRebuild(chunk_rules(conn))
+            reason = rebuild_reason(conn)
+            if reason:
+                raise store.NeedsRebuild(reason)
             store.set_meta(conn, "run_state", "running")  # the first write: if it fails, nothing ran
             store.set_meta(conn, "stop_cause", "")  # a cause from an earlier run no longer applies
         except sqlite3.Error as error:
@@ -179,6 +189,10 @@ class _Run:
             self.embed(changed)
             store.set_meta(conn, "last_indexed_at", _now())
             store.set_meta(conn, "run_state", "complete")
+        except store.NeedsRebuild as error:  # the model now returns vectors of another length; only a rebuild helps
+            with contextlib.suppress(sqlite3.Error):
+                store.set_meta(conn, "rebuild_cause", error.message)
+            raise
         except embed.KeyRejected as error:  # the setup is wrong, so exit 2, but say how far the run got
             self.record_stop(error.message)
             reason = f"stopped after {self.committed} of {len(changed)} changed files: {error.message}"
@@ -307,8 +321,9 @@ def _status(root: Path) -> dict:
             skipped=skipped,
             chunks=chunks,
         )
-        if not indexing and rules_changed(conn):
-            result.update(state="needs_rebuild", reason=chunk_rules(conn))
+        needs = None if indexing else rebuild_reason(conn)
+        if needs:
+            result.update(state="needs_rebuild", reason=needs)
         # `ready` needs a run that finished. A run that died before its first write left no state.
         elif not indexing and store.get_meta(conn, "run_state") != "complete":
             if store.lock_held(root):  # a run started after the first probe

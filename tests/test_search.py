@@ -173,10 +173,22 @@ def test_after_a_run_that_stopped_early_each_answered_lens_says_so(capsys, index
 
 
 def test_search_never_changes_the_index(capsys, indexed):
-    path = indexed / ".codegrasp/index.sqlite"
-    before = (hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_size)
+    folder = indexed / ".codegrasp"
+
+    def files():
+        return {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in folder.iterdir() if path.is_file()}
+
+    before = files()
     search_json(capsys, indexed, "invoice total")
-    assert (hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_size) == before
+    after = files()
+    # A read may add SQLite's -shm file (shared memory) and an empty -wal file. A write in WAL mode
+    # would land in the -wal file, so that file must hold what it held before, or nothing.
+    empty = hashlib.sha256(b"").hexdigest()
+    assert set(after) - set(before) <= {"index.sqlite-shm", "index.sqlite-wal"}
+    assert after.get("index.sqlite-wal", empty) == before.get("index.sqlite-wal", empty)
+    assert {n: d for n, d in after.items() if not n.endswith(("-shm", "-wal"))} == {
+        n: d for n, d in before.items() if not n.endswith(("-shm", "-wal"))
+    }
 
 
 def test_the_json_result_shape(capsys, indexed, monkeypatch):

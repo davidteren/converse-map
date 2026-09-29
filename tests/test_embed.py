@@ -227,6 +227,8 @@ def test_an_error_body_that_is_not_json_still_names_the_status(fake_openrouter):
         ([], "a vector that is not a list of numbers"),
         ([0.0, 0.0], "a zero vector"),
         ([10**400, 1.0], "a vector that is not a list of numbers"),  # too large for a float
+        ([1e200, 1e200], "a vector whose norm is not finite"),  # its square overflows to inf
+        ([10**200, 1], "a vector whose norm is not finite"),  # an int square too large for sqrt
     ],
 )
 def test_a_vector_that_is_not_numbers_or_is_all_zeros_is_retried(fake_openrouter, embedding, cause):

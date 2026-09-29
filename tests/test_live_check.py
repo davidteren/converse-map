@@ -102,25 +102,9 @@ def test_the_live_check_never_forwards_the_key_to_a_redirect(monkeypatch):
     assert "Authorization" not in request.headers  # urllib copies these headers onto a redirect
 
 
-class Answer:
-    """What `urlopen` returns for a 200: a body to read, used as a context manager."""
-
-    def __init__(self, body: bytes):
-        self.status, self._body = 200, io.BytesIO(body)
-
-    def read(self):
-        return self._body.read()
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc_info):
-        return False
-
-
 def test_the_live_check_keeps_the_status_of_a_body_that_is_not_json(monkeypatch):
     live = live_check()
-    monkeypatch.setattr(urllib.request, "urlopen", lambda request, timeout=None: Answer(b"<html>busy</html>"))
+    monkeypatch.setattr(urllib.request, "urlopen", lambda request, timeout=None: FakeResponse(b"<html>busy</html>"))
     assert live.call("test-key-not-real", {"input": []}) == (200, {"error": {"message": "a body that is not JSON"}})
 
 

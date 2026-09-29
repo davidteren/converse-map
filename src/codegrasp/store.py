@@ -251,13 +251,25 @@ def connect(root: Path) -> sqlite3.Connection:
     return conn
 
 
+FTS5_PROBE = "CREATE VIRTUAL TABLE probe USING fts5(words)"  # a test swaps in a missing module
+
+
 def check_sqlite() -> None:
-    """Refuse a SQLite too old for the index, before a run sends, deletes, or writes anything."""
+    """Refuse a SQLite that cannot hold the index, before a run sends, deletes, or writes anything."""
     if sqlite3.sqlite_version_info < (3, 42):  # FTS5's secure-delete option
         raise CodegraspError(
             f"this Python's SQLite ({sqlite3.sqlite_version}) is older than 3.42, and its keyword index "
             "would keep the words of removed files; use a Python whose SQLite is 3.42 or newer"
         )
+    probe = sqlite3.connect(":memory:")
+    try:
+        probe.execute(FTS5_PROBE)
+    except sqlite3.OperationalError as error:
+        if "no such module" in str(error):
+            raise CodegraspError(NO_FTS5) from None
+        raise
+    finally:
+        probe.close()
 
 
 def _create(conn: sqlite3.Connection) -> None:

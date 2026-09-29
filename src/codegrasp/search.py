@@ -43,8 +43,9 @@ def search(repo: str, question: str, limit: int = LIMIT) -> dict:
         raise CodegraspError(index.INDEXING if store.lock_held(root) else index.MISSING)
     try:
         store.begin_read(conn)  # both lenses read one snapshot, even while a run writes
-        if index.rules_changed(conn):  # the answer status gives
-            raise store.NeedsRebuild(index.chunk_rules(conn))
+        needs = index.rebuild_reason(conn)  # the answer status gives
+        if needs:
+            raise store.NeedsRebuild(needs)
         partial = _partial(root, conn)
         ranked: dict[str, list[int]] = {}
         lenses = []

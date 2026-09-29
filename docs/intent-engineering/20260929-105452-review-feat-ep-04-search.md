@@ -52,7 +52,7 @@ Validation: 421 tests pass, and pyflakes is clean. A mutation sweep bent ten of 
 
 - Architecture found nothing new. The per-lens deny filter separates the concerns more cleanly than the earlier filter after the fusion.
 - The deep review listed a key that follows a redirect as a residual risk. `64423c9` closed it, and the doc now says so.
-- While a run holds the lock and no index file exists yet, `status` shows both lenses as available, and `search` says a run is in progress. The INDEX keeps the lenses available during a run, and the window is short.
+- While a run held the lock and no index file existed yet, `status` showed both lenses as available, and `search` said a run was in progress. cubic raised this later, and `3b1ee3a` fixed it: `status` now marks both lenses unavailable until there is a readable index.
 - `stopped_early` and `stop_cause` spell the same fact in two ways.
 - The token and cost totals count only the replies that arrived.
 

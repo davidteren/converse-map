@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** Search indexed Miela for $0.29 and found the right file for each of four plain questions.
-**What you do next:** Say "open the PR" to run the review gate and open the pull request (EP-04).
+**What we finished:** Search is in pull request #16, with every review fix in and every bot thread answered.
+**What you do next:** Answer the two INDEX questions below, then review pull request #16 (EP-04).
 
 ## Board
 

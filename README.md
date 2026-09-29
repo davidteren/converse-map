@@ -87,7 +87,7 @@ Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad u
 | `missing` | There is no index yet. |
 | `indexing` | An index run is in progress. |
 | `incomplete` | The last index run stopped early. The reason names the cause when the run recorded one, such as a rejected key. |
-| `needs_rebuild` | The index was built by another schema version, another embedding model, or other chunk rules, it is not a readable index, or git tracks files under `.codegrasp/`. The reason names the cause and the next step, with the size of the rebuild. A model change always needs `codegrasp index --rebuild`: CodeGrasp never mixes two models in one index. |
+| `needs_rebuild` | The index was built by another schema version, another embedding model, or other chunk rules, the model now returns vectors of another length, it is not a readable index, or git tracks files under `.codegrasp/`. The reason names the cause and the next step, with the size of the rebuild. A model change always needs `codegrasp index --rebuild`: CodeGrasp never mixes two models in one index. |
 | `ready` | The last index run finished. |
 
 `status` also names the embedding model and the vector length of the index, and gives one entry per lens, `keyword` and `vector`, each with `available` true or false and a reason when false. With `missing` or `needs_rebuild`, no lens can be asked, and neither can one while a run holds the lock before there is a readable index. `vector` is unavailable when `OPENROUTER_API_KEY` is not set. `status` finds all this out without a network call.
