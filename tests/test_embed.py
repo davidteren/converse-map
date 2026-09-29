@@ -10,7 +10,7 @@ TEXTS = ["def total\n  lines.sum(&:amount)\nend", "class Invoice\nend", "# Guide
 
 
 def unit(vector):
-    norm = math.sqrt(sum(x * x for x in vector))
+    norm = math.sqrt(math.sumprod(vector, vector))
     return [x / norm for x in vector]
 
 

@@ -7,11 +7,10 @@ It returns the INDEX result shape, which F-17 and F-18 reuse with their own lens
 import heapq
 import math
 import os
-import re
 import sqlite3
 from collections.abc import Callable
 
-from codegrasp import CodegraspError, embed, index, store, walk
+from codegrasp import CodegraspError, chunk, embed, index, store, walk
 
 LIMIT, MAX_LIMIT = 8, 50  # hits cost tokens, and tokens are part of the F-21 bar
 DEPTH = 50  # candidates each lens hands to the fusion
@@ -81,7 +80,7 @@ def keyword_query(question: str) -> tuple[str | None, list[str]]:
     A word is a run of letters and digits. Each word is quoted, so no question can break the
     query syntax, and the words are joined with OR.
     """
-    words = re.findall(r"[^\W_]+", question.lower())
+    words = chunk.WORD.findall(question.lower())
     dropped = list(dict.fromkeys(word for word in words if word in STOPWORDS))
     kept = list(dict.fromkeys(word for word in words if word not in STOPWORDS))
     return (" OR ".join(f'"{word}"' for word in kept) or None), dropped
@@ -92,15 +91,13 @@ def _keyword(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
     if query is None:
         return [], {"name": "keyword", "status": "answered", "note": "no search words left after dropping question words"}
     try:
-        rows = conn.execute(
-            "SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ? ORDER BY bm25(chunks_fts) LIMIT ?", (query, DEPTH)
-        ).fetchall()
+        ids = store.keyword_ids(conn, query, DEPTH)
     except sqlite3.Error as error:
         return [], {"name": "keyword", "status": "failed", "reason": f"the keyword search failed: {error}"}
     entry = {"name": "keyword", "status": "answered"}
     if dropped:
         entry["note"] = f"left out the question words: {', '.join(dropped)}"
-    return [row[0] for row in rows], entry
+    return ids, entry
 
 
 def _vector(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
@@ -120,8 +117,7 @@ def _vector(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
         )
     # NOTE: a plain-Python scan of every vector, about 0.25 s at 8,000 chunks and 0.85 s at
     # 30,000 (measured). Past that, move the scan to numpy or sqlite-vec.
-    rows = conn.execute("SELECT id, vector FROM chunks")
-    best = heapq.nlargest(DEPTH, ((math.sumprod(query, store.unpack(blob)), chunk_id) for chunk_id, blob in rows))
+    best = heapq.nlargest(DEPTH, ((math.sumprod(query, vector), chunk_id) for chunk_id, vector in store.vectors(conn)))
     return [chunk_id for _, chunk_id in best], {"name": "vector", "status": "answered"}
 
 
@@ -147,29 +143,20 @@ def cut_snippet(text: str) -> tuple[str, bool]:
 
 
 def _hits(conn: sqlite3.Connection, ranked: dict[str, list[int]], limit: int) -> list[dict]:
-    ids = sorted({chunk_id for found in ranked.values() for chunk_id in found})
-    if not ids:
-        return []
-    marks = ", ".join("?" * len(ids))
-    rows = {
-        row[0]: row[1:]
-        for row in conn.execute(
-            f"SELECT id, path, start_line, end_line, kind, symbol, heading, text FROM chunks WHERE id IN ({marks})", ids
-        )
-    }
+    chunks = store.chunks_by_id(conn, {chunk_id for found in ranked.values() for chunk_id in found})
     hits = []
-    for chunk_id, found_by in fuse(ranked, lambda chunk_id: rows[chunk_id][:2])[:limit]:
-        path, start, end, kind, symbol, heading, text = rows[chunk_id]
-        snippet, truncated = cut_snippet(text)
+    for chunk_id, found_by in fuse(ranked, lambda chunk_id: (chunks[chunk_id].path, chunks[chunk_id].start_line))[:limit]:
+        found = chunks[chunk_id]
+        snippet, truncated = cut_snippet(found.text)
         hits.append(
             {
-                "path": path,
-                "start_line": start,
-                "end_line": end,
+                "path": found.path,
+                "start_line": found.start_line,
+                "end_line": found.end_line,
                 "snippet": snippet,
                 "found_by": found_by,
-                "kind": kind,
-                "name": symbol or heading,
+                "kind": found.kind,
+                "name": found.symbol or found.heading,
                 "truncated": truncated,
             }
         )

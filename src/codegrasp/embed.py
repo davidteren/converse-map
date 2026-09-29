@@ -5,6 +5,7 @@ only, and no message ever carries its value. Tests replace `urlopen`, the one ne
 """
 
 import http.client
+import itertools
 import json
 import math
 import os
@@ -69,6 +70,11 @@ class Embedded:
     cost: float | None  # None when a response did not report its cost
 
 
+def add_known(total: float | None, part: float | None) -> float | None:
+    """A running total the API may not report: one unknown part makes the total unknown, never zero."""
+    return None if total is None or part is None else total + part
+
+
 class _Retry(Exception):
     """One attempt failed in a way that another attempt may fix."""
 
@@ -91,11 +97,10 @@ class Client:
         vectors: list[list[float]] = []
         tokens: int | None = 0
         cost: float | None = 0.0
-        for start in range(0, len(texts), BATCH):
-            part = self._embed([DOCUMENT_PREFIX + text for text in texts[start : start + BATCH]])
+        for batch in itertools.batched(texts, BATCH):
+            part = self._embed([DOCUMENT_PREFIX + text for text in batch])
             vectors += part.vectors
-            tokens = None if tokens is None or part.tokens is None else tokens + part.tokens
-            cost = None if cost is None or part.cost is None else cost + part.cost
+            tokens, cost = add_known(tokens, part.tokens), add_known(cost, part.cost)
         return Embedded(vectors, tokens, cost)
 
     def query(self, question: str) -> list[float]:
@@ -202,7 +207,7 @@ def _number(value: object) -> bool:
 
 
 def _unit(vector: list[float]) -> list[float]:
-    norm = math.sqrt(sum(x * x for x in vector))
+    norm = math.sqrt(math.sumprod(vector, vector))
     if norm == 0:
         raise _Retry("a response with a zero vector")
     return [x / norm for x in vector]

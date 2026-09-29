@@ -401,6 +401,31 @@ def _check_dimensions(conn: sqlite3.Connection, lengths: set[int]) -> None:
         )
 
 
+def keyword_ids(conn: sqlite3.Connection, query: str, limit: int) -> list[int]:
+    """Chunk ids whose keyword rows match an FTS5 query, best bm25 first."""
+    rows = conn.execute(
+        "SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ? ORDER BY bm25(chunks_fts) LIMIT ?", (query, limit)
+    )
+    return [row[0] for row in rows]
+
+
+def vectors(conn: sqlite3.Connection) -> Iterator[tuple[int, tuple[float, ...]]]:
+    """Every chunk id with its vector, one row at a time."""
+    for chunk_id, blob in conn.execute("SELECT id, vector FROM chunks"):
+        yield chunk_id, unpack(blob)
+
+
+def chunks_by_id(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[int, Chunk]:
+    ids = list(ids)
+    if not ids:
+        return {}
+    marks = ", ".join("?" * len(ids))
+    rows = conn.execute(
+        f"SELECT id, path, start_line, end_line, kind, symbol, heading, text FROM chunks WHERE id IN ({marks})", ids
+    )
+    return {chunk_id: Chunk(*fields) for chunk_id, *fields in rows}
+
+
 def remove_file(conn: sqlite3.Connection, path: str) -> None:
     """Delete one file's row, its keyword rows, and (by the cascade) its chunks."""
     with _transaction(conn):

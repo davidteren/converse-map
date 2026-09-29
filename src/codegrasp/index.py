@@ -4,6 +4,7 @@ Both return plain dictionaries. The command prints them now, and EP-05's MCP
 tools will return them as they are.
 """
 
+import itertools
 import os
 import shlex
 import sqlite3
@@ -85,10 +86,12 @@ class _Run:
             total = store.chunk_count(self.conn)
         except sqlite3.Error:
             total = None  # the database is failing too; the reason says why
+        files = dict(self.files)
+        files["indexed"] = files["unchanged"] + files["new"] + files["changed"]
         return {
             "repo": str(self.root),
             "index": str(store.db_path(self.root)),
-            "files": self.files,
+            "files": files,
             "skipped": dict(sorted(self.skipped.items())),
             "denied": dict(sorted(self.denied.items())),
             "chunks": {"total": total, "written": self.written},
@@ -136,7 +139,6 @@ class _Run:
                     previous = stored.get(entry.path)
                     if previous == (entry.sha256, None):
                         self.files["unchanged"] += 1
-                        self.files["indexed"] += 1
                     else:
                         changed.append((entry, previous is None, chunk.chunk_file(entry.path, entry.text)))
                 done += 1
@@ -179,16 +181,14 @@ class _Run:
         if texts:
             self.progress(f"embedding {len(texts)} chunks from {len(changed)} files")
         self.commit_ready(changed, vectors)  # a changed file with no chunks needs no request
-        for start in range(0, len(texts), embed.BATCH):
-            batch = texts[start : start + embed.BATCH]
+        for batch in itertools.batched(texts, embed.BATCH):
             result = self.client.documents([text for _, text in batch])
             for (n, _), vector in zip(batch, result.vectors, strict=True):
                 vectors[n].append(vector)
             self.embedded += len(batch)
-            self.tokens = None if self.tokens is None or result.tokens is None else self.tokens + result.tokens
-            self.cost = None if self.cost is None or result.cost is None else self.cost + result.cost
+            self.tokens, self.cost = embed.add_known(self.tokens, result.tokens), embed.add_known(self.cost, result.cost)
             self.commit_ready(changed, vectors)
-            self.progress(f"embedded {start + len(batch)} of {len(texts)} chunks")
+            self.progress(f"embedded {self.embedded} of {len(texts)} chunks")
 
     def commit_ready(self, changed: list[tuple[walk.Entry, bool, list[chunk.Chunk]]], vectors: list) -> None:
         """Commit, in walk order, every file whose chunks all have vectors now."""
@@ -199,7 +199,6 @@ class _Run:
             rows = zip(chunks, vectors[self.committed], map(chunk.keyword_text, chunks), strict=True)
             self.written += store.replace_file(self.conn, entry.path, entry.sha256, None, rows)
             self.files["new" if new else "changed"] += 1
-            self.files["indexed"] += 1
             vectors[self.committed] = []  # the vectors are stored now
             self.committed += 1
 

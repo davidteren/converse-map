@@ -443,12 +443,13 @@ def situated_text(chunk: Chunk) -> str:
     return "\n".join(_header(chunk)) + "\n\n" + chunk.text
 
 
+WORD = re.compile(r"[^\W_]+")  # a run of letters and digits; the keyword query uses the same rule
 _CASE_CHANGE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 
 
 def _words(name: str) -> list[str]:
     """`Billing::InvoiceTotal#compute_total` as billing, invoice, total, compute, total."""
-    return [word.lower() for run in re.findall(r"[^\W_]+", name) for word in _CASE_CHANGE.split(run) if word]
+    return [word.lower() for run in WORD.findall(name) for word in _CASE_CHANGE.split(run) if word]
 
 
 def keyword_text(chunk: Chunk) -> str:
