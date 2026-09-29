@@ -137,17 +137,12 @@ GIT_REPO_VARS = frozenset(
 )
 
 
-# These change how git reads a pathspec, so a pathspec that a lens passes to git would not
-# mean what it says.
-GIT_PATHSPEC_VARS = frozenset(
-    {"GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"}
-)
-_NOT_FOR_CHILDREN = frozenset({"OPENROUTER_API_KEY"}) | GIT_REPO_VARS | GIT_PATHSPEC_VARS
+_NOT_FOR_CHILDREN = frozenset({"OPENROUTER_API_KEY"}) | GIT_REPO_VARS
 
 
 def child_env() -> dict[str, str]:
     """The environment for a child process: the parent's, without the API key and without
-    git's repository and pathspec variables, so `--repo` alone picks the checkout.
+    git's repository variables, so `--repo` alone picks the checkout.
 
     git, ripgrep, and a language server never need OPENROUTER_API_KEY.
     """
@@ -217,8 +212,8 @@ def list_files(root: Path) -> list[str]:
     return [path for path in paths if os.path.lexists(root / path)]
 
 
-def tracked(root: Path, folder: str) -> bool:
-    """True when git tracks a file under `folder`, by any name that reaches it: the repo committed it.
+def tracked(root: Path, folder: str) -> str | None:
+    """The name under which git tracks `folder` itself or files in it, or None: the repo committed them.
 
     A case-insensitive file system maps other names onto the folder, such as `.CodeGrasp`, or
     `.codegraſp` with a long s. git's `:(icase)` matches ASCII letters only, so the check folds
@@ -227,8 +222,9 @@ def tracked(root: Path, folder: str) -> bool:
     result = _git(["ls-files", "-z", "--cached"], root)
     if result.returncode != 0:  # fail closed: an unanswered check is not a pass
         raise CodegraspError(f"git could not list the files in {root}: {_stderr(result)}")
-    tops = {os.fsdecode(raw.split(b"/", 1)[0]) for raw in result.stdout.split(b"\0") if b"/" in raw}
-    return any(top.casefold() == folder.casefold() or _same_folder(root / top, root / folder) for top in tops)
+    tops = {os.fsdecode(raw.split(b"/", 1)[0]) for raw in result.stdout.split(b"\0") if raw}
+    reach = (top for top in sorted(tops) if top.casefold() == folder.casefold() or _same_folder(root / top, root / folder))
+    return next(reach, None)
 
 
 def _same_folder(one: Path, other: Path) -> bool:
@@ -264,7 +260,7 @@ def deny_match(path: str) -> tuple[str, str] | None:
 
 def name_skip(path: str) -> str | None:
     """Why the index skips a file by its name alone, or None. Letter case does not matter."""
-    name = os.path.basename(path).lower()
+    name = os.path.basename(path).casefold()
     if name in LOCKFILES:
         return "lockfile"
     if name.endswith((".min.js", ".min.css")):

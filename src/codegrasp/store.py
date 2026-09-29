@@ -249,6 +249,11 @@ def open_readonly(root: Path) -> sqlite3.Connection | None:
     return conn
 
 
+def begin_read(conn: sqlite3.Connection) -> None:
+    """Start a read transaction: every later read comes from one snapshot, even while a run writes."""
+    conn.execute("BEGIN")
+
+
 def delete_index(root: Path) -> None:
     """Delete the index file and SQLite's side files. Call it under the run lock."""
     for suffix in ("", "-wal", "-shm"):

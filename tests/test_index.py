@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sqlite3
 import subprocess
 
@@ -212,6 +213,8 @@ def test_index_text_prints_one_fact_per_line(capsys, sample_repo):
     labels = [line.split(":", 1)[0] for line in out.splitlines()]
     assert labels == ["repo", "index", "files", "skipped", "denied", "chunks", "time"]
     assert "denied: 5 (dependency or build output: 1, secret: 4)\n" in out
+    assert re.search(r"^files: \d+ \(indexed: \d+, new: \d+, changed: \d+, unchanged: \d+, removed: \d+\)$", out, re.M)
+    assert re.search(r"^chunks: \d+ \(written: \d+\)$", out, re.M)
 
 
 def test_index_json_is_one_object_with_an_empty_stderr(capsys, sample_repo):
@@ -467,7 +470,7 @@ def test_a_committed_index_folder_is_not_trusted(capsys, sample_repo):
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 2 and out == "" and "git tracks files under .codegrasp/" in err
     report = status_json(capsys, sample_repo)
-    assert report["state"] == "needs_rebuild" and "git rm -r --cached .codegrasp" in report["reason"]
+    assert report["state"] == "needs_rebuild" and "git rm -r --cached -- .codegrasp" in report["reason"]
 
 
 def test_a_file_that_becomes_denied_is_removed(capsys, sample_repo, monkeypatch):
@@ -618,5 +621,16 @@ def test_a_committed_index_under_a_look_alike_folder_name_is_refused(capsys, sam
     (alias / "index.sqlite").write_text("a planted index\n")
     git(sample_repo, "add", "-f", str(alias / "index.sqlite"))
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
-    assert code == 2 and "git tracks files under .codegrasp/" in err
+    assert code == 2 and "git tracks files under .codegra\u017fp/" in err
+    assert "git rm -r --cached -- '.codegra\u017fp'" in err  # the name git tracks, not `.codegrasp`
+    assert status_json(capsys, sample_repo)["state"] == "needs_rebuild"
+    git(sample_repo, "rm", "-r", "-q", "--cached", ".codegra\u017fp")  # the advice works
+    index_json(capsys, sample_repo, "--rebuild")
+
+
+def test_a_submodule_at_the_index_folder_is_refused(capsys, sample_repo):
+    git(sample_repo, "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},.codegrasp")
+    (sample_repo / ".codegrasp").mkdir()  # its checkout could hold a planted index
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and "git tracks files under .codegrasp/," in err
     assert status_json(capsys, sample_repo)["state"] == "needs_rebuild"

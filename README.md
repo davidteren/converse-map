@@ -90,7 +90,7 @@ The index does not split these files into chunks. They are not secret. These nam
 - Files over 1 MB, binary files (a NUL byte in the first 8 KB), and files that are not UTF-8.
 - Files with a line longer than 6,000 characters. Such a file is almost always minified or generated, and that line would not fit in one chunk.
 - Files whose name is not valid UTF-8, which Linux allows. The report counts them, but the index cannot store them.
-- Symlinks, paths that go through a symlinked folder, submodules, and anything else that is not a regular file inside the repo. CodeGrasp follows no link when it reads a file.
+- Symlinks, paths that go through a symlinked folder, submodules, nested git repos, and anything else that is not a regular file inside the repo. CodeGrasp follows no link when it reads a file.
 - Files the operating system does not let CodeGrasp read.
 
 Markdown splits on ATX headings (`#` to `######`) only. A setext heading, a line underlined with `===` or `---`, stays inside the section above it.

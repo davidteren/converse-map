@@ -284,7 +284,7 @@ def test_git_ignores_repository_variables_from_the_parent(sample_repo, tmp_path,
         walk.repo_root(plain)
 
 
-def _plain_git_runs_the_hook(repo, marker):
+def plain_git_runs_the_hook(repo, marker):
     """True when this git runs a configured fsmonitor command during `git ls-files`.
 
     Some git versions never do. Then no test can see the guard, so the test skips instead.
@@ -298,7 +298,7 @@ def _plain_git_runs_the_hook(repo, marker):
 def test_git_never_runs_a_command_the_repo_config_names(sample_repo, tmp_path):
     marker = tmp_path / "fsmonitor-ran"
     git(sample_repo, "config", "core.fsmonitor", f"touch {marker}")
-    if not _plain_git_runs_the_hook(sample_repo, marker):
+    if not plain_git_runs_the_hook(sample_repo, marker):
         pytest.skip("this git never runs the fsmonitor command during ls-files")
     walk.repo_root(sample_repo)
     walk.list_files(sample_repo)
@@ -358,23 +358,23 @@ def test_a_named_pipe_is_skipped_without_waiting(sample_repo):
 def test_a_file_that_grows_past_the_limit_while_read_is_skipped(sample_repo, monkeypatch):
     real_fstat = os.fstat
     monkeypatch.setattr(walk, "MAX_FILE_BYTES", 10)
-    monkeypatch.setattr(os, "fstat", lambda fd: _one_byte(real_fstat(fd)))  # the size check passes
+    monkeypatch.setattr(os, "fstat", lambda fd: one_byte(real_fstat(fd)))  # the size check passes
     assert walk.read_file(sample_repo, "app/models/invoice.rb").skip_reason == "too large"
 
 
-def _one_byte(info):
+def one_byte(info):
     """A stat result that reports one byte, as a file does before it grows."""
     values = list(info)
     values[6] = 1  # st_size
     return os.stat_result(values)
 
 
-def test_child_processes_get_no_key_and_no_repo_or_pathspec_variable(monkeypatch):
-    for name in walk.GIT_REPO_VARS | walk.GIT_PATHSPEC_VARS | {"OPENROUTER_API_KEY"}:
+def test_child_processes_get_no_key_and_no_repo_variable(monkeypatch):
+    for name in walk.GIT_REPO_VARS | {"OPENROUTER_API_KEY"}:
         monkeypatch.setenv(name, "x")
     monkeypatch.setenv("GIT_CONFIG_COUNT", "0")
     env = walk.child_env()
-    assert not (walk.GIT_REPO_VARS | walk.GIT_PATHSPEC_VARS | {"OPENROUTER_API_KEY"}) & env.keys()
+    assert not (walk.GIT_REPO_VARS | {"OPENROUTER_API_KEY"}) & env.keys()
     assert env["GIT_CONFIG_COUNT"] == "0"  # the user's own git settings still reach git
 
 
@@ -397,7 +397,7 @@ def test_a_fsmonitor_command_from_the_environment_never_runs(sample_repo, tmp_pa
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.fsmonitor")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", f"touch {marker}")
-    if not _plain_git_runs_the_hook(sample_repo, marker):
+    if not plain_git_runs_the_hook(sample_repo, marker):
         pytest.skip("this git never runs the fsmonitor command during ls-files")
     walk.list_files(sample_repo)
     walk.tracked(sample_repo, ".codegrasp")
@@ -430,8 +430,8 @@ def test_a_tracked_folder_that_is_the_index_folder_on_disk_is_caught(sample_repo
     (sample_repo / "alias").rmdir()
     (sample_repo / ".codegrasp").mkdir()
     (sample_repo / "alias").symlink_to(".codegrasp")  # the file system now maps `alias` onto the index folder
-    assert walk.tracked(sample_repo, ".codegrasp")
-    assert not walk.tracked(sample_repo, "ignored_dir")  # a folder git tracks nothing under
+    assert walk.tracked(sample_repo, ".codegrasp") == "alias"
+    assert walk.tracked(sample_repo, "ignored_dir") is None  # a folder git tracks nothing under
 
 
 def test_a_submodule_is_skipped_and_leaves_no_open_descriptor(sample_repo):
@@ -465,4 +465,4 @@ def test_a_file_below_a_search_only_folder_is_read(sample_repo):
 def test_a_tracked_index_folder_name_in_another_case_is_caught(sample_repo, monkeypatch):
     listing = ".CODEGRAſP/index.sqlite\0".encode()  # no such folder on disk, so only the name can tell
     monkeypatch.setattr(walk, "_git", lambda args, cwd: subprocess.CompletedProcess(args, 0, listing, b""))
-    assert walk.tracked(sample_repo, ".codegrasp")
+    assert walk.tracked(sample_repo, ".codegrasp") == ".CODEGRA\u017fP"

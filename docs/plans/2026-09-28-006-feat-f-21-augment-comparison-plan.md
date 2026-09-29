@@ -281,7 +281,7 @@ docs/
 - **Files:** `eval/augment/augment_compare.py`, `tests/test_augment_compare.py`.
 - **Approach:**
   - The command takes the path of the Miela clone and an optional `--calibrate` flag, parsed with `argparse`.
-  - The preflight exits 2 before any call when: the set is missing or fails the loader; the clone is not at `miela_commit`; an expected file is missing from the clone; `git status --porcelain -- src/ pyproject.toml uv.lock` in this checkout is not empty; `OPENROUTER_API_KEY` is not set; or `uv run --project <this repo> codegrasp status --repo <clone> --json` does not show `state` `ready` with the expected model id. The index lives in the clone, so status must look there.
+  - The preflight exits 2 before any call when: the set is missing or fails the loader; the clone is not at `miela_commit`; an expected file is missing from the clone; `git status --porcelain -- src/ pyproject.toml uv.lock` in this checkout is not empty; `OPENROUTER_API_KEY` is not set; `--calibrate` is set and no Anthropic key is; or `uv run --project <this repo> codegrasp status --repo <clone> --json` does not show `state` `ready` with the expected model id. The index lives in the clone, so status must look there.
   - The shell starts `auggie --mcp -w <clone> --wait-for-indexing` and `uv run --project <this repo> codegrasp serve --repo <clone>` through the `mcp` client. It passes `OPENROUTER_API_KEY` to the CodeGrasp child only, and no key to auggie or to any git command. A server that fails to start stops the run with exit 1 and no results file.
   - Augment gets `codebase-retrieval` with the question as `information_request` and the clone's path as `directory_path`. CodeGrasp gets `search` with the question only.
   - One untimed warm-up call goes to each tool, with a neutral question that is not in the set. With `--calibrate` and an Anthropic key in the environment, the two warm-up answers are counted once for calibration.
@@ -297,7 +297,7 @@ docs/
   - A CodeGrasp result whose vector lens is `skipped` stops the loop and names that reason.
   - A CodeGrasp result whose vector lens is `failed` is recorded, and the loop goes on.
   - An unparsed Augment answer stops the loop, and no results file is written.
-  - The preflight, on temporary git repos standing in for the clone and this checkout, exits 2 on a commit mismatch, on a missing expected file, on a change in `src/`, on a missing key, and on a clone whose index is not ready, before any ask function runs.
+  - The preflight, on temporary git repos standing in for the clone and this checkout, exits 2 on a commit mismatch, on a missing expected file, on a change in `src/`, on a missing key, on `--calibrate` with no Anthropic key, and on a clone whose index is not ready, before any ask function runs.
   - Each question writes one progress line to stderr.
   - A results file written from fake answers holds no snippet text and no key value.
 - **Verification:** The tests pass in the default suite. The first real start of both servers happens in "Run on Miela and commit the record".

@@ -4,6 +4,7 @@ Both return plain dictionaries. The command prints them now, and EP-05's MCP
 tools will return them as they are.
 """
 
+import shlex
 import sqlite3
 import time
 from collections import Counter
@@ -16,10 +17,13 @@ MISSING = "no index yet: a person builds the first index in a terminal with `cod
 INDEXING = "an index run is in progress; wait for it to finish"
 INCOMPLETE = "the last index run stopped early; run `codegrasp index` to finish it"
 CHUNK_RULES = f"the chunk rules or caps changed since this index was built; {store.REBUILD}"
-COMMITTED = (
-    f"git tracks files under {store.FOLDER}/, so the index there may not be one CodeGrasp built; "
-    f"run `git rm -r --cached {store.FOLDER}`, then `codegrasp index --rebuild`"
-)
+def committed(name: str) -> str:
+    """Why an index that git tracks cannot be trusted. `name` is the folder as git tracks it."""
+    alias = "" if name == store.FOLDER else f", a name that can reach {store.FOLDER}/"
+    return (
+        f"git tracks files under {name}/{alias}, so the index there may not be one CodeGrasp built; "
+        f"run `git rm -r --cached -- {shlex.quote(name)}`, then `codegrasp index --rebuild`"
+    )
 
 
 def _now() -> str:
@@ -31,8 +35,9 @@ def run(repo: str, rebuild: bool = False) -> dict:
     started = time.perf_counter()
     root = walk.repo_root(repo)
     walk.list_files(root)  # a run whose files git cannot list stops before it creates anything
-    if walk.tracked(root, store.FOLDER):
-        raise CodegraspError(COMMITTED)
+    name = walk.tracked(root, store.FOLDER)
+    if name:
+        raise CodegraspError(committed(name))
     # EP-04 adds its key check here, before `.codegrasp/` exists, so a run that
     # cannot start leaves nothing behind.
     store.ensure_folder(root)
@@ -144,8 +149,9 @@ def status(repo: str) -> dict:
         "lenses": [],
     }
     store.check_folder(root)
-    if walk.tracked(root, store.FOLDER):
-        result.update(state="needs_rebuild", reason=COMMITTED)
+    name = walk.tracked(root, store.FOLDER)
+    if name:
+        result.update(state="needs_rebuild", reason=committed(name))
         return result
     indexing = store.lock_held(root)
     if indexing:
@@ -161,7 +167,7 @@ def status(repo: str) -> dict:
             result.update(state="missing", reason=MISSING)
         return result
     try:
-        conn.execute("BEGIN")  # every read below comes from one snapshot, even while a run writes
+        store.begin_read(conn)
         last_indexed_at = store.get_meta(conn, "last_indexed_at")
         files_indexed, skipped = store.file_counts(conn)
         chunks = store.chunk_count(conn)

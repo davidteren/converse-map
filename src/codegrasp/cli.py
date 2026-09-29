@@ -23,14 +23,15 @@ def _counts(counts: dict) -> str:
 def format_index(report: dict) -> str:
     """A complete run. A stopped run prints only its error on stderr (and the report with --json)."""
     files, chunks = report["files"], report["chunks"]
+    parts = ", ".join(f"{key}: {count}" for key, count in files.items() if key != "seen")
     return "\n".join(
         [
             f"repo: {report['repo']}",
             f"index: {report['index']}",
-            "files: " + ", ".join(f"{count} {key}" for key, count in files.items()),
+            f"files: {files['seen']} ({parts})",
             f"skipped: {_counts(report['skipped'])}",
             f"denied: {_counts(report['denied'])}",
-            f"chunks: {chunks['total']} total, {chunks['written']} written",
+            f"chunks: {chunks['total']} (written: {chunks['written']})",
             f"time: {report['seconds']} s",
         ]
     )

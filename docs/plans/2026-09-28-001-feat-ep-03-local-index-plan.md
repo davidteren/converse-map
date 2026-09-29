@@ -344,7 +344,7 @@ The test helper adds these to the temporary copy at run time: `.env`, `.envrc`, 
     | dependency or build output | `/vendor/`, `/tmp/`, `/log/`, `/coverage/`, `/build/`, `/dist/`, `/public/assets/`, `/public/packs/`, `node_modules/` |
     | tool folder | `.git/`, `.codegrasp/`, `.ruby-lsp/` |
 
-    The list of record is `DENY` in `src/codegrasp/walk.py`. Review added secret patterns to it, and a test checks that the README table lists every pattern.
+    This table is the list at plan time. The list of record is `DENY` in `src/codegrasp/walk.py`: review added secret patterns to it, and a test checks that the README table lists every pattern.
 
     `*.key` covers Rails `config/master.key` and `config/credentials/*.key`. `*.yml.enc` covers Rails encrypted credentials. `secrets.yml` covers `config/secrets.yml` from older Rails apps. `.bundle/` can hold private gem server credentials. The root folders carry a leading slash, so `app/models/log/` and `app/controllers/vendor/` stay visible. `node_modules/`, `.bundle/`, and the tool folders match at any depth.
   - Index-only skip rules. By name: lockfiles (`Gemfile.lock`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `uv.lock`, `poetry.lock`, `Cargo.lock`, `composer.lock`), `*.min.js`, `*.min.css`, `*.map`, and `*.svg`. By size: over 1 MB from `fstat`, or a read that grows past 1 MB. By content, after reading: a NUL byte in the first 8 KB means binary, a failed strict UTF-8 decode means "not UTF-8", and a line longer than 6,000 characters means "line too long".
