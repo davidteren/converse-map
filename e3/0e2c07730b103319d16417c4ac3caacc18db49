@@ -1,0 +1,32 @@
+src/codegrasp/index.py
+  s_be14d56078e8d2::t_6a1382d3b6a5e5 11,20-23,37-41,60,65-73,75-77,79,81,85-94,98-129,131-142,144-148,158-159,166-200,251
+  s_be14d56078e8d2::t_dee16ae3ecc002 74
+  s_be14d56078e8d2::t_668e6b77a1b838 143,149-157,160-162,164-165
+src/codegrasp/cli.py
+  s_be14d56078e8d2::t_dee16ae3ecc002 23-27,39-41,65
+tests/test_index_embed.py
+  s_be14d56078e8d2::t_793c875951c89b 1-7,25-32,38,40-89,91-143
+  s_be14d56078e8d2::t_7f3b448beb5ca9 33-37,39,90
+README.md
+  s_be14d56078e8d2::t_dacf6727b93e63 31,34,40-41,44,50,62,68-69,101-107
+  s_be14d56078e8d2::t_ff8f82f4347610 108
+tests/test_index.py
+  s_be14d56078e8d2::t_21373bd62616c5 224,226,615-618
+  s_be14d56078e8d2::t_25a16f4d68816a 130,132-137,140,143-144,146,216,218,293-294
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "e30e2c07730b103319d16417c4ac3caacc18db49",
+  "prompts": {},
+  "sessions": {
+    "s_be14d56078e8d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a017ee4-da61-4a96-9a80-843bb0f41e07",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
