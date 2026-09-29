@@ -66,6 +66,7 @@ DENY = (
     (".docker/", SECRET),
     (".kube/", SECRET),
     (".bundle/", SECRET),
+    ("/.kamal/secrets*", SECRET),  # Kamal's secrets files, which may hold passwords
     ("/vendor/", DEPENDENCY),
     ("/tmp/", DEPENDENCY),
     ("/log/", DEPENDENCY),
