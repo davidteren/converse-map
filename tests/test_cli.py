@@ -77,3 +77,18 @@ def test_the_guard_blocks_name_lookups():
 def test_empty_counts_print_as_zero():
     assert cli._counts({}) == "0"
     assert cli._counts({"binary": 1, "lockfile": 2}) == "3 (binary: 1, lockfile: 2)"
+
+
+@pytest.mark.parametrize(
+    ("command", "phrases"),
+    [
+        ("index", ["OPENROUTER_API_KEY", "costs money", "Exits 0 when the run finished"]),
+        ("status", ["never changes the index", "Exits 0 in every state"]),
+        ("search", ["put -- before it", "Exits 0 when a lens answered", "only the question, to OpenRouter"]),
+    ],
+)
+def test_each_command_help_names_its_needs_and_its_exit_codes(capsys, command, phrases):
+    with pytest.raises(SystemExit) as exited:
+        cli.build_parser().parse_args([command, "--help"])
+    text = " ".join(capsys.readouterr().out.split())  # argparse wraps its lines
+    assert exited.value.code == 0 and all(phrase in text for phrase in phrases)

@@ -44,6 +44,8 @@ _CLOSING_HASHES = re.compile(r"(?:^|[ \t])#+$")  # on stripped text; `[ \t]+` he
 _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 
 
+# Bump RULES when a chunk rule changes, and when `situated_text`, `keyword_text`, or
+# `embed.DOCUMENT_PREFIX` changes: each changes what an index holds, so each needs a rebuild.
 RULES = 1
 # Read once, at import: a long-running server keeps the parser it loaded, even when an
 # upgrade changes the installed version on disk.
@@ -429,11 +431,35 @@ def chunk_file(path: str, text: str) -> list[Chunk]:
     return windows(path, lines, 1, len(lines), "text")
 
 
-def situated_text(chunk: Chunk) -> str:
-    """The text search reads: a path line, a symbol or section line, then the raw lines."""
+def _header(chunk: Chunk) -> list[str]:
     header = [f"path: {chunk.path}"]
     if chunk.symbol:
         header.append(f"symbol: {chunk.symbol}")
     if chunk.heading:
         header.append(f"section: {chunk.heading}")
-    return "\n".join(header) + "\n\n" + chunk.text
+    return header
+
+
+def situated_text(chunk: Chunk) -> str:
+    """The text the embedding model reads: a path line, a symbol or section line, then the raw lines."""
+    return "\n".join(_header(chunk)) + "\n\n" + chunk.text
+
+
+WORD = re.compile(r"[^\W_]+")  # a run of letters and digits; the keyword query uses the same rule
+_CASE_CHANGE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+
+def _words(name: str) -> list[str]:
+    """`Billing::InvoiceTotal#compute_total` as billing, invoice, total, compute, total."""
+    return [word.lower() for run in WORD.findall(name) for word in _CASE_CHANGE.split(run) if word]
+
+
+def keyword_text(chunk: Chunk) -> str:
+    """The text keyword search reads: the situated text, plus the header's names as plain words.
+
+    FTS5 keeps `InvoiceTotal` as one token, so "invoice total" finds it only through the words
+    line. Only the header is split; names inside the body stay whole.
+    """
+    names = (os.path.splitext(chunk.path)[0], chunk.symbol or "", chunk.heading or "", chunk.kind)
+    words = " ".join(word for name in names for word in _words(name))
+    return "\n".join([*_header(chunk), f"words: {words}"]) + "\n\n" + chunk.text

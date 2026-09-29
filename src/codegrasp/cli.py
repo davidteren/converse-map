@@ -6,7 +6,7 @@ import sqlite3
 import sys
 from importlib.metadata import version
 
-from codegrasp import CodegraspError, index
+from codegrasp import CodegraspError, index, search
 
 
 def _print_json(data: dict) -> None:
@@ -20,8 +20,13 @@ def _counts(counts: dict) -> str:
     return f"{total} ({', '.join(f'{name}: {count}' for name, count in counts.items())})"
 
 
+def _unknown(value: float | None, shape: str = "{}") -> str:
+    """A value the API may not report: "unknown" when it did not, never zero."""
+    return "unknown" if value is None else shape.format(value)
+
+
 def format_index(report: dict) -> str:
-    """A complete run. A stopped run prints only its error on stderr (and the report with --json)."""
+    """A complete run. A stopped run prints its error on stderr, and the report with --json when the error carries one."""
     files, chunks = report["files"], report["chunks"]
     return "\n".join(
         [
@@ -31,6 +36,9 @@ def format_index(report: dict) -> str:
             f"skipped: {_counts(report['skipped'])}",
             f"denied: {_counts(report['denied'])}",
             f"chunks: total: {chunks['total']}, written: {chunks['written']}",
+            f"embedded: {report['chunks_embedded']}",
+            f"tokens: {_unknown(report['tokens'])}",
+            f"cost: {_unknown(report['cost_usd'], '${:.6f}')}",
             f"time: {report['seconds']} s",
         ]
     )
@@ -44,17 +52,27 @@ def format_status(report: dict) -> str:
     if report["schema_version"] is not None:
         lines += [
             f"schema version: {report['schema_version']}",
+            f"model: {report['model']}",
+            f"vector length: {report['dimensions'] or 'none yet'}",
             f"last indexed: {report['last_indexed_at'] or 'never'}",
             f"files indexed: {report['files_indexed']}",
             f"chunks: {report['chunks']}",
             f"skipped: {_counts(report['skipped'])}",
         ]
+    for lens in report["lenses"]:
+        if lens["available"]:
+            state = "available"
+        elif lens["reason"] == report["reason"]:
+            state = "unavailable"  # the reason line above says why
+        else:
+            state = f"unavailable, {lens['reason']}"
+        lines.append(f"lens {lens['name']}: {state}")
     return "\n".join(lines)
 
 
 def cmd_index(args: argparse.Namespace) -> int:
     try:
-        report = index.run(args.repo, rebuild=args.rebuild)
+        report = index.run(args.repo, rebuild=args.rebuild, progress=lambda line: print(line, file=sys.stderr))
     except CodegraspError as error:
         if args.json and error.report is not None:
             _print_json(error.report)
@@ -64,6 +82,37 @@ def cmd_index(args: argparse.Namespace) -> int:
     else:
         print(format_index(report))
     return 0
+
+
+def format_result(result: dict) -> str:
+    """The shared text for a lens result: problems and notes first, then each hit with its snippet."""
+    lines = []
+    for lens in result["lenses"]:
+        if lens["status"] != "answered":
+            lines.append(f"{lens['name']} {lens['status']}: {lens['reason']}")
+        elif lens.get("note"):
+            lines.append(f"{lens['name']}: {lens['note']}")
+    for n, hit in enumerate(result["hits"]):
+        if n:
+            lines.append("")  # a blank line between hits
+        start, end = hit["start_line"], hit["end_line"]
+        lines.append(f"{hit['path']}:{start}" if start == end else f"{hit['path']}:{start}-{end}")
+        lines += [f"  {line}" if line else "" for line in hit["snippet"].split("\n")]
+        if hit["truncated"]:
+            lines.append(f"(snippet cut; the hit covers lines {start} to {end})")
+    if not result["hits"]:
+        lines.append("no hits")
+    return "\n".join(lines)
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    result = search.search(args.repo, " ".join(args.question), args.limit)
+    if args.json:
+        _print_json(result)
+    else:
+        print(format_result(result))
+    # Exit 1 when no lens answered, so a failed search never reads as an empty one.
+    return 0 if any(lens["status"] == "answered" for lens in result["lenses"]) else 1
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -87,12 +136,48 @@ def build_parser() -> argparse.ArgumentParser:
     repo.add_argument("--repo", default=".", help="a folder inside the git repo (default: the current folder)")
     repo.add_argument("--json", action="store_true", help="print one JSON object")
 
-    index_cmd = commands.add_parser("index", parents=[repo], help="build or refresh the index")
-    index_cmd.add_argument("--rebuild", action="store_true", help="delete the index and build it again")
+    index_cmd = commands.add_parser(
+        "index",
+        parents=[repo],
+        help="build or refresh the index; sends the code to OpenRouter and needs OPENROUTER_API_KEY",
+        description="Build or refresh the index. It sends the text of each new or changed file to OpenRouter, "
+        "which costs money, and it needs OPENROUTER_API_KEY.",
+        epilog="Exits 0 when the run finished, 1 when it stopped early (run it again to resume), "
+        "and 2 for bad use or bad setup, such as no key. When a run stops partway on exit 2, "
+        "the message says what it spent.",
+    )
+    index_cmd.add_argument(
+        "--rebuild", action="store_true", help="delete the index and build it again, re-embedding every chunk (a paid call)"
+    )
     index_cmd.set_defaults(handler=cmd_index)
 
-    status_cmd = commands.add_parser("status", parents=[repo], help="report the index state; never changes the index")
+    status_cmd = commands.add_parser(
+        "status",
+        parents=[repo],
+        help="report the index state; never changes the index",
+        description="Report the state of the index, and whether each lens can be asked. "
+        "It never changes the index and calls no network.",
+        epilog="Exits 0 in every state, and 2 only for bad setup.",
+    )
     status_cmd.set_defaults(handler=cmd_status)
+
+    search_cmd = commands.add_parser(
+        "search",
+        parents=[repo],
+        help="find the places that answer a question; never changes the index",
+        description="Find the places that answer a question, from the keyword and vector lenses. "
+        "The vector lens sends the question, and only the question, to OpenRouter, and needs OPENROUTER_API_KEY; "
+        "without the key, or when the vector length does not match the index, keyword hits still come back. "
+        "It never changes the index.",
+        epilog="Exits 0 when a lens answered, 1 when none did, and 2 for bad use or bad setup.",
+    )
+    search_cmd.add_argument(
+        "question", nargs="+", help="the question, in plain words; quote it, or put -- before it, when a word starts with -"
+    )
+    search_cmd.add_argument(
+        "--limit", type=int, default=search.LIMIT, help=f"the most hits to return, 1 to {search.MAX_LIMIT} (default {search.LIMIT})"
+    )
+    search_cmd.set_defaults(handler=cmd_search)
     return parser
 
 

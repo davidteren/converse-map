@@ -1,5 +1,6 @@
 import fcntl
 import sqlite3
+import struct
 
 import pytest
 
@@ -7,8 +8,16 @@ from codegrasp import CodegraspError, store
 from codegrasp.chunk import Chunk
 
 
-def chunks_for(path, count, marker="v1"):
-    return [Chunk(path, n, n, "code", None, None, f"{marker} line {n}") for n in range(1, count + 1)]
+def rows_for(path, count, marker="v1", size=4):
+    """Rows to store: (chunk, vector, keyword text)."""
+    return [
+        (Chunk(path, n, n, "code", None, None, f"{marker} line {n}"), [1.0] + [0.0] * (size - 1), f"{marker} word{n}")
+        for n in range(1, count + 1)
+    ]
+
+
+def keyword_count(conn):
+    return conn.execute("SELECT count(*) FROM chunks_fts").fetchone()[0]
 
 
 class FullDisk(sqlite3.Connection):
@@ -47,10 +56,10 @@ def test_the_first_open_creates_only_the_index_and_its_gitignore(tmp_path):
 
 
 def test_replacing_a_file_keeps_exactly_its_new_chunks(conn):
-    store.replace_file(conn, "a.rb", "sha-a", None, chunks_for("a.rb", 2))
+    store.replace_file(conn, "a.rb", "sha-a", None, rows_for("a.rb", 2))
     other_ids = [row[0] for row in chunk_rows(conn, "a.rb")]
-    store.replace_file(conn, "b.rb", "sha-b1", None, chunks_for("b.rb", 3))
-    written = store.replace_file(conn, "b.rb", "sha-b2", None, chunks_for("b.rb", 2, "v2"))
+    store.replace_file(conn, "b.rb", "sha-b1", None, rows_for("b.rb", 3))
+    written = store.replace_file(conn, "b.rb", "sha-b2", None, rows_for("b.rb", 2, "v2"))
     assert written == 2
     rows = chunk_rows(conn, "b.rb")
     assert [text for _, text in rows] == ["v2 line 1", "v2 line 2"]  # not zero, not five
@@ -58,28 +67,29 @@ def test_replacing_a_file_keeps_exactly_its_new_chunks(conn):
 
 
 def test_replacing_a_file_twice_keeps_one_row_with_the_second_hash(conn):
-    store.replace_file(conn, "a.rb", "first", None, chunks_for("a.rb", 1))
-    store.replace_file(conn, "a.rb", "second", None, chunks_for("a.rb", 1))
+    store.replace_file(conn, "a.rb", "first", None, rows_for("a.rb", 1))
+    store.replace_file(conn, "a.rb", "second", None, rows_for("a.rb", 1))
     assert store.stored_files(conn) == {"a.rb": ("second", None)}
 
 
 def test_a_skipped_file_is_stored_with_its_reason_and_no_chunks(conn):
-    store.replace_file(conn, "a.rb", "sha-a", None, chunks_for("a.rb", 2))
+    store.replace_file(conn, "a.rb", "sha-a", None, rows_for("a.rb", 2))
     store.replace_file(conn, "a.rb", "sha-bin", "binary", [])
     assert store.stored_files(conn) == {"a.rb": ("sha-bin", "binary")}
     assert chunk_rows(conn, "a.rb") == []
 
 
 def test_removing_a_file_removes_its_chunks(conn):
-    store.replace_file(conn, "a.rb", "sha-a", None, chunks_for("a.rb", 3))
+    store.replace_file(conn, "a.rb", "sha-a", None, rows_for("a.rb", 3))
     store.remove_file(conn, "a.rb")
     assert store.stored_files(conn) == {}
     assert chunk_rows(conn, "a.rb") == []
 
 
 def test_an_error_midway_through_a_replace_rolls_the_file_back(conn):
-    store.replace_file(conn, "a.rb", "old", None, chunks_for("a.rb", 2))
-    broken = [Chunk("a.rb", 1, 1, "code", None, None, "fine"), Chunk("a.rb", 2, 2, "code", None, None, None)]
+    store.replace_file(conn, "a.rb", "old", None, rows_for("a.rb", 2))
+    broken = [(Chunk("a.rb", 1, 1, "code", None, None, "fine"), [1.0, 0, 0, 0], "fine"),
+              (Chunk("a.rb", 2, 2, "code", None, None, None), [1.0, 0, 0, 0], "")]
     with pytest.raises(sqlite3.IntegrityError):
         store.replace_file(conn, "a.rb", "new", None, broken)
     assert store.stored_files(conn) == {"a.rb": ("old", None)}
@@ -144,7 +154,7 @@ def test_a_read_only_open_with_no_index_creates_nothing(tmp_path):
 
 
 def test_a_read_only_open_cannot_write(conn, tmp_path):
-    store.replace_file(conn, "a.rb", "sha-a", None, chunks_for("a.rb", 1))
+    store.replace_file(conn, "a.rb", "sha-a", None, rows_for("a.rb", 1))
     reader = store.open_readonly(tmp_path)
     with pytest.raises(sqlite3.OperationalError):
         reader.execute("DELETE FROM files")
@@ -166,7 +176,7 @@ def test_a_write_that_sqlite_rolled_back_keeps_its_own_error(tmp_path):
     store.connect(tmp_path).close()
     conn = sqlite3.connect(tmp_path / ".codegrasp/index.sqlite", isolation_level=None, factory=FullDisk)
     with pytest.raises(sqlite3.OperationalError, match="database or disk is full"):
-        store.replace_file(conn, "a.rb", "sha", None, chunks_for("a.rb", 1))
+        store.replace_file(conn, "a.rb", "sha", None, rows_for("a.rb", 1))
     assert not conn.in_transaction
     conn.close()
 
@@ -180,10 +190,10 @@ def test_a_newer_index_says_to_update_codegrasp(tmp_path):
 
 
 def test_chunk_ids_are_never_reused(conn):
-    store.replace_file(conn, "a.rb", "sha-a", None, chunks_for("a.rb", 3))
+    store.replace_file(conn, "a.rb", "sha-a", None, rows_for("a.rb", 3))
     first = max(row[0] for row in chunk_rows(conn, "a.rb"))
     store.remove_file(conn, "a.rb")
-    store.replace_file(conn, "b.rb", "sha-b", None, chunks_for("b.rb", 1))
+    store.replace_file(conn, "b.rb", "sha-b", None, rows_for("b.rb", 1))
     assert chunk_rows(conn, "b.rb")[0][0] > first
 
 
@@ -217,10 +227,94 @@ def test_a_changed_index_folder_gitignore_is_restored(tmp_path, content):
     assert (tmp_path / ".codegrasp/.gitignore").read_bytes() == b"*\n"
 
 
-def test_a_schema_version_1_file_without_the_tables_needs_a_rebuild(tmp_path):
+def test_a_current_version_file_without_the_tables_needs_a_rebuild(tmp_path):
     (tmp_path / ".codegrasp").mkdir()
     with sqlite3.connect(tmp_path / ".codegrasp/index.sqlite") as other:
-        other.execute("PRAGMA user_version = 1")
+        other.execute(f"PRAGMA user_version = {store.SCHEMA_VERSION}")
     for opener in (store.connect, store.open_readonly):
         with pytest.raises(store.NeedsRebuild, match="lacks CodeGrasp's tables"):
             opener(tmp_path)
+
+
+
+def test_a_fresh_index_records_the_model_and_learns_the_vector_length_from_the_first_vector(conn):
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert store.get_meta(conn, "model") == "voyageai/voyage-code-4"
+    assert store.get_meta(conn, "dimensions") is None
+    store.replace_file(conn, "a.rb", "sha-a", None, rows_for("a.rb", 1, size=64))
+    assert store.get_meta(conn, "dimensions") == "64"
+
+
+def test_chunks_and_keyword_rows_stay_one_to_one(conn):
+    store.replace_file(conn, "b.rb", "sha-1", None, rows_for("b.rb", 3))
+    assert conn.execute("SELECT count(*) FROM chunks WHERE vector IS NOT NULL").fetchone()[0] == 3
+    assert keyword_count(conn) == 3
+    store.replace_file(conn, "b.rb", "sha-2", None, rows_for("b.rb", 2, "v2"))
+    assert len(chunk_rows(conn, "b.rb")) == 2 and keyword_count(conn) == 2  # not zero, not five
+    ids = {row[0] for row in chunk_rows(conn, "b.rb")}
+    assert {row[0] for row in conn.execute("SELECT rowid FROM chunks_fts")} == ids  # no orphan keyword rows
+    store.remove_file(conn, "b.rb")
+    assert chunk_rows(conn, "b.rb") == [] and keyword_count(conn) == 0
+
+
+def test_a_stored_vector_reads_back_as_little_endian_float32(conn):
+    store.replace_file(conn, "a.rb", "sha-a", None, rows_for("a.rb", 1))
+    [blob] = conn.execute("SELECT vector FROM chunks").fetchone()
+    assert blob == struct.pack("<4f", 1.0, 0.0, 0.0, 0.0)
+    assert store.unpack(blob) == (1.0, 0.0, 0.0, 0.0)
+
+
+def test_a_chunk_without_a_vector_is_refused(conn):
+    store.replace_file(conn, "a.rb", "sha-a", None, rows_for("a.rb", 1))
+    with pytest.raises(sqlite3.IntegrityError, match="NOT NULL"):
+        conn.execute("INSERT INTO chunks(path, start_line, end_line, kind, text) VALUES ('a.rb', 1, 1, 'code', 'x')")
+
+
+def test_a_vector_of_another_length_is_refused_and_the_file_is_not_written(conn):
+    store.replace_file(conn, "a.rb", "sha-a", None, rows_for("a.rb", 2))
+    with pytest.raises(store.NeedsRebuild, match=r"vectors of length 8, and this index holds vectors of length 4"):
+        store.replace_file(conn, "b.rb", "sha-b", None, rows_for("b.rb", 1, size=8))
+    assert "b.rb" not in store.stored_files(conn) and chunk_rows(conn, "b.rb") == []
+
+
+def test_another_embedding_model_needs_a_rebuild_that_names_the_job_size(tmp_path):
+    store.ensure_folder(tmp_path)
+    conn = store.connect(tmp_path)
+    store.replace_file(conn, "a.rb", "sha-a", None, rows_for("a.rb", 3))
+    store.set_meta(conn, "model", "openai/text-embedding-3-small")
+    conn.close()
+    for opener in (store.connect, store.open_readonly):
+        with pytest.raises(store.NeedsRebuild) as raised:
+            opener(tmp_path)
+        assert "built with the embedding model openai/text-embedding-3-small" in raised.value.message
+        assert "run `codegrasp index --rebuild` (re-embeds about 3 chunks; costs cents)" in raised.value.message
+
+
+def test_a_version_1_index_from_ep_03_needs_a_rebuild(tmp_path):
+    store.ensure_folder(tmp_path)
+    with sqlite3.connect(tmp_path / ".codegrasp/index.sqlite") as other:
+        other.executescript("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); PRAGMA user_version = 1;")
+    with pytest.raises(store.NeedsRebuild, match="schema version 1, and this CodeGrasp reads version 2; run `codegrasp index --rebuild`"):
+        store.connect(tmp_path)
+
+
+def test_a_sqlite_without_fts5_is_named(tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "_SCHEMA", store._SCHEMA.replace("USING fts5", "USING fts5_missing"))
+    store.ensure_folder(tmp_path)
+    with pytest.raises(CodegraspError, match="has no FTS5, which keyword search needs"):
+        store.connect(tmp_path)
+
+
+def test_a_sqlite_older_than_3_42_is_named(tmp_path, monkeypatch):
+    monkeypatch.setattr(sqlite3, "sqlite_version_info", (3, 41, 2))
+    monkeypatch.setattr(sqlite3, "sqlite_version", "3.41.2")
+    store.ensure_folder(tmp_path)
+    with pytest.raises(CodegraspError, match=r"SQLite \(3.41.2\) is older than 3.42"):
+        store.connect(tmp_path)
+
+
+def test_a_first_file_with_vectors_of_two_lengths_says_so(conn):
+    rows = rows_for("a.rb", 1, size=4) + rows_for("a.rb", 1, size=8)
+    with pytest.raises(store.NeedsRebuild) as raised:
+        store.replace_file(conn, "a.rb", "sha-a", None, rows)
+    assert "vectors of length 4, 8" in raised.value.message and "None" not in raised.value.message

@@ -193,6 +193,13 @@ def test_a_subfolder_resolves_to_the_repo_top_level(sample_repo):
         ("keys/app-firebase-adminsdk-x1.json", True),
         ("home/.kube/config", True),
         ("home/.dockercfg", True),
+        (".kamal/secrets", True),  # Kamal's secrets files may hold passwords
+        (".kamal/secrets-common", True),
+        (".kamal/SECRETS.staging", True),
+        (".kamal/hooks/pre-deploy", False),
+        ("apps/web/.kamal/secrets", True),  # an app inside a monorepo
+        ("apps/web/.kamal/hooks/pre-deploy", False),
+        ("app/models/secrets_finder.rb", False),
     ],
 )
 def test_the_deny_matcher(path, denied):

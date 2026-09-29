@@ -94,7 +94,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 **Why.** This is the planning half: the agent asks where the work lives instead of opening files at random.
 
-**How.** Embed through OpenRouter with `voyage-code-4`. Store the model name. Search with keywords and vectors, then merge.
+**How.** Embed through OpenRouter with `voyageai/voyage-code-4`. Store the model name. Search with keywords and vectors, then merge.
 
 **Features.** F-9, F-10, F-21
 

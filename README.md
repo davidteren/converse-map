@@ -10,7 +10,7 @@
 
 ## Status
 
-Phase 1 is in progress. The `codegrasp index` and `codegrasp status` commands run. Search, exact search, symbol lookup, and the MCP server are not built yet. The build order is in [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md).
+Phase 1 is in progress. The `codegrasp index`, `codegrasp status`, and `codegrasp search` commands run. Exact search, symbol lookup, and the MCP server are not built yet. The build order is in [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md).
 
 The 2025 attempt is not this product. It tried to run a large embedding model on the Mac, then stopped. That history is on the branch `archive/2025-qodo-local-model`. Do not build on that code. The lesson is in the product requirements: use an embedding API, and split code by syntax.
 
@@ -28,23 +28,54 @@ uv puts the `codegrasp` command in its tool folder, usually `~/.local/bin`. If t
 
 ## First index
 
-A person builds the first index in a terminal:
+A person builds the first index in a terminal. `index` needs an OpenRouter key in the environment, because it embeds each chunk through OpenRouter:
 
 ```sh
+export OPENROUTER_API_KEY=...   # your own key; CodeGrasp never prints or stores it
 cd path/to/your/repo
 codegrasp index
 codegrasp status
 ```
 
+With no key, `index` exits 2 and writes nothing, not even the `.codegrasp/` folder. A first build costs cents: on 2026-09-29, Miela, a Rails app of 7,384 chunks, took 106 seconds and 2.4 million tokens, for $0.29. The summary shows the real tokens and cost, or "unknown" when the API does not report them. A `--rebuild` first sends one tiny check request, which the summary does not count. Progress lines go to stderr, and stdout holds only the summary.
+
 The index is one SQLite file, `.codegrasp/index.sqlite`, at the top of the repo. The folder holds a `.gitignore` of `*`, so git ignores it (CodeGrasp restores that file when it is missing or changed), and CodeGrasp writes nothing else in the repo. A later run splits only new and changed files again, and it drops files that are gone. To start from scratch, delete the `.codegrasp/` folder and run `codegrasp index` again.
 
-The index does not use the network yet. Search (EP-04) adds the embedding step.
+A later run embeds only the chunks of new and changed files, so a one-line edit re-embeds that one file. If a run stops early, for example on a rate limit, the files it finished stay in the index, and the next `codegrasp index` embeds only what is left. If the key is rejected during the run, or the model starts to return vectors of another length, the run stops with exit 2. The message says the run stopped partway, and it names the files finished, the chunks embedded, the tokens, and the cost.
+
+## Search
+
+```sh
+codegrasp search "where are invoices totalled"
+codegrasp search where are invoices totalled --limit 3 --json
+```
+
+`search` answers a plain question with places in the repo: a path, a line range, and a snippet. Two lenses look, and their hits are merged into one list:
+
+- `keyword` finds chunks that share words with the question, through SQLite's full-text index. It leaves out question words such as "where", "is", and "the", and its note names the words it left out. A question of only such words leaves it nothing to search, so it is `skipped`.
+- `vector` finds chunks whose meaning is close to the question. It sends the question, and only the question, to OpenRouter.
+
+A file on the deny list never comes back as a hit. This holds even when the deny list grew after the last index run. Quote the question, or put `--` before it, when a word in it starts with `-`.
+
+`--limit N` sets the most hits, from 1 to 50 (default 8). Each hit carries `path`, `start_line`, `end_line`, `snippet`, `found_by` (the lenses that found it), `kind`, `name` (the symbol or heading, or null), and `truncated`. A snippet holds at most 30 lines and 2,000 characters; when it is cut, `truncated` is true, and the line range still covers the whole chunk.
+
+Each lens reports a status:
+
+| Status | Meaning |
+|---|---|
+| `answered` | The lens ran. A `note` says what it left out, or that the last index run stopped early or is still running, so results may miss files. |
+| `skipped` | The lens did not run. The vector lens has no `OPENROUTER_API_KEY`, or the question left the keyword lens no search words. The reason says which. The other lens still answers. |
+| `timeout` | OpenRouter did not answer in time (15 seconds, two attempts). |
+| `failed` | The lens could not run. The reason says why. |
+
+Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad use or bad setup, such as no index, an index that needs a rebuild, or a limit out of range. It never changes the index. If the model starts to return vectors of another length, and search meets that change first, only the vector lens fails, and it says to rebuild. Keyword hits still come back. Search never writes, so `status` keeps saying `ready` until an index run embeds a changed file and meets the new length.
 
 ## Commands and exit codes
 
 | Command | What it does |
 |---|---|
-| `codegrasp index [--repo PATH] [--rebuild] [--json]` | Builds the index, or brings it up to date. `--rebuild` deletes the index and builds it again. |
+| `codegrasp index [--repo PATH] [--rebuild] [--json]` | Builds the index, or brings it up to date. `--rebuild` first sends one tiny request, so a bad key, no credits, or no network deletes nothing. Then it deletes the index, builds it again, and re-embeds every chunk. |
+| `codegrasp search QUESTION [--repo PATH] [--limit N] [--json]` | Finds the places that answer a question, from the keyword and vector lenses. It never changes the index. |
 | `codegrasp status [--repo PATH] [--json]` | Reports the state of the index. It never changes the index. SQLite may add its `-wal` and `-shm` side files. |
 
 `--repo` takes any folder inside the repo, and the default is the current folder. `--json` prints one JSON object. Without it, each command prints one fact per line, as `label: value`.
@@ -55,15 +86,17 @@ The index does not use the network yet. Search (EP-04) adds the embedding step.
 |---|---|
 | `missing` | There is no index yet. |
 | `indexing` | An index run is in progress. |
-| `incomplete` | The last index run stopped early. |
-| `needs_rebuild` | The index was built by another schema version or with other chunk rules, it is not a readable index, or git tracks files under `.codegrasp/`. The reason names the cause and the next step. |
+| `incomplete` | The last index run stopped early. The reason names the cause when the run recorded one, such as a rejected key. |
+| `needs_rebuild` | The index needs a rebuild when: it was built with another schema version, another embedding model, or other chunk rules; an index run found that the model now returns vectors of another length; it is not a readable index; or git tracks files under `.codegrasp/`. The reason names the cause and the next step. For a model, chunk-rule, or vector-length change, it also gives the size of the rebuild. A model change always needs `codegrasp index --rebuild`: CodeGrasp never mixes two models in one index. |
 | `ready` | The last index run finished. |
+
+`status` also names the embedding model and the vector length of the index, and gives one entry per lens, `keyword` and `vector`, each with `available` true or false and a reason when false. With `missing` or `needs_rebuild`, no lens can be asked, and neither can one while a run holds the lock before there is a readable index. `vector` is unavailable when `OPENROUTER_API_KEY` is not set. `status` finds all this out without a network call.
 
 | Exit code | Meaning |
 |---|---|
 | 0 | The command ran. `status` exits 0 in each of its five states, `needs_rebuild` included. |
-| 1 | The index run started and could not finish, for example because the disk is full. The message says how far the run got. Run `codegrasp index` again to finish the work. With `--json`, stdout also holds the counts so far. |
-| 2 | Bad use or bad setup: a folder that is not in a git repo, a home folder, a checkout that CodeGrasp cannot write to, a `.codegrasp` that is a link or that git tracks, an index file that cannot be opened, an index that needs a rebuild, or another index run in progress. `status` exits 2 only for bad setup, never for a state. Stderr holds one line, `codegrasp: <message>`, and stdout is empty, also with `--json`. A usage error prints the usage line instead. |
+| 1 | The command started and could not finish. For `index`, the run stopped, for example because OpenRouter kept failing or the disk is full. The message says how far the run got, as "stopped after 40 of 120 changed files", and the next `codegrasp index` finishes the work. With `--json`, stdout also holds the counts so far. For `search`, no lens answered; the result still prints, with each lens's reason. |
+| 2 | Bad use or bad setup. For any command: a folder that is not in a git repo, a home folder, a `.codegrasp` that is a link or that git tracks, an index file that cannot be opened, or an index that needs a rebuild. For `index`: no `OPENROUTER_API_KEY`, a key with a space or a line break in it, a key that OpenRouter rejects or a request that it refuses (HTTP 401 or 403), a `--rebuild` whose first check request fails (it deletes nothing), a SQLite older than 3.42 or without FTS5, a checkout that CodeGrasp cannot write to, or another index run in progress. For `search`: an empty question, a `--limit` outside 1 to 50, no index yet, or a run that has not made the index file yet. For `search`, a key that cannot be used fails only the vector lens. A question vector whose length does not match the index also fails only the vector lens, and the keyword hits still come back. `status` exits 2 only for bad setup, never for a state. Stderr ends with `codegrasp: <message>` (`index` may print its progress lines before it). Stdout is empty, also with `--json`, except when `index` stops after it has already done work because the key was rejected or the vector length changed. That message says the run stopped partway and what it spent, and with `--json` stdout holds the partial summary. A usage error prints the usage line instead. |
 
 ## What CodeGrasp never reads and what the index skips
 
@@ -71,15 +104,15 @@ CodeGrasp lists a repo's files with git: tracked files, plus untracked files tha
 
 ### Never read
 
-No lens opens these files, and their contents never appear in any output. The index report only counts them. The patterns follow gitignore rules: a leading slash, or a slash inside a pattern, anchors it at the repo root; a trailing slash means a folder at any depth; any other pattern matches a file or folder name at any depth, and a matching folder covers everything below it. Matching ignores letter case, so `.ENV` counts as `.env`.
+No lens opens these files, and their contents never appear in any output. The index report only counts them. The patterns follow gitignore rules: a leading `**/` matches at any depth; otherwise a leading slash, or a slash inside a pattern, anchors it at the repo root; a trailing slash means a folder at any depth; any other pattern matches a file or folder name at any depth, and a matching folder covers everything below it. Matching ignores letter case, so `.ENV` counts as `.env`.
 
 | Category | Patterns |
 |---|---|
-| Secret | `.env*`, `*.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.p8`, `*.ppk`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `id_dsa*`, `.npmrc`, `.netrc`, `.pgpass`, `.git-credentials`, `.pypirc`, `*.yml.enc`, `database.yml`, `application.yml`, `secrets.yml`, `secrets.yaml`, `secrets.json`, `.htpasswd`, `*.jks`, `*.keystore`, `*.tfvars`, `*.tfvars.json`, `*.tfstate*`, `*credentials*.json`, `*service-account*.json`, `*firebase-adminsdk*.json`, `.dockercfg`, `.aws/`, `.ssh/`, `.docker/`, `.kube/`, `.bundle/` |
+| Secret | `.env*`, `*.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.p8`, `*.ppk`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `id_dsa*`, `.npmrc`, `.netrc`, `.pgpass`, `.git-credentials`, `.pypirc`, `*.yml.enc`, `database.yml`, `application.yml`, `secrets.yml`, `secrets.yaml`, `secrets.json`, `.htpasswd`, `*.jks`, `*.keystore`, `*.tfvars`, `*.tfvars.json`, `*.tfstate*`, `*credentials*.json`, `*service-account*.json`, `*firebase-adminsdk*.json`, `.dockercfg`, `.aws/`, `.ssh/`, `.docker/`, `.kube/`, `.bundle/`, `**/.kamal/secrets*` |
 | Dependency or build output | `/vendor/`, `/tmp/`, `/log/`, `/coverage/`, `/build/`, `/dist/`, `/public/assets/`, `/public/packs/`, `node_modules/` |
 | Tool folder | `.git/`, `.codegrasp/`, `.ruby-lsp/` |
 
-`*.key` covers Rails `config/master.key` and `config/credentials/*.key`. `*.yml.enc` covers Rails encrypted credentials. `database.yml` and `application.yml` are on the list at any depth, because many apps, engines, and monorepo apps keep passwords in them, and a later embedding step will send indexed file text to a service. The root folders carry a leading slash, so source folders such as `app/models/log/` stay visible.
+`*.key` covers Rails `config/master.key` and `config/credentials/*.key`. `*.yml.enc` covers Rails encrypted credentials. `database.yml` and `application.yml` are on the list at any depth, because many apps, engines, and monorepo apps keep passwords in them, and a later embedding step will send indexed file text to a service. `**/.kamal/secrets*` covers Kamal's secrets files at any depth, which may hold passwords when they do not use a secrets helper. The root folders carry a leading slash, so source folders such as `app/models/log/` stay visible.
 
 ### Skipped by the index
 
@@ -95,14 +128,24 @@ The index does not split these files into chunks. They are not secret. These nam
 
 Markdown splits on ATX headings (`#` to `######`) only. A setext heading, a line underlined with `===` or `---`, stays inside the section above it.
 
+## What leaves the machine
+
+- `codegrasp index` sends the text of every file it indexes to OpenRouter, which passes it to Voyage AI to make the vectors. Each chunk goes with its path and its symbol or heading.
+- Files on the deny list above never leave the machine: CodeGrasp never opens them.
+- The deny list works on file names. A secret written into an ordinary source file, such as an initializer, is indexed and sent like any other text.
+- `codegrasp search` sends only the question to OpenRouter, to embed it. It sends no file text.
+- Every request asks OpenRouter to route only to providers that do not keep their inputs (`provider.data_collection = deny`). The live check on 2026-09-29 showed that this routing works for `voyageai/voyage-code-4`.
+- CodeGrasp adds Voyage's documented query and document prefixes itself and never sends Voyage's `input_type` flag. The live check found the same vectors either way.
+- `scripts/openrouter_live_check.py` reruns that check. It sends only made-up text, never your code, and costs well under one cent. It exits 1 when OpenRouter refuses the no-collection routing. Run it again whenever the model changes.
+
 ## Stack
 
 | Piece | Choice |
 |---|---|
 | Form | A local MCP server, plus a command. Later, the same server on a team machine |
-| Language | Python 3.12 or newer |
+| Language | Python 3.12 or newer, with SQLite 3.42 or newer (FTS5 and its secure-delete option) |
 | Index store | One SQLite file in the target repo, gitignored |
-| Embeddings | OpenRouter, model `voyage-code-4`, recorded in the index |
+| Embeddings | OpenRouter, model `voyageai/voyage-code-4`, recorded in the index |
 | Mutation check | The separate Mutineer gem, run as a check, not copied into this repo |
 | Tests here | pytest |
 

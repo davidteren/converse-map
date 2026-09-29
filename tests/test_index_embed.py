@@ -1,0 +1,365 @@
+import json
+import logging
+import sqlite3
+import urllib.error
+from collections import Counter
+
+import pytest
+
+from codegrasp import chunk, embed, index, store, walk
+from conftest import failing, git, http_error
+from test_index import db, ids_by_path, index_json, run_cli, status_json
+
+
+def test_with_no_key_index_creates_nothing(capsys, sample_repo):
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and out == ""
+    assert err == f"codegrasp: {embed.NO_KEY}\n"
+    assert not (sample_repo / ".codegrasp").exists()  # the EP-04 done-when
+
+
+def test_a_rebuild_with_no_key_leaves_the_old_index_as_it_was(capsys, sample_repo, monkeypatch, fake_openrouter):
+    index_json(capsys, sample_repo)
+    path = sample_repo / ".codegrasp/index.sqlite"
+    before = path.read_bytes()
+    monkeypatch.delenv(embed.KEY)
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--rebuild")
+    assert code == 2 and embed.KEY in err
+    assert path.read_bytes() == before  # the key check runs before --rebuild deletes anything
+
+
+def stored_paths(repo):
+    """The files the index holds chunks for."""
+    with db(repo) as conn:
+        return {row[0] for row in conn.execute("SELECT DISTINCT path FROM chunks")}
+
+
+def sent_path(text):
+    """The file a sent chunk text came from: its first line, after the document prefix."""
+    return text.removeprefix(embed.DOCUMENT_PREFIX).splitlines()[0].removeprefix("path: ")
+
+
+def sent_paths(requests):
+    return {sent_path(text) for body in requests for text in body["input"]}
+
+
+def finished_files(repo, requests):
+    """The files whose every chunk went out in these requests."""
+    sent = Counter(sent_path(text) for body in requests for text in body["input"])
+    return {path for path, count in sent.items() if count == len(chunk.chunk_file(path, (repo / path).read_text()))}
+
+
+def three_method_repo(tmp_path):
+    repo = tmp_path / "three"
+    (repo / "lib").mkdir(parents=True)
+    (repo / "lib/three.rb").write_text("class Three\n  def a\n  end\n\n  def b\n  end\n\n  def c\n  end\nend\n")
+    git(repo, "-c", "init.defaultBranch=main", "init", "-q")
+    git(repo, "add", "-A")
+    return repo
+
+
+def test_a_first_build_embeds_every_chunk_and_is_ready(capsys, sample_repo, fake_openrouter):
+    report = index_json(capsys, sample_repo)
+    with db(sample_repo) as conn:
+        chunks = conn.execute("SELECT count(*) FROM chunks WHERE length(vector) = 64 * 4").fetchone()[0]
+        keywords = conn.execute("SELECT count(*) FROM chunks_fts").fetchone()[0]
+    assert chunks == keywords == report["chunks"]["total"] == report["chunks_embedded"] > 0
+    assert report["tokens"] == 10 * chunks and report["cost_usd"] == pytest.approx(1e-6 * chunks)
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+def test_a_one_line_edit_embeds_only_that_file(capsys, sample_repo, fake_openrouter):
+    index_json(capsys, sample_repo)
+    before = ids_by_path(sample_repo, exclude="app/models/invoice.rb")
+    fake_openrouter.requests.clear()
+    path = sample_repo / "app/models/invoice.rb"
+    path.write_text(path.read_text().replace("def total", "def total # edited", 1))
+    report = index_json(capsys, sample_repo)
+    assert sent_paths(fake_openrouter.requests) == {"app/models/invoice.rb"}
+    assert ids_by_path(sample_repo, exclude="app/models/invoice.rb") == before  # the Phase 1 exit line
+    assert report["files"]["changed"] == 1 and report["files"]["new"] == 0
+
+
+def test_with_no_change_nothing_is_sent(capsys, sample_repo, fake_openrouter):
+    index_json(capsys, sample_repo)
+    fake_openrouter.requests.clear()
+    report = index_json(capsys, sample_repo)
+    assert fake_openrouter.requests == [] and report["chunks_embedded"] == 0
+
+
+def test_a_failed_request_keeps_the_finished_files_and_the_next_run_resumes(capsys, sample_repo, fake_openrouter, monkeypatch):
+    monkeypatch.setattr(embed, "BATCH", 5)
+    fake_openrouter.on[1] = fake_openrouter.on[2] = lambda reply: reply
+    fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
+    assert code == 1
+    changed = sum(1 for e in walk.scan(sample_repo) if not (e.category or e.skip_reason or e.vanished))
+    finished = finished_files(sample_repo, fake_openrouter.requests[:2])
+    assert stored_paths(sample_repo) == finished  # the rest keep no rows
+    reason = f"stopped after {len(finished)} of {changed} changed files: HTTP 503 from OpenRouter after 5 attempts (No instances available)"
+    assert err.splitlines()[-1] == f"codegrasp: {reason}; run `codegrasp index` again to resume"
+    stopped = json.loads(out)
+    assert stopped["stopped_early"] == reason
+    # Two requests of 5 texts went through; the fake bills 10 tokens and 1e-6 dollars a text.
+    assert (stopped["chunks_embedded"], stopped["tokens"]) == (10, 100) and stopped["cost_usd"] == pytest.approx(10e-6)
+    assert status_json(capsys, sample_repo)["state"] == "incomplete"
+    fake_openrouter.every = None
+    fake_openrouter.requests.clear()
+    index_json(capsys, sample_repo)
+    assert sent_paths(fake_openrouter.requests).isdisjoint(finished)  # only what was left
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+def test_a_file_that_spans_two_requests_commits_whole(capsys, tmp_path, fake_openrouter, monkeypatch):
+    repo = three_method_repo(tmp_path)
+    monkeypatch.setattr(embed, "BATCH", 2)
+    fake_openrouter.on[1] = lambda reply: reply
+    fake_openrouter.every = failing(lambda: http_error(400, "bad input"))
+    code, out, err = run_cli(capsys, "index", "--repo", str(repo))
+    assert code == 1 and stored_paths(repo) == set()  # its first two chunks had vectors, and it is still absent
+    fake_openrouter.every = None
+    index_json(capsys, repo)
+    assert stored_paths(repo) == {"lib/three.rb"}
+
+
+def test_a_rejected_key_exits_2_and_commits_no_file(capsys, sample_repo, fake_openrouter):
+    fake_openrouter.every = failing(lambda: http_error(401, "User not found"))
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and "OpenRouter rejected the key" in err
+    assert stored_paths(sample_repo) == set() and len(fake_openrouter.requests) == 1
+
+
+def test_another_model_in_the_index_is_refused_before_any_request(capsys, sample_repo, fake_openrouter):
+    report = index_json(capsys, sample_repo)
+    with db(sample_repo) as conn:
+        conn.execute("UPDATE meta SET value = 'openai/text-embedding-3-small' WHERE key = 'model'")
+    fake_openrouter.requests.clear()
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and fake_openrouter.requests == []
+    assert f"run `codegrasp index --rebuild` (re-embeds about {report['chunks']['total']} chunks; costs cents)" in err
+
+
+@pytest.mark.parametrize("status", [401, 402, 403, 503])
+def test_the_key_appears_nowhere(capsys, sample_repo, fake_openrouter, monkeypatch, caplog, status):
+    caplog.set_level(logging.DEBUG)  # the default level would miss a debug line
+    sentinel = "sk-or-sentinel-9876543210"
+    monkeypatch.setenv(embed.KEY, sentinel)
+    fake_openrouter.every = failing(lambda: http_error(status, f"no such key {sentinel}"))
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
+    assert code in (1, 2) and "[redacted]" in err
+    assert sentinel not in out + err + caplog.text
+    for path in (sample_repo / ".codegrasp").glob("index.sqlite*"):
+        assert sentinel.encode() not in path.read_bytes()
+
+
+def test_a_key_rejected_in_the_middle_of_a_run_keeps_the_finished_files(capsys, sample_repo, fake_openrouter, monkeypatch):
+    monkeypatch.setattr(embed, "BATCH", 5)
+    fake_openrouter.on[1] = lambda reply: reply
+    fake_openrouter.every = failing(lambda: http_error(401, "User not found"))
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
+    finished = finished_files(sample_repo, fake_openrouter.requests[:1])
+    changed = sum(1 for e in walk.scan(sample_repo) if not (e.category or e.skip_reason or e.vanished))
+    cause = "OpenRouter rejected the key: HTTP 401 (User not found); check OPENROUTER_API_KEY"
+    detail = (
+        f"the run stopped partway, after {len(finished)} of {changed} changed files, "
+        f"with 5 chunks embedded, 50 tokens, and a cost of $0.000005: {cause}"
+    )
+    assert code == 2
+    assert err.splitlines()[-1] == f"codegrasp: {detail}; then run `codegrasp index` again to resume"
+    stopped = json.loads(out)  # this exit 2 already did work, so --json prints the partial summary
+    assert stopped["stopped_early"] == detail
+    assert (stopped["chunks_embedded"], stopped["tokens"]) == (5, 50) and stopped["cost_usd"] == pytest.approx(5e-6)
+    assert finished and stored_paths(sample_repo) == finished
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "incomplete"
+    assert report["reason"] == f"the last index run stopped early ({cause}); run `codegrasp index` to finish it"
+    fake_openrouter.every = None
+    index_json(capsys, sample_repo)  # a good key finishes the run
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+    with db(sample_repo) as conn:  # a later run that dies without a word must not show the old cause
+        conn.execute("UPDATE meta SET value = 'running' WHERE key = 'run_state'")
+    assert status_json(capsys, sample_repo)["reason"] == index.INCOMPLETE
+
+
+@pytest.mark.parametrize(
+    ("answer", "code", "requests"),
+    [
+        (lambda: http_error(401, "User not found"), 2, 1),
+        (lambda: http_error(402, "Insufficient credits"), 2, 1),
+        (lambda: urllib.error.URLError(ConnectionRefusedError(61, "Connection refused")), 2, 5),
+    ],
+)
+def test_a_rebuild_whose_key_check_fails_deletes_nothing(capsys, sample_repo, fake_openrouter, answer, code, requests):
+    index_json(capsys, sample_repo)
+    path = sample_repo / ".codegrasp/index.sqlite"
+    before = path.read_bytes()
+    fake_openrouter.requests.clear()
+    fake_openrouter.every = failing(answer)
+    status, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--rebuild", "--json")
+    assert status == 2 and out == "" and path.read_bytes() == before  # nothing ran, so exit 2
+    assert err.splitlines() == [
+        "checking the key with one small request before the rebuild",
+        err.splitlines()[-1],
+    ] and err.splitlines()[-1].startswith("codegrasp: the rebuild stopped before it deleted anything: ")
+    assert [len(body["input"]) for body in fake_openrouter.requests] == [1] * requests  # only the key check went out
+
+
+def test_a_rebuild_checks_the_key_with_one_small_request_then_builds(capsys, sample_repo, fake_openrouter):
+    index_json(capsys, sample_repo)
+    fake_openrouter.requests.clear()
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--rebuild", "--json")
+    report = json.loads(out)
+    assert code == 0 and err.splitlines()[0] == "checking the key with one small request before the rebuild"
+    first, *rest = fake_openrouter.requests
+    assert len(first["input"]) == 1
+    assert sum(len(body["input"]) for body in rest) == report["chunks_embedded"] == report["chunks"]["total"] > 0
+
+
+def test_a_stop_before_embedding_says_that_no_changed_file_was_stored(capsys, sample_repo, fake_openrouter, monkeypatch):
+    index_json(capsys, sample_repo)
+    (sample_repo / "docs/guide.md").unlink()  # a removal for the walk phase
+    path = sample_repo / "app/models/invoice.rb"
+    path.write_text(path.read_text() + "\n# edited\n")
+
+    def broken(conn, path):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(store, "remove_file", broken)
+    fake_openrouter.requests.clear()
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
+    seen = json.loads(out)["files"]["seen"]
+    assert code == 1 and fake_openrouter.requests == []
+    assert err.splitlines()[-1] == (
+        f"codegrasp: index stopped: OperationalError: disk I/O error; {seen} of {seen} files checked, "
+        "and no file was embedded yet; run `codegrasp index` again to resume"
+    )
+
+
+def test_a_key_a_header_cannot_carry_exits_2_and_creates_nothing(capsys, sample_repo, monkeypatch):
+    monkeypatch.setenv(embed.KEY, "sk-or-sentinel-3333\n")
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and err == f"codegrasp: {embed.BAD_KEY}\n" and out == ""
+    assert not (sample_repo / ".codegrasp").exists()
+
+
+def test_the_summary_says_unknown_when_the_api_reports_no_usage(capsys, sample_repo, fake_openrouter):
+    fake_openrouter.every = lambda reply: {key: value for key, value in reply.items() if key != "usage"}
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 0 and {"tokens: unknown", "cost: unknown"} <= set(out.splitlines())
+
+
+def test_progress_names_the_job_then_each_request_on_stderr(capsys, sample_repo, fake_openrouter, monkeypatch):
+    monkeypatch.setattr(embed, "BATCH", 5)
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
+    report = json.loads(out)
+    total, files = report["chunks_embedded"], report["files"]["new"]
+    done = [min(n, total) for n in range(5, total + 5, 5)]
+    assert code == 0 and err.splitlines() == [f"embedding {total} chunks from {files} files"] + [
+        f"embedded {n} of {total} chunks" for n in done
+    ]
+
+
+def test_status_says_a_key_with_a_line_break_cannot_serve_the_vector_lens(capsys, sample_repo, fake_openrouter, monkeypatch):
+    index_json(capsys, sample_repo)
+    monkeypatch.setenv(embed.KEY, "sk-or-sentinel-1111\n")
+    code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo), "--json")
+    vector = next(entry for entry in json.loads(out)["lenses"] if entry["name"] == "vector")
+    assert code == 0 and vector == {"name": "vector", "available": False, "reason": embed.BAD_KEY}
+    assert "sentinel" not in out + err
+
+
+def test_a_sqlite_too_old_for_the_index_is_refused_before_a_rebuild_deletes_anything(capsys, sample_repo, fake_openrouter, monkeypatch):
+    index_json(capsys, sample_repo)
+    path = sample_repo / ".codegrasp/index.sqlite"
+    before = path.read_bytes()
+    fake_openrouter.requests.clear()
+    monkeypatch.setattr(sqlite3, "sqlite_version_info", (3, 41, 2))
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--rebuild")
+    assert code == 2 and "is older than 3.42" in err
+    assert fake_openrouter.requests == [] and path.read_bytes() == before
+
+
+def shorter(reply):
+    """The fake's reply with every vector cut to 32 numbers: the model changed its vector length."""
+    return {**reply, "data": [{**item, "embedding": item["embedding"][:32]} for item in reply["data"]]}
+
+
+def test_a_model_that_starts_returning_another_vector_length_needs_a_rebuild(capsys, sample_repo, fake_openrouter):
+    index_json(capsys, sample_repo)
+    fake_openrouter.every = shorter
+    path = sample_repo / "app/models/invoice.rb"
+    path.write_text(path.read_text() + "\n# edited\n")
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
+    message = err.splitlines()[-1].removeprefix("codegrasp: ")
+    assert code == 2 and message.startswith("the run stopped partway,")
+    assert "vectors of length 32, and this index holds vectors of length 64" in message
+    assert json.loads(out)["stopped_early"] == message
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "needs_rebuild" and not any(lens["available"] for lens in report["lenses"])
+    assert report["reason"].startswith("the last index run found that the embedding model returned vectors of length 32, ")
+    assert f"(re-embeds about {report['chunks']} chunks; costs cents)" in report["reason"]  # the size the index still has
+    fake_openrouter.requests.clear()
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and "--rebuild" in err and fake_openrouter.requests == []  # refused before a paid request
+    code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(sample_repo))
+    assert code == 2 and "--rebuild" in err and fake_openrouter.requests == []
+    index_json(capsys, sample_repo, "--rebuild")  # the model's new length
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+def test_a_sqlite_without_fts5_is_refused_before_a_rebuild_deletes_anything(capsys, sample_repo, fake_openrouter, monkeypatch):
+    index_json(capsys, sample_repo)
+    path = sample_repo / ".codegrasp/index.sqlite"
+    before = path.read_bytes()
+    fake_openrouter.requests.clear()
+    monkeypatch.setattr(store, "_SCHEMA", store._SCHEMA.replace("USING fts5", "USING fts5_missing"))
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--rebuild")
+    assert code == 2 and "has no FTS5" in err
+    assert fake_openrouter.requests == [] and path.read_bytes() == before
+
+
+def test_a_length_change_in_the_middle_of_a_first_build_keeps_the_finished_files(capsys, sample_repo, fake_openrouter, monkeypatch):
+    monkeypatch.setattr(embed, "BATCH", 5)
+    fake_openrouter.on[1] = lambda reply: reply
+    fake_openrouter.every = shorter
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    finished = finished_files(sample_repo, fake_openrouter.requests[:1])
+    assert code == 2 and "the run stopped partway," in err and finished and stored_paths(sample_repo) == finished
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "needs_rebuild" and report["reason"].startswith("the last index run found that ")
+    rebuilt = index_json(capsys, sample_repo, "--rebuild")  # every vector now has the new length
+    assert f"(re-embeds about {rebuilt['chunks_embedded']} chunks; costs cents)" in report["reason"]
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+def test_a_length_change_that_only_search_meets_leaves_status_ready(capsys, sample_repo, fake_openrouter):
+    index_json(capsys, sample_repo)
+    fake_openrouter.every = shorter
+    fake_openrouter.requests.clear()
+    index_json(capsys, sample_repo)  # no file changed, so no request goes out and nothing is learned
+    assert fake_openrouter.requests == [] and status_json(capsys, sample_repo)["state"] == "ready"
+    code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(sample_repo), "--json")
+    assert code == 0 and err == ""
+    result = json.loads(out)
+    vector = next(entry for entry in result["lenses"] if entry["name"] == "vector")
+    assert vector["status"] == "failed" and "vector of length 32, and this index holds vectors of length 64" in vector["reason"]
+    assert any(hit["found_by"] == ["keyword"] for hit in result["hits"])
+    assert status_json(capsys, sample_repo)["state"] == "ready"  # search never writes (AGENTS.md rule 9)
+
+
+def test_an_index_request_holds_no_more_characters_than_the_budget(capsys, sample_repo, fake_openrouter, monkeypatch):
+    monkeypatch.setattr(embed, "BATCH_CHARS", 2000)
+    index_json(capsys, sample_repo)
+    sizes = [[len(text) - len(embed.DOCUMENT_PREFIX) for text in body["input"]] for body in fake_openrouter.requests]
+    assert len(sizes) > 1 and all(sum(size) <= 2000 or len(size) == 1 for size in sizes)
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+def test_a_file_that_one_request_finished_is_stored_when_the_next_request_fails(capsys, sample_repo, fake_openrouter, monkeypatch):
+    # Each request is its own step, so the index does not hold a finished file back for a later request.
+    monkeypatch.setattr(embed, "BATCH_CHARS", 2000)
+    fake_openrouter.on[1] = lambda reply: reply
+    fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    finished = finished_files(sample_repo, fake_openrouter.requests[:1])
+    assert code == 1 and finished and stored_paths(sample_repo) == finished

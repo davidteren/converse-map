@@ -6,8 +6,14 @@ import subprocess
 
 import pytest
 
-from codegrasp import chunk, cli, store, walk
+from codegrasp import chunk, cli, embed, index, store, walk
 from conftest import FAKE_SECRET, SECRET_FILES, git
+
+
+@pytest.fixture(autouse=True)
+def openrouter(fake_openrouter):
+    """`index` needs the key, so every test here runs with the fake OpenRouter."""
+    return fake_openrouter
 
 
 def run_cli(capsys, *args):
@@ -121,25 +127,23 @@ def test_a_file_that_becomes_binary_loses_its_chunks(capsys, sample_repo):
 
 def test_a_run_that_stops_early_exits_1_leaves_incomplete_and_resumes(capsys, sample_repo, monkeypatch):
     real_replace = store.replace_file
-    calls = []
+    committed = []
 
-    def failing_replace(*args, **kwargs):
-        calls.append(args[1])
-        if len(calls) == 2:
-            raise OSError(28, "No space left on device")
-        return real_replace(*args, **kwargs)
+    def failing_replace(conn, path, sha256, skip_reason, rows):
+        if skip_reason is None:
+            committed.append(path)
+            if len(committed) == 2:
+                raise OSError(28, "No space left on device")
+        return real_replace(conn, path, sha256, skip_reason, rows)
 
     monkeypatch.setattr(store, "replace_file", failing_replace)
-    paths = walk.list_files(sample_repo)
+    changed = sum(1 for e in walk.scan(sample_repo) if not (e.category or e.skip_reason or e.vanished))
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
     assert code == 1
-    done = paths.index(calls[1])  # every file listed before the failing one finished
-    assert err == (
-        "codegrasp: index stopped: OSError: [Errno 28] No space left on device; "
-        f"{done} of {len(paths)} files done; run `codegrasp index` again to resume\n"
-    )
+    reason = f"stopped after 1 of {changed} changed files: OSError: [Errno 28] No space left on device"
+    assert err.splitlines()[-1] == f"codegrasp: {reason}; run `codegrasp index` again to resume"
     report = json.loads(out)
-    assert report["stopped_early"].startswith("OSError")
+    assert report["stopped_early"] == reason
     assert report["files"]["new"] == 1
 
     assert status_json(capsys, sample_repo)["state"] == "incomplete"
@@ -161,6 +165,15 @@ def test_status_reports_indexing_while_a_run_holds_the_lock(capsys, sample_repo)
         report = status_json(capsys, sample_repo)
     assert report["state"] == "indexing"
     assert "wait" in report["reason"]
+    # No index file yet, so no lens can be asked: search would exit 2 now.
+    assert report["lenses"] == [{"name": name, "available": False, "reason": index.INDEXING} for name in ("keyword", "vector")]
+
+
+def test_while_a_run_updates_a_readable_index_both_lenses_stay_available(capsys, sample_repo):
+    index_json(capsys, sample_repo)
+    with store.run_lock(sample_repo):
+        report = status_json(capsys, sample_repo)
+    assert report["state"] == "indexing" and all(lens["available"] for lens in report["lenses"])
 
 
 @pytest.mark.parametrize("damage", ["garbage", "version"])
@@ -196,30 +209,40 @@ def test_status_json_after_a_run_matches_the_tables(capsys, sample_repo):
     assert report["schema_version"] == store.SCHEMA_VERSION
     assert report["skipped"] == run_report["skipped"]
     assert report["last_indexed_at"]
-    assert report["lenses"] == []
+    assert (report["model"], report["dimensions"]) == ("voyageai/voyage-code-4", 64)  # 64: the fake's length
+    assert report["lenses"] == [{"name": "keyword", "available": True}, {"name": "vector", "available": True}]
 
 
 def test_status_text_leads_with_the_state_and_the_reason(capsys, sample_repo):
     code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
     assert code == 0
     assert out.startswith(
-        "state: missing\nreason: no index yet: a person builds the first index in a terminal with `codegrasp index`\n"
+        "state: missing\nreason: no index yet: a person builds the first index in a terminal with `codegrasp index` "
+        "(it sends this repo's code to OpenRouter)\n"
     )
+    assert out.endswith("lens keyword: unavailable\nlens vector: unavailable\n")  # the reason above, not three times
+
+
+def test_status_text_gives_a_lens_its_own_reason(capsys, sample_repo, monkeypatch):
+    index_json(capsys, sample_repo)
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
+    assert out.splitlines()[-2:] == ["lens keyword: available", f"lens vector: unavailable, {embed.NO_KEY}"]
 
 
 def test_index_text_prints_one_fact_per_line(capsys, sample_repo):
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
-    assert code == 0 and err == ""
+    assert code == 0 and err.startswith("embedding ")  # progress goes to stderr
     labels = [line.split(":", 1)[0] for line in out.splitlines()]
-    assert labels == ["repo", "index", "files", "skipped", "denied", "chunks", "time"]
+    assert labels == ["repo", "index", "files", "skipped", "denied", "chunks", "embedded", "tokens", "cost", "time"]
     assert "denied: 5 (dependency or build output: 1, secret: 4)\n" in out
     assert re.search(r"^files: seen: \d+, indexed: \d+, new: \d+, changed: \d+, unchanged: \d+, removed: \d+$", out, re.M)
     assert re.search(r"^chunks: total: \d+, written: \d+$", out, re.M)
 
 
-def test_index_json_is_one_object_with_an_empty_stderr(capsys, sample_repo):
+def test_index_json_is_one_object_and_progress_goes_only_to_stderr(capsys, sample_repo):
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
-    assert code == 0 and err == ""
+    assert code == 0 and err and all(line.startswith(("embedding ", "embedded ")) for line in err.splitlines())
     assert isinstance(json.loads(out), dict)
 
 
@@ -286,7 +309,8 @@ def test_a_failed_last_write_exits_1_and_leaves_incomplete(capsys, sample_repo, 
     monkeypatch.setattr(store, "set_meta", failing_set)
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 1 and out == ""
-    assert err.startswith("codegrasp: index stopped: OperationalError: disk I/O error; ")
+    last = err.splitlines()[-1]
+    assert last.startswith("codegrasp: stopped after ") and "changed files: OperationalError: disk I/O error; " in last
     monkeypatch.setattr(store, "set_meta", real_set)
     assert status_json(capsys, sample_repo)["state"] == "incomplete"
 
@@ -382,7 +406,10 @@ def test_status_text_when_ready_prints_the_counts(capsys, sample_repo):
     code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
     assert code == 0
     labels = [line.split(":", 1)[0] for line in out.splitlines()]
-    assert labels == ["state", "repo", "index", "schema version", "last indexed", "files indexed", "chunks", "skipped"]
+    assert labels == [
+        "state", "repo", "index", "schema version", "model", "vector length", "last indexed", "files indexed",
+        "chunks", "skipped", "lens keyword", "lens vector",
+    ]
     assert f"chunks: {run_report['chunks']['total']}\n" in out
 
 
@@ -593,24 +620,32 @@ def test_status_reads_one_snapshot_while_a_run_writes(capsys, sample_repo, monke
     assert status_json(capsys, sample_repo)["chunks"] == before["chunks"] > 0
 
 
-def test_a_removed_file_leaves_no_text_in_the_index_file(capsys, sample_repo):
+def test_removed_or_edited_text_leaves_no_trace_in_the_index_files(capsys, sample_repo):
+    # One keyword token each, and one the stemmer keeps whole. The keyword index stores a term's
+    # tail even when the term shares a prefix with the term before it, so the tails are checked.
     (sample_repo / "notes").mkdir()
-    (sample_repo / "notes/gone.md").write_text("# Gone\n\ncg-removed-marker\n")
+    (sample_repo / "notes/gone.md").write_text("# Gone\n\nzqxqgoneprooftail\n")
+    (sample_repo / "notes/kept.md").write_text("# Kept\n\nzqxqeditprooftail\n")
     index_json(capsys, sample_repo)
     (sample_repo / "notes/gone.md").unlink()
+    (sample_repo / "notes/kept.md").write_text("# Kept\n\nplain words now\n")
     index_json(capsys, sample_repo)
     with db(sample_repo) as conn:
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     for path in (sample_repo / ".codegrasp").glob("index.sqlite*"):
-        assert b"cg-removed-marker" not in path.read_bytes(), path.name
+        data = path.read_bytes()
+        assert b"goneprooftail" not in data and b"editprooftail" not in data, path.name
 
 
 def test_the_json_reports_keep_their_keys(capsys, sample_repo):
     report = index_json(capsys, sample_repo)
-    assert set(report) == {"repo", "index", "files", "skipped", "denied", "chunks", "seconds", "stopped_early"}
+    assert set(report) == {
+        "repo", "index", "files", "skipped", "denied", "chunks", "chunks_embedded", "tokens", "cost_usd",
+        "seconds", "stopped_early",
+    }
     assert set(report["chunks"]) == {"total", "written"}
     assert set(status_json(capsys, sample_repo)) == {
-        "repo", "index", "state", "reason", "schema_version", "last_indexed_at",
+        "repo", "index", "state", "reason", "schema_version", "model", "dimensions", "last_indexed_at",
         "files_indexed", "chunks", "skipped", "lenses",
     }
 
@@ -656,3 +691,38 @@ def test_index_and_status_agree_on_a_linked_index_folder_that_git_tracks(capsys,
     assert code == 2 and "is a link, holds a link, or is not a folder" in err and "git rm" not in err
     code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
     assert code == 2 and "is a link, holds a link, or is not a folder" in err
+
+
+def test_with_the_key_removed_the_vector_lens_is_unavailable(capsys, sample_repo, monkeypatch):
+    index_json(capsys, sample_repo)
+    monkeypatch.delenv(embed.KEY)
+    lenses = status_json(capsys, sample_repo)["lenses"]
+    assert lenses == [
+        {"name": "keyword", "available": True},
+        {"name": "vector", "available": False, "reason": embed.NO_KEY},
+    ]
+
+
+def test_another_model_makes_both_lenses_unavailable_and_status_still_exits_0(capsys, sample_repo):
+    index_json(capsys, sample_repo)
+    with db(sample_repo) as conn:
+        conn.execute("UPDATE meta SET value = 'openai/text-embedding-3-small' WHERE key = 'model'")
+    report = status_json(capsys, sample_repo)  # asserts exit 0
+    assert report["state"] == "needs_rebuild" and "codegrasp index --rebuild" in report["reason"]
+    assert all(lens == {"name": lens["name"], "available": False, "reason": report["reason"]} for lens in report["lenses"])
+
+
+def test_with_no_index_the_model_fields_are_null_and_no_lens_can_be_asked(capsys, sample_repo):
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "missing" and report["model"] is None and report["dimensions"] is None
+    assert [lens["available"] for lens in report["lenses"]] == [False, False]
+    assert all(lens["reason"] == index.MISSING for lens in report["lenses"])
+
+
+def test_the_key_appears_in_no_status_output(capsys, sample_repo, monkeypatch):
+    sentinel = "sk-or-sentinel-4444444444"
+    index_json(capsys, sample_repo)
+    monkeypatch.setenv(embed.KEY, sentinel)
+    for args in (("status",), ("status", "--json")):
+        code, out, err = run_cli(capsys, *args, "--repo", str(sample_repo))
+        assert code == 0 and sentinel not in out + err

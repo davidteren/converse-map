@@ -18,8 +18,8 @@ Gate for every plan, on the exact commit that becomes the pull request head:
 2. The review gate in [AGENTS.md](../../AGENTS.md): `/ce-code-review`, then `/ie-review`, then `/cubic-loop` in local mode.
 
 - [ ] **F-21 question set.** Draft the Miela questions from merged Miela pull requests, in a session with no MCP servers connected. Commit them on the branch `eval/f21-questions` and open a pull request. David reviews and approves it, but merges it only with the run, so nobody who builds EP-03 to F-18 reads the answer key. No code. It can start now. Plan: [F-21 plan](2026-09-28-006-feat-f-21-augment-comparison-plan.md), first part.
-- [x] **EP-03 The local index (F-6, F-7, F-8).** Owns the Python package, the test run, CI, the walk and its deny list, the chunkers, the SQLite store, the index run, and the `index` and `status` commands. Plan: [EP-03 plan](2026-09-28-001-feat-ep-03-local-index-plan.md). Built on the branch `feat/ep-03-local-index`, not merged yet. Review: [deep review](../reviews/deep-review-ep-03-2026-09-28.md) and [test audit](../reviews/test-audit-ep-03-2026-09-28.md).
-- [ ] **EP-04 Search (F-9, F-10).** Owns embeddings through OpenRouter, the vectors, keyword search, the merged result, the `search` command, and the refusal to mix models. Needs EP-03. Plan: [EP-04 plan](2026-09-28-002-feat-ep-04-search-plan.md).
+- [x] **EP-03 The local index (F-6, F-7, F-8).** Owns the Python package, the test run, CI, the walk and its deny list, the chunkers, the SQLite store, the index run, and the `index` and `status` commands. Plan: [EP-03 plan](2026-09-28-001-feat-ep-03-local-index-plan.md). Merged in pull request #15. Review: [deep review](../reviews/deep-review-ep-03-2026-09-28.md) and [test audit](../reviews/test-audit-ep-03-2026-09-28.md).
+- [x] **EP-04 Search (F-9, F-10).** Owns embeddings through OpenRouter, the vectors, keyword search, the merged result, the `search` command, and the refusal to mix models. Needs EP-03. Plan: [EP-04 plan](2026-09-28-002-feat-ep-04-search-plan.md). Built on the branch `feat/ep-04-search`, in pull request #16, which is open and not merged yet. Review: [deep review](../reviews/deep-review-ep-04-2026-09-29.md) and [test audit](../reviews/test-audit-ep-04-2026-09-29.md).
 - [ ] **EP-05 The agent connection (F-11).** Owns the stdio MCP server with the index, search, and status tools, and the install lines for Claude and Grok. Needs EP-04. Plan: [EP-05 plan](2026-09-28-003-feat-ep-05-mcp-server-plan.md).
 - [ ] **F-17 Exact search (EP-07).** Owns the ripgrep lens as a command and as a tool on the same server, and adds ripgrep to CI. Needs EP-05. Plan: [F-17 plan](2026-09-28-004-feat-f-17-exact-search-plan.md).
 - [ ] **F-18 Symbol lookup (EP-07).** Owns the language server lens as a command and as a tool, and the AGENTS.md and PRD change that allows a named server's own folder. Needs F-17, because both change the same command and server files. Plan: [F-18 plan](2026-09-28-005-feat-f-18-symbol-lookup-plan.md).
@@ -50,7 +50,7 @@ The plans rest on these facts. Each one was checked on this machine or at the so
 | Fact | What we found | Where it matters |
 |---|---|---|
 | Embedding model id | OpenRouter serves `voyageai/voyage-code-4`. The docs say `voyage-code-4`, which is the Voyage name, not the OpenRouter id. Released 2026-08-13. Context 32,000 tokens. 1024 dimensions by default (256, 512, and 2048 also). $0.12 per million tokens. | EP-04 |
-| Embedding endpoint | `POST https://openrouter.ai/api/v1/embeddings`, OpenAI-compatible: `model`, `input` (a string or a list), `encoding_format`, and `provider` routing, which includes `data_collection`. The response has `data`, `usage`, and `cost`. | EP-04 |
+| Embedding endpoint | `POST https://openrouter.ai/api/v1/embeddings`, OpenAI-compatible: `model`, `input` (a string or a list), `encoding_format`, and `provider` routing, which includes `data_collection`. The response has `data` and `usage`, and `usage` holds `cost` (found by the EP-04 live check on 2026-09-29). | EP-04 |
 | Query and document prefix | Voyage documents its `input_type` flag as a fixed prefix: queries get "Represent the query for retrieving supporting documents: " and documents get "Represent the document for retrieval: ". Whether OpenRouter forwards the flag is not settled, so CodeGrasp adds the prefix itself and never sends the flag. | EP-04 |
 | Ruby parser (run) | tree-sitter 0.26.0 with tree-sitter-ruby 0.23.1 parses Ruby 3.4 with no errors, including one-line `def x = y` methods. Node types: `class`, `module`, `method`, `singleton_method`, `singleton_class` (for `class << self`), `call`, and `do_block` (so `included do ... def x ... end end` is `call`, then `do_block`, then `method`). A broken file gives an `ERROR` node, not an exception. | EP-03 |
 | Vector search speed (run) | Plain Python scored and ranked 8,000 vectors of 1024 floats in about 0.23 seconds. At 30,000 vectors it is about 0.84 seconds. No numpy needed at Miela's size. | EP-04 |
@@ -130,7 +130,7 @@ Every plan follows these. A plan may add detail. It may not contradict them with
 
 ### Status shape
 
-- `state` is one of: `missing` (no index yet), `indexing` (a run holds the lock right now), `incomplete` (the last run stopped early), `needs_rebuild` (another schema version, another model, or a file that is not a readable index), or `ready`. Every state except `ready` carries a `reason` that names the next step.
+- `state` is one of: `missing` (no index yet), `indexing` (a run holds the lock right now), `incomplete` (the last run stopped early), `needs_rebuild` (another schema version, another model, other chunk rules, a model that an index run found returning vectors of another length, a file that is not a readable index, or git tracking files under `.codegrasp/`), or `ready`. Every state except `ready` carries a `reason` that names the next step.
 - `lenses` holds one entry per lens: `name`, `available` (true or false), and a `reason` when false. `available` means the lens can be asked; `status` started nothing and called nothing to find out. An entry may add a `command` (the program the lens would run) or a `note`.
 - `status` runs the same schema and model check that `search` runs. With `missing` or `needs_rebuild`, the `keyword` and `vector` entries are unavailable with that reason. With `indexing` or `incomplete`, they stay available, and `search` adds a `note`.
 - `status` never starts a tool, never calls the network, and never changes the index.
@@ -143,7 +143,7 @@ Every command prints plain text by default, with no color and no layout that dep
 - Then each hit prints a `path:start-end` line (a one-line hit prints `path:line`), then its snippet indented by two spaces. A lens may add one short label after the location, in parentheses, such as `(definition)` or `(reference)`. A cut snippet ends with the line `(snippet cut; the hit covers lines A to B)`.
 - No hits prints `no hits`.
 - `index` and `status` print one fact per line, as `label: value`. A problem or a needed step prints first.
-- On exit 2, the only output is `codegrasp: <message>` on stderr. The one exception is argparse's own usage errors (no subcommand, an unknown flag), which print argparse's usage line and error to stderr, also with exit 2.
+- On exit 2, stderr ends with the line `codegrasp: <message>`. `index` may print progress lines before that line: one before the first embedding request, one after each request, and one before the check request of a `--rebuild`. The other exception is argparse's own usage errors (no subcommand, an unknown flag), which print argparse's usage line and error to stderr, also with exit 2.
 
 ### Exit codes and errors
 
@@ -151,15 +151,15 @@ Every command prints plain text by default, with no color and no layout that dep
 |---|---|---|
 | 0 | The command ran. At least one lens answered. Hits can be empty. | Search with no key: the vector lens is `skipped`, the keyword lens answers. |
 | 1 | The command started and could not finish. For a lens command, no lens answered because one failed or timed out. | The embedding API still fails after retries. The language server crashes or times out. |
-| 2 | Bad use or bad setup. Nothing ran, or the only lens cannot run. | Not a git repo. No index yet. A model mismatch. No key for `index`. No ripgrep for `exact`. No language server for `symbol`. A limit out of range. |
+| 2 | Bad use or bad setup. Nothing ran, or the only lens cannot run. An index run that already did work still uses this code when the key is rejected or the vector length changes. The message then says what that run spent. | Not a git repo. No index yet. A model mismatch. No key for `index`. No ripgrep for `exact`. No language server for `symbol`. A limit out of range. |
 
 - `status` exits 0 in every state. "No index yet" is a state it reports. Bad setup (a folder outside a git repo, a `.codegrasp` that is a link, an index file it cannot open) is not a state, and it exits 2 as for any command.
-- On exit 2 the message goes to stderr, and stdout stays empty.
+- On exit 2 the message goes to stderr, and stdout stays empty. Two `index` stops are different, because the run has already done work: a key that OpenRouter rejects during the run, and a model that starts to return vectors of another length. The message then says the run stopped partway, and it names the changed files finished, the chunks embedded, the tokens, and the cost. With `--json`, stdout holds the partial summary. A parser still reads the last stderr line as the message.
 - On exit 1, a lens command still prints its result, so the failed lens and its reason are visible. `index` writes the reason and how far it got to stderr, and with `--json` it also prints the partial summary on stdout.
 - Messages name the next step for a person, because an agent often cannot act on them. For example: "no index yet: a person builds the first index in a terminal with `codegrasp index` (it sends this repo's code to OpenRouter)".
 - Over MCP, where the command would exit 2, the tool raises a tool error. Its text contains the command's message word for word. The SDK adds "Error executing tool <name>: " and the CLI adds "codegrasp: ", so tests compare the message without those prefixes.
 - Over MCP, where a lens command would exit 1, the tool returns the full result marked as an error (`isError` true), so the hits and the lens reasons stay visible.
-- Over MCP, where `index` would exit 1, the tool raises a tool error that says how far the run got and that the next run resumes.
+- Over MCP, where `index` would exit 1, the tool raises a tool error that says how far the run got and that the next run resumes. Where `index` would exit 2 after work has started, the tool error uses that same message, so the spend stays visible.
 - A skip is never a pass. A missing tool, a timeout, and a failed child each get their own status and reason.
 
 ### The index and the target repo
