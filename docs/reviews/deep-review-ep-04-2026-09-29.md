@@ -61,7 +61,7 @@ Severity: 🔴 high, 🟠 medium, 🟡 low. "Lenses" names every reviewer that r
 
 ## Residual risks
 
-- One refused request stops every later run at the same place, for example a 400 for size or a 403 moderation flag. A request of 64 chunks can hold about 384,000 characters. (adversarial)
+- One refused request stops every later run at the same place, for example a 400 for size or a 403 moderation flag. A request of 64 chunks can hold about 384,000 characters. (adversarial) Partly fixed later, in `aa58e31`: a request now holds at most 64 texts and 150,000 characters of text (`embed.BATCH_CHARS`), so size alone should not refuse a request. A 403 moderation flag still stops every later run at the same place.
 - An HTTP 200 whose body holds only an `error` object is retried as a broken response, and OpenRouter's reason is lost. (adversarial)
 - urllib follows a redirect and sends the Authorization header with it. OpenRouter would have to send the redirect. (security) Closed later, in `64423c9`: the key now goes in a header that urllib does not forward.
 - The timeout applies to each socket read, not to the whole call and not to the DNS lookup. (security, correctness, adversarial)
@@ -70,7 +70,7 @@ Severity: 🔴 high, 🟠 medium, 🟡 low. "Lenses" names every reviewer that r
 - Snippets print file text as it is, so a file with terminal escape codes reaches the terminal. (adversarial)
 - While a run holds the lock, `status` shows both lenses as available, even when the index is missing. (correctness) Fixed later, in `3b1ee3a`: `status` marks both lenses unavailable until there is a readable index.
 - The live check has no negative control for `data_collection: deny`. It proves that OpenRouter accepts the field, not that it enforces it. (security)
-- A key rejected in the middle of a run exits 2 with no partial report, as the exit-2 contract says. (predictability)
+- A key rejected in the middle of a run exits 2 with no partial report, as the exit-2 contract says. (predictability) A vector-length change in the middle of a run does the same. Issue #20 asks David whether to change the contract.
 - If the model starts to return another vector length in the middle of a run, `index` says to rebuild and `status` says `incomplete`. (predictability, adversarial) Fixed later, in pull request #16: an index run that meets the change records the cause, and after that `status`, `index`, and `search` all say `needs_rebuild`. A search that meets the change first exits 2 with the rebuild advice, but it writes nothing, so `status` says `ready` until an index run meets the change.
 
 ## How much of the review ran

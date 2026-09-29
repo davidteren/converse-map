@@ -130,7 +130,7 @@ Every plan follows these. A plan may add detail. It may not contradict them with
 
 ### Status shape
 
-- `state` is one of: `missing` (no index yet), `indexing` (a run holds the lock right now), `incomplete` (the last run stopped early), `needs_rebuild` (another schema version, another model, other chunk rules, a model that an index run found returning vectors of another length, or a file that is not a readable index), or `ready`. Every state except `ready` carries a `reason` that names the next step.
+- `state` is one of: `missing` (no index yet), `indexing` (a run holds the lock right now), `incomplete` (the last run stopped early), `needs_rebuild` (another schema version, another model, other chunk rules, a model that an index run found returning vectors of another length, a file that is not a readable index, or git tracking files under `.codegrasp/`), or `ready`. Every state except `ready` carries a `reason` that names the next step.
 - `lenses` holds one entry per lens: `name`, `available` (true or false), and a `reason` when false. `available` means the lens can be asked; `status` started nothing and called nothing to find out. An entry may add a `command` (the program the lens would run) or a `note`.
 - `status` runs the same schema and model check that `search` runs. With `missing` or `needs_rebuild`, the `keyword` and `vector` entries are unavailable with that reason. With `indexing` or `incomplete`, they stay available, and `search` adds a `note`.
 - `status` never starts a tool, never calls the network, and never changes the index.

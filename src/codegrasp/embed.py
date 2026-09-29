@@ -36,7 +36,7 @@ QUERY_PREFIX = "Represent the query for retrieving supporting documents: "
 PROVIDER = {"data_collection": "deny"}
 
 BATCH = 64  # texts per request; Voyage allows 1,000 texts and 320,000 tokens
-# Characters per request. 64 chunks of 6,000 characters of dense text, such as Japanese Markdown
+# Characters of text per request, not counting DOCUMENT_PREFIX (38 more per text). 64 chunks of 6,000 characters of dense text, such as Japanese Markdown
 # or base64, could pass 320,000 tokens, and the same request would then fail on every run.
 # 150,000 characters stay under the cap even at 2 tokens per character.
 BATCH_CHARS = 150_000
@@ -237,7 +237,10 @@ def _number(value: object) -> bool:
 
 
 def batches[T](items: Iterable[T], text: Callable[[T], str] = str) -> Iterator[list[T]]:
-    """The items in order, in requests of at most BATCH texts and BATCH_CHARS characters."""
+    """The items in order, in requests of at most BATCH texts and BATCH_CHARS characters of text.
+
+    One text longer than BATCH_CHARS goes in a request by itself. The prefix the client adds is not counted.
+    """
     batch: list[T] = []
     chars = 0
     for item in items:

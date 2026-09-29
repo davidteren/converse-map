@@ -378,7 +378,16 @@ def test_search_asks_openrouter_before_it_opens_its_read_snapshot(capsys, indexe
     # A snapshot held across the network call would keep SQLite from resetting the WAL while a run writes.
     events = []
     begin_read = store.begin_read
-    monkeypatch.setattr(store, "begin_read", lambda conn: (events.append("snapshot"), begin_read(conn))[1])
-    fake_openrouter.every = lambda reply: (events.append("request"), reply)[1]
+
+    def spy_begin_read(conn):
+        events.append("snapshot")
+        return begin_read(conn)
+
+    def spy_request(reply):
+        events.append("request")
+        return reply
+
+    monkeypatch.setattr(store, "begin_read", spy_begin_read)
+    fake_openrouter.every = spy_request
     search_json(capsys, indexed, "invoice total")
     assert events == ["request", "snapshot"]
