@@ -364,6 +364,9 @@ def test_child_processes_get_no_key_and_no_repo_or_pathspec_variable(monkeypatch
 
 
 def test_a_safe_directory_setting_in_the_environment_still_reaches_git(sample_repo, monkeypatch):
+    # This machine's own git config must not answer: a CI runner can allow every folder.
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     monkeypatch.setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")  # git acts as if another user owns it
     with pytest.raises(CodegraspError) as refused:
         walk.repo_root(sample_repo)
