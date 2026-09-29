@@ -207,7 +207,8 @@ def test_status_text_leads_with_the_state_and_the_reason(capsys, sample_repo):
     code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
     assert code == 0
     assert out.startswith(
-        "state: missing\nreason: no index yet: a person builds the first index in a terminal with `codegrasp index`\n"
+        "state: missing\nreason: no index yet: a person builds the first index in a terminal with `codegrasp index` "
+        "(it sends this repo's code to OpenRouter)\n"
     )
 
 

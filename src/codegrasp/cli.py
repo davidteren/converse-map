@@ -6,7 +6,7 @@ import sqlite3
 import sys
 from importlib.metadata import version
 
-from codegrasp import CodegraspError, index
+from codegrasp import CodegraspError, index, search
 
 
 def _print_json(data: dict) -> None:
@@ -74,6 +74,35 @@ def cmd_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def format_result(result: dict) -> str:
+    """The shared text for a lens result: problems and notes first, then each hit with its snippet."""
+    lines = []
+    for lens in result["lenses"]:
+        if lens["status"] != "answered":
+            lines.append(f"{lens['name']} {lens['status']}: {lens['reason']}")
+        elif lens.get("note"):
+            lines.append(f"{lens['name']}: {lens['note']}")
+    for hit in result["hits"]:
+        start, end = hit["start_line"], hit["end_line"]
+        lines.append(f"{hit['path']}:{start}" if start == end else f"{hit['path']}:{start}-{end}")
+        lines += [f"  {line}" if line else "" for line in hit["snippet"].split("\n")]
+        if hit["truncated"]:
+            lines.append(f"(snippet cut; the hit covers lines {start} to {end})")
+    if not result["hits"]:
+        lines.append("no hits")
+    return "\n".join(lines)
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    result = search.search(args.repo, " ".join(args.question), args.limit)
+    if args.json:
+        _print_json(result)
+    else:
+        print(format_result(result))
+    # Exit 1 when no lens answered, so a failed search never reads as an empty one.
+    return 0 if any(lens["status"] == "answered" for lens in result["lenses"]) else 1
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     report = index.status(args.repo)
     if args.json:
@@ -101,6 +130,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     status_cmd = commands.add_parser("status", parents=[repo], help="report the index state; never changes the index")
     status_cmd.set_defaults(handler=cmd_status)
+
+    search_cmd = commands.add_parser("search", parents=[repo], help="find the places that answer a question")
+    search_cmd.add_argument("question", nargs="+", help="the question, in plain words")
+    search_cmd.add_argument(
+        "--limit", type=int, default=search.LIMIT, help=f"the most hits to return, 1 to {search.MAX_LIMIT} (default {search.LIMIT})"
+    )
+    search_cmd.set_defaults(handler=cmd_search)
     return parser
 
 

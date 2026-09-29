@@ -14,7 +14,10 @@ from pathlib import Path
 
 from codegrasp import CodegraspError, chunk, embed, store, walk
 
-MISSING = "no index yet: a person builds the first index in a terminal with `codegrasp index`"
+MISSING = (
+    "no index yet: a person builds the first index in a terminal with `codegrasp index` "
+    "(it sends this repo's code to OpenRouter)"
+)
 INDEXING = "an index run is in progress; wait for it to finish"
 INCOMPLETE = "the last index run stopped early; run `codegrasp index` to finish it"
 def chunk_rules(conn: sqlite3.Connection) -> str:

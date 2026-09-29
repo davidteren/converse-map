@@ -10,7 +10,7 @@
 
 ## Status
 
-Phase 1 is in progress. The `codegrasp index` and `codegrasp status` commands run. Search, exact search, symbol lookup, and the MCP server are not built yet. The build order is in [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md).
+Phase 1 is in progress. The `codegrasp index`, `codegrasp status`, and `codegrasp search` commands run. Exact search, symbol lookup, and the MCP server are not built yet. The build order is in [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md).
 
 The 2025 attempt is not this product. It tried to run a large embedding model on the Mac, then stopped. That history is on the branch `archive/2025-qodo-local-model`. Do not build on that code. The lesson is in the product requirements: use an embedding API, and split code by syntax.
 
@@ -43,11 +43,37 @@ The index is one SQLite file, `.codegrasp/index.sqlite`, at the top of the repo.
 
 A later run embeds only the chunks of new and changed files, so a one-line edit re-embeds that one file. If a run stops early, for example on a rate limit, the files it finished stay in the index, and the next `codegrasp index` embeds only what is left.
 
+## Search
+
+```sh
+codegrasp search "where are invoices totalled"
+codegrasp search where are invoices totalled --limit 3 --json
+```
+
+`search` answers a plain question with places in the repo: a path, a line range, and a snippet. Two lenses look, and their hits are merged into one list:
+
+- `keyword` finds chunks that share words with the question, through SQLite's full-text index. It leaves out question words such as "where", "is", and "the", and its note names the words it left out.
+- `vector` finds chunks whose meaning is close to the question. It sends the question, and only the question, to OpenRouter.
+
+`--limit N` sets the most hits, from 1 to 50 (default 8). Each hit carries `path`, `start_line`, `end_line`, `snippet`, `found_by` (the lenses that found it), `kind`, `name` (the symbol or heading, or null), and `truncated`. A snippet holds at most 30 lines and 2,000 characters; when it is cut, `truncated` is true, and the line range still covers the whole chunk.
+
+Each lens reports a status:
+
+| Status | Meaning |
+|---|---|
+| `answered` | The lens ran. A `note` says what it left out, or that the last index run stopped early or is still running, so results may miss files. |
+| `skipped` | The vector lens has no `OPENROUTER_API_KEY`. Keyword hits still come back. |
+| `timeout` | OpenRouter did not answer in time (15 seconds, two attempts). |
+| `failed` | The lens could not run. The reason says why. |
+
+Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad use or bad setup, such as no index, an index that needs a rebuild, or a limit out of range. It never changes the index.
+
 ## Commands and exit codes
 
 | Command | What it does |
 |---|---|
 | `codegrasp index [--repo PATH] [--rebuild] [--json]` | Builds the index, or brings it up to date. `--rebuild` deletes the index and builds it again, and re-embeds every chunk. |
+| `codegrasp search QUESTION [--repo PATH] [--limit N] [--json]` | Finds the places that answer a question, from the keyword and vector lenses. It never changes the index. |
 | `codegrasp status [--repo PATH] [--json]` | Reports the state of the index. It never changes the index. SQLite may add its `-wal` and `-shm` side files. |
 
 `--repo` takes any folder inside the repo, and the default is the current folder. `--json` prints one JSON object. Without it, each command prints one fact per line, as `label: value`.
@@ -102,6 +128,7 @@ Markdown splits on ATX headings (`#` to `######`) only. A setext heading, a line
 
 - `codegrasp index` sends the text of every file it indexes to OpenRouter, which passes it to Voyage AI to make the vectors. Each chunk goes with its path and its symbol or heading.
 - Files on the deny list above never leave the machine: CodeGrasp never opens them.
+- `codegrasp search` sends only the question to OpenRouter, to embed it. It sends no file text.
 - Every request asks OpenRouter to route only to providers that do not keep their inputs (`provider.data_collection = deny`). The live check on 2026-09-29 showed that this routing works for `voyageai/voyage-code-4`.
 - CodeGrasp adds Voyage's documented query and document prefixes itself and never sends Voyage's `input_type` flag. The live check found the same vectors either way.
 - `scripts/openrouter_live_check.py` reruns that check. It sends only made-up text, never your code, and costs well under one cent. Run it again whenever the model changes.
