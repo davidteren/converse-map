@@ -1,6 +1,6 @@
 # CodeGrasp: Product Requirements
 
-**Status:** Draft v1.1. 2026-09-27
+**Status:** Draft v1.5. 2026-09-27
 **Owner:** David Teren
 **Repo:** private `github.com/davidteren/code_grasp`
 **Command name:** `codegrasp`
@@ -11,13 +11,39 @@
 
 **What.** CodeGrasp is the context layer for agent work in a repo. An agent asks where something lives and gets a file and a line range. It can look by meaning, by exact text, and, when a language server is installed, by symbol. Later, the same tool can run checks and keep a note of what failed.
 
-**Why.** The expensive miss happens before the pull request. A vague task becomes a plan, then code, then a review. If the plan never saw the real code, Mutineer and the GitHub review bots find the hole last. CodeGrasp exists so the early steps can see the repo the way Augment does today, without sending that job to Augment.
+**Why.** The expensive miss happens before the pull request. An early stage turns a vague task into a plan, then into code, then into a review. If that stage never saw the real code, Mutineer and the GitHub review bots find the hole last. CodeGrasp exists so those early steps can see the repo the way Augment does today, without sending that job to Augment.
 
 **How.** A local MCP server answers questions about one checkout. Meaning search uses a SQLite index and an embedding API. Exact search calls ripgrep. Symbol search talks to a language server when one is present. A team can later run that index on a stronger machine and refresh it when a branch is merged. The laptop still calls MCP. Checks such as Mutineer stay a second stage. They produce findings. They do not replace the context.
 
 **Name.** CodeGrasp. Decided 2026-09-27. It is one part of the workflow, not the workflow. Mutineer stays the Ruby gem that changes code one line at a time. CodeGrasp may run that gem later as one check. It does not absorb it.
 
-**The loop around this repo.** David already moves a vague task through a fixed sequence: brainstorm, then a plan, then the work, then review (intent review, code review, and Cubic), then a pull request. CodeGrasp does not replace those skills. It is what they call when they need the repo. The shift-left goal is to teach the early skills from what the late checks find, so the next plan does not repeat the miss. Writing those skills is out of this repository. Storing a finding against a file, so a skill can read it, is in scope later (F-20).
+**The destination.** The finished product is one call. An agent uses it while planning, while changing code, and while reviewing. The call returns the place in the code, who uses it, what else moves, and the requirement when a person provided one. The picture is [docs/CONTEXT.md](CONTEXT.md). The features in this file are slices of that call. Do not build a lens that this file has not scheduled.
+
+**The loop around this repo.** CodeGrasp is the context layer for a modern agentic lifecycle. It is not one method, and it is not blind to the methods David already uses. Compound Engineering is one lifecycle. Spec-driven development is another. Any other software lifecycle in the agentic era counts the same way.
+
+**Two harnesses.** An agent brings an internal harness. That harness is its reasoning, the skills it ships with, and the workflows it offers. A new model version can change that behaviour. CodeGrasp does not own that harness, and it does not try to freeze it.
+
+The harness a team defines is external. The team writes a few skills. Each skill has one job, and the engineer points it at one input. Many agents, checks, and sub-skills run under those few names. The engineer recalls the names and the next step. The engineer does not have to learn the machinery. As that harness improves, more of it stays in the background.
+
+**Compound Engineering, as one external harness.** A vague task that starts at the plan step is sent to brainstorm first. Brainstorm produces a full plan. The work step follows. Review then runs code review, intent review, and Cubic. A pull request comes after that. Those skills stay outside this repo. They call CodeGrasp when they need the repo.
+
+**Spec-driven development, as another external harness.** The working example is the `ablefy-sdd` plugin in the private repo `elopage/ablefy_stack`. The engineer calls five skills. The plugin names are `sdd-brainstorm`, `sdd-spec`, `sdd-implement-epic`, `sdd-verify-epic`, and `sdd-init-docs`. The short names `brainstorm`, `spec`, `implement-epic`, `verify-epic`, and `init-docs` still mean the same commands.
+
+| Skill | When you call it | What you point it at |
+|---|---|---|
+| Brainstorm | There is no PRD yet | A roadmap epic already in the repo |
+| Spec | A PRD exists | The PRD file, such as `specs/prd-<identifier>.md` |
+| Implement epic | The technical spec exists | The epic identifier |
+| Verify epic | You want an independent check | The epic identifier |
+| Init docs | The written domain context is stale | One domain, such as payments |
+
+Brainstorm turns that epic into a PRD by asking the user, in rounds, until the PRD is about 90 percent trustworthy. It does not treat the PRD as ready under that bar. A blocking question keeps it under the bar. A requirement from the epic that is not yet in the PRD keeps it under the bar. Spec turns the PRD into a technical plan grounded in the real code. It stops when no PRD exists. It asks technical questions until it is about 90 percent ready, and it does not report that score while a requirement is unmapped. That read of the real code is the job CodeGrasp is for.
+
+Implement epic builds the change, including review and verification. Verify epic checks the result against the plan and the intended behaviour. It reports. It does not fix. Init docs refreshes one domain page from the current code. It is support. It is not a delivery stage.
+
+In that Ablefy harness today, product often writes the PRD, and the engineer starts at spec. Brainstorm stays available when that PRD does not exist yet. A Jira ticket alone does not start brainstorm. Compound Engineering and intent review run inside spec and implement epic there. The engineer does not type those names on that path. Another team may point a skill at a different source. The rule that stays is the same: one skill, one input, and the machinery stays underneath.
+
+**Shift left.** Findings from Mutineer, and from review agents on the pull request, in CI, and in the build, should improve an earlier stage of the external harness. That stage may be planning, work, or review, in whichever lifecycle is in use. The aim is to catch the miss sooner, and to depend less on the pull request over time. The pull request still exists. A person applies the skill change through a review. The skill does not rewrite itself. A model release can still change the internal harness. That change is outside this plan. Writing those skills is out of this repository. Storing a finding against a file, so a skill can read it, is in scope later (F-20).
 
 **The Augment bar.** CodeGrasp is not the replacement for Augment context retrieval until a written comparison says it is equal or better. The comparison uses the same questions, on the same repo, against Augment and against CodeGrasp. The first set is on Miela, and the right file for each question is written down before either tool is run. For each question record three things: whether the right place is in the top results, how long the answer took once the index already exists, and how many tokens of snippet were handed back. CodeGrasp must hit at least as many questions as Augment. On the questions both hit, it must not return more tokens for a weaker answer. The query must not be slower than Augment. The first full index build is not part of the timing. Do not point the planning skills at CodeGrasp, and do not drop Augment, until that record is in this repo and the bar is met (F-21).
 
@@ -38,13 +64,14 @@
 
 ### Non-goals
 
-- **Not the planning workflow.** Brainstorm, plan, work, and review stay in their own skills. This repo does not edit those skills.
+- **Not the lifecycle.** Compound Engineering, spec-driven development, and any other agentic lifecycle keep their own skills. This repo does not edit those skills.
+- **Not the agent's internal harness.** Reasoning, built-in skills, and vendor workflows can change when a model changes. This repo does not pin them.
 - **Not Mutineer.** Do not reimplement mutation testing here.
 - **Not a chat over the repo.** A chat model does not create the vectors.
-- **Not IntelliJ.** Symbol lookup uses a language server. It does not embed an IDE. RubyMine still knows more about Rails when it is open.
+- **Not an embedded IDE.** Symbol lookup uses a language server. The destination still wants the facts an IDE already has. See [docs/CONTEXT.md](CONTEXT.md). Do not embed IntelliJ until a feature in this file says so. RubyMine still knows more about Rails when it is open.
 - **Not an application database.** Do not put vectors in the database of the app you are indexing.
 - **Not Postgres in the first build.** One SQLite file is the local store. The shared machine may use another store later, and only if SQLite cannot serve readers.
-- **Not other people's documents.** Only files in the target repo. Mail, tickets, and wikis wait.
+- **Not outside documents in the build.** The first build reads the target repo only. When a person provides a ticket or a requirements file, the destination call can use it. See [docs/CONTEXT.md](CONTEXT.md). Do not collect mail, tickets, or wikis until a feature in this file says so.
 - **Not a product with accounts.** A shared index is a machine the team already runs. No billing, no sign-in system.
 - **Not a public repo yet.** This GitHub repo stays private until David says otherwise.
 
@@ -216,11 +243,11 @@ A stronger machine holds the index for a named branch. Local tools call it over 
 
 ### F-20. Findings tied to a file (P1, extended)
 
-A failed check or a saved review note can be stored against a path and a line, so the next planning pass can read what was already caught.
+A failed check or a saved review note can be stored against a path and a line, so the next early stage can read what was already caught.
 
-**Story.** As David, a mutant that survived, or a review comment I choose to keep, shows up the next time an agent plans work in that area.
+**Story.** As David, a mutant that survived, or a review comment I choose to keep from a pull request, from CI, or from the build, shows up the next time an agent plans or reviews work in that area.
 
-**Acceptance.** A finding has a path, a source (Mutineer or a review note), and a short text. CodeGrasp does not edit the brainstorm, plan, or review skills. A person, or a skill outside this repo, reads the findings.
+**Acceptance.** A finding has a path, a source (Mutineer or a review note), and a short text. CodeGrasp does not edit the skills of the lifecycle. A person, or a skill outside this repo, reads the findings. That skill may belong to Compound Engineering, to spec-driven development, or to another agentic lifecycle.
 
 ### F-21. The Augment comparison (P0)
 
@@ -274,11 +301,15 @@ The first build needs the key for a real index. The default test suite stubs tha
 | R5 | The 2025 code is a trap. | Do not port FAISS, Torch, or the Qodo loader. |
 | R6 | A language server is thinner than RubyMine. | Say what symbol lookup cannot see. Do not block the index on it. |
 | R7 | A shared index can leak a private repo. | Bind it to the team network. No public port. No accounts in this plan. |
+| R8 | Fuzzy match is only a maybe. | Exact search (F-17) and keyword-plus-vector search (F-10) are the plan. Do not add a third matcher until David asks. |
 
 ---
 
 ## 8. Changelog
 
+- **v1.5, 2026-09-27.** The destination is one context call, written in [docs/CONTEXT.md](CONTEXT.md). Code facts, side effects, and provided business requirements belong in that one packet. The build order does not change.
+- **v1.4, 2026-09-27.** Two harnesses. The internal one ships with the agent and can change with a model. The external one is a few skills a team defines. The spec-driven example is Ablefy's five skills, with a PRD treated as ready only around 90 percent confidence.
+- **v1.3, 2026-09-27.** The loop is not one method. Compound Engineering, spec-driven development, and other agentic lifecycles all use CodeGrasp the same way. Late findings should improve an earlier stage of that lifecycle. Fuzzy match stays undecided (R8).
 - **v1.2, 2026-09-27.** CodeGrasp does not replace Augment until a same-question comparison shows equal or better hits, query time, and tokens returned (F-21).
 - **v1.1, 2026-09-27.** CodeGrasp is the context layer inside a larger loop, not the loop. First build is meaning search, exact search, and symbol lookup. The gate moves to the second build. A shared index, refreshed on merge, is later.
 - **v1, 2026-09-27.** First plan after the private restart. Replaces the parked local-model attempt.

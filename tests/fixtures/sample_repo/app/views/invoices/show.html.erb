@@ -1,0 +1,5 @@
+<h1>Invoice <%= @invoice.number %></h1>
+<p>Seller: <%= @invoice.seller.name %></p>
+<p>Due on: <%= l(@invoice.due_on) %></p>
+<p>Total: <%= number_to_currency(@invoice.total / 100.0) %></p>
+<%= link_to "Send a reminder", send_reminder_invoice_path(@invoice), method: :post %>

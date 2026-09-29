@@ -1,0 +1,26 @@
+[project]
+name = "codegrasp"
+version = "0.1.0"
+description = "One context call for a coding agent: the right place in a repo."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    # The standard library cannot parse Ruby. Pinned exactly: `uv tool install`
+    # does not read uv.lock, and another grammar would change the chunks.
+    "tree-sitter==0.26.0",
+    "tree-sitter-ruby==0.23.1",
+]
+
+[project.scripts]
+codegrasp = "codegrasp.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["uv_build>=0.11.21,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
