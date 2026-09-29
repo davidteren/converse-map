@@ -1,0 +1,19 @@
+docs/intent-engineering/20260929-105452-review-feat-ep-04-search.md
+  s_be14d56078e8d2::t_35a73436f8d09b 42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "0beb827d9428af2da0257e9073a31897c86e423d",
+  "prompts": {},
+  "sessions": {
+    "s_be14d56078e8d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a017ee4-da61-4a96-9a80-843bb0f41e07",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
