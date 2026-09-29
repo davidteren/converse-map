@@ -1,0 +1,34 @@
+README.md
+  h_e8a5bb9272fa34 44,71,99
+STATUS.md
+  h_e8a5bb9272fa34 4-5,21-27
+docs/plans/2026-09-28-002-feat-ep-04-search-plan.md
+  h_e8a5bb9272fa34 122,128,235,258,466,507,549
+docs/plans/INDEX-phase-1.md
+  h_e8a5bb9272fa34 146,154,157,162
+src/codegrasp/__init__.py
+  h_e8a5bb9272fa34 7-10
+src/codegrasp/cli.py
+  h_e8a5bb9272fa34 29,146-147,170-171
+src/codegrasp/embed.py
+  h_e8a5bb9272fa34 54-55
+src/codegrasp/index.py
+  h_e8a5bb9272fa34 196-197,200-203,213-221
+src/codegrasp/search.py
+  h_e8a5bb9272fa34 140-147
+tests/test_index_embed.py
+  h_e8a5bb9272fa34 163-165,167-171,293-296,327,341-346
+tests/test_search.py
+  h_e8a5bb9272fa34 239,243-246
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "ebdbe7fc3b33374b168a2c06c8de32b634e86637",
+  "prompts": {},
+  "humans": {
+    "h_e8a5bb9272fa34": {
+      "author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
