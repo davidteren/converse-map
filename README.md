@@ -37,7 +37,7 @@ codegrasp index
 codegrasp status
 ```
 
-With no key, `index` exits 2 and writes nothing, not even the `.codegrasp/` folder. A first build of a Rails app the size of Miela (about 7,600 chunks) costs cents. The summary shows the real tokens and cost, or "unknown" when the API does not report them. Progress lines go to stderr, and stdout holds only the summary.
+With no key, `index` exits 2 and writes nothing, not even the `.codegrasp/` folder. A first build costs cents: on 2026-09-29, Miela, a Rails app of 7,384 chunks, took 106 seconds and 2.4 million tokens, for $0.29. The summary shows the real tokens and cost, or "unknown" when the API does not report them. Progress lines go to stderr, and stdout holds only the summary.
 
 The index is one SQLite file, `.codegrasp/index.sqlite`, at the top of the repo. The folder holds a `.gitignore` of `*`, so git ignores it (CodeGrasp restores that file when it is missing or changed), and CodeGrasp writes nothing else in the repo. A later run splits only new and changed files again, and it drops files that are gone. To start from scratch, delete the `.codegrasp/` folder and run `codegrasp index` again.
 

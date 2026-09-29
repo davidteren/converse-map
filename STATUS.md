@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** Search is built and reviewed on its branch, every review fix is in, and all 387 tests pass.
-**What you do next:** Pick a repo for the paid search test, then say "open the PR" (EP-04).
+**What we finished:** Search indexed Miela for $0.29 and found the right file for each of four plain questions.
+**What you do next:** Say "open the PR" to run the review gate and open the pull request (EP-04).
 
 ## Board
 
