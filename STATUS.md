@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** Search is in pull request #16, with every review fix in and every bot thread answered.
-**What you do next:** Answer the two INDEX questions below, then review pull request #16 (EP-04).
+**What we finished:** Search is in pull request #16, with the second round of review fixes in and every thread answered.
+**What you do next:** Answer issues #17, #18, and #19 below, then review pull request #16 (EP-04).
 
 ## Board
 
@@ -20,7 +20,8 @@ Do not invent a second set of labels in chat.
 
 ## Open questions for David
 
-- The INDEX says that on exit 2 the only stderr output is `codegrasp: <message>`. `index` can print progress lines before that line. Should the INDEX say so, as the README now does? See `docs/reviews/deep-review-ep-04-2026-09-29.md`, "Questions for David".
-- The missing-key message says "restart the client", which suits the MCP server (EP-05) but not a terminal user. The INDEX fixes that wording. Should it change? See `docs/intent-engineering/20260929-105452-review-feat-ep-04-search.md`, #14.
+- Issue #17: `index` can print progress lines before its exit-2 error line, but the INDEX says the error line is the only stderr output. Should the INDEX say so, as the README now does?
+- Issue #18: the missing-key message says "restart the client", which suits the MCP server (EP-05) but not a terminal user. The INDEX fixes that wording. Should it change?
+- Issue #19: when the model changes its vector length and search meets it first, search exits 2 and drops its keyword hits, while `status` still says `ready`. Should search fail only the vector lens instead? This changes the EP-04 plan.
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
 - Issue #12 is still a design call.
