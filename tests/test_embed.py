@@ -1,4 +1,8 @@
+import email.message
+import http.client
+import io
 import math
+import ssl
 import urllib.error
 
 import pytest
@@ -118,11 +122,20 @@ def test_no_credits_stops_at_once_and_says_so(fake_openrouter):
     assert len(fake_openrouter.requests) == 1
 
 
-def test_a_bad_request_stops_at_once(fake_openrouter):
-    fake_openrouter.every = failing(lambda: http_error(400, "bad input"))
-    with pytest.raises(embed.CallFailed, match=r"HTTP 400 from OpenRouter \(bad input\)"):
+@pytest.mark.parametrize("status", [400, 404])
+def test_a_request_a_retry_cannot_fix_stops_at_once(fake_openrouter, status):
+    fake_openrouter.every = failing(lambda: http_error(status, "bad input"))
+    with pytest.raises(embed.CallFailed, match=rf"HTTP {status} from OpenRouter \(bad input\)"):
         embed.Client().documents(["a"])
     assert len(fake_openrouter.requests) == 1
+
+
+@pytest.mark.parametrize("status", [408, 429, 500, 502, 503, 504])  # written out, not read from embed.RETRIED
+def test_each_passing_failure_is_tried_five_times(fake_openrouter, status):
+    fake_openrouter.every = failing(lambda: http_error(status))
+    with pytest.raises(embed.CallFailed, match=f"HTTP {status} from OpenRouter after 5 attempts"):
+        embed.Client().documents(["a"])
+    assert len(fake_openrouter.requests) == 5
 
 
 def test_vectors_of_different_lengths_fail(fake_openrouter):
@@ -169,3 +182,69 @@ def test_without_the_fake_the_call_meets_the_network_guard(monkeypatch):
     monkeypatch.setattr(embed, "sleep", lambda seconds: None)
     with pytest.raises(NetworkBlocked):  # the client goes through the one call that tests replace
         embed.Client().documents(["a"])
+
+
+@pytest.mark.parametrize(
+    "error",
+    [lambda: ssl.SSLEOFError(8, "EOF occurred in violation of protocol"), ConnectionResetError, http.client.RemoteDisconnected],
+)
+def test_a_dropped_connection_or_a_tls_error_is_retried(fake_openrouter, error):
+    fake_openrouter.every = failing(error)
+    with pytest.raises(embed.CallFailed, match="could not reach openrouter.ai after 5 attempts"):
+        embed.Client().documents(["a"])
+    assert len(fake_openrouter.requests) == 5
+
+
+def test_a_body_that_is_not_json_is_retried_like_a_502(fake_openrouter):
+    fake_openrouter.on[1] = lambda reply: b"<html>Bad gateway</html>"
+    embed.Client().documents(["a"])
+    assert len(fake_openrouter.requests) == 2
+    fake_openrouter.every = lambda reply: b"<html>Bad gateway</html>"
+    with pytest.raises(embed.CallFailed, match="a broken response from OpenRouter after 5 attempts"):
+        embed.Client().documents(["a"])
+
+
+def test_an_error_body_that_is_not_json_still_names_the_status(fake_openrouter):
+    fake_openrouter.every = failing(
+        lambda: urllib.error.HTTPError(embed.URL, 503, "error", email.message.Message(), io.BytesIO(b"upstream down"))
+    )
+    with pytest.raises(embed.CallFailed) as failed:
+        embed.Client().documents(["a"])
+    assert failed.value.message == "HTTP 503 from OpenRouter after 5 attempts"
+
+
+@pytest.mark.parametrize(
+    ("embedding", "cause"),
+    [
+        (["x"], "a vector that is not a list of numbers"),
+        ([float("nan"), 1.0], "a vector that is not a list of numbers"),
+        ([True, 1.0], "a vector that is not a list of numbers"),
+        ([], "a vector that is not a list of numbers"),
+        ([0.0, 0.0], "a zero vector"),
+    ],
+)
+def test_a_vector_that_is_not_numbers_or_is_all_zeros_is_retried(fake_openrouter, embedding, cause):
+    def replace(reply):
+        reply["data"][0]["embedding"] = embedding
+        return reply
+
+    fake_openrouter.every = replace
+    with pytest.raises(embed.CallFailed, match=f"a response with {cause} after 5 attempts"):
+        embed.Client().documents(["a"])
+
+
+@pytest.mark.parametrize("key", ["sk-or-abc\n", "sk-or-abc\r\n", " sk-or-abc", "sk-or-abc ", "sk-or\tabc", "sk-or-\u043a\u043b\u044e\u0447"])
+def test_a_key_a_header_cannot_carry_is_refused_before_any_request(fake_openrouter, monkeypatch, key):
+    monkeypatch.setenv(embed.KEY, key)
+    with pytest.raises(embed.KeyRejected) as rejected:
+        embed.Client()
+    assert rejected.value.message == embed.BAD_KEY and rejected.value.exit_code == 2
+    assert fake_openrouter.requests == []
+
+
+def test_a_403_says_that_openrouter_refused_the_request(fake_openrouter):
+    fake_openrouter.every = failing(lambda: http_error(403, "Your input was flagged"))
+    with pytest.raises(embed.KeyRejected) as refused:
+        embed.Client().documents(["a"])
+    assert len(fake_openrouter.requests) == 1 and refused.value.exit_code == 2
+    assert refused.value.message.startswith("OpenRouter refused the request: HTTP 403 (Your input was flagged); ")

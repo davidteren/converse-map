@@ -43,6 +43,8 @@ def search(repo: str, question: str, limit: int = LIMIT) -> dict:
         raise CodegraspError(index.MISSING)
     try:
         store.begin_read(conn)  # both lenses read one snapshot, even while a run writes
+        if index.rules_changed(conn):  # the answer status gives
+            raise store.NeedsRebuild(index.chunk_rules(conn))
         partial = _partial(root, conn)
         ranked: dict[str, list[int]] = {}
         lenses = []
@@ -89,11 +91,15 @@ def keyword_query(question: str) -> tuple[str | None, list[str]]:
 def _keyword(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
     query, dropped = keyword_query(question)
     if query is None:
-        return [], {"name": "keyword", "status": "answered", "note": "no search words left after dropping question words"}
+        note = (
+            "no search words left after dropping question words" if dropped
+            else "the question has no letters or digits to search for"
+        )
+        return [], {"name": "keyword", "status": "answered", "note": note}
     try:
         ids = store.keyword_ids(conn, query, DEPTH)
     except sqlite3.Error as error:
-        return [], {"name": "keyword", "status": "failed", "reason": f"the keyword search failed: {error}"}
+        return [], _failed("keyword", error)
     entry = {"name": "keyword", "status": "answered"}
     if dropped:
         entry["note"] = f"left out the question words: {', '.join(dropped)}"
@@ -104,21 +110,31 @@ def _vector(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
     if not os.environ.get(embed.KEY):
         return [], {"name": "vector", "status": "skipped", "reason": embed.NO_KEY}
     try:
-        query = embed.Client(embed.SEARCH_ATTEMPTS, embed.SEARCH_TIMEOUT).query(question)
+        query = embed.Client(embed.SEARCH_ATTEMPTS, embed.SEARCH_TIMEOUT, embed.SEARCH_WAIT).query(question)
     except embed.TimedOut as error:
         return [], {"name": "vector", "status": "timeout", "reason": error.message}
     except (embed.CallFailed, embed.KeyRejected) as error:
         return [], {"name": "vector", "status": "failed", "reason": error.message}
-    stored = store.get_meta(conn, "dimensions")
-    if stored is not None and int(stored) != len(query):
-        raise store.NeedsRebuild(
-            f"the embedding model returned a vector of length {len(query)}, and this index holds "
-            f"vectors of length {stored}; {store.rebuild_advice(conn)}"
-        )
-    # NOTE: a plain-Python scan of every vector, about 0.25 s at 8,000 chunks and 0.85 s at
-    # 30,000 (measured). Past that, move the scan to numpy or sqlite-vec.
-    best = heapq.nlargest(DEPTH, ((math.sumprod(query, vector), chunk_id) for chunk_id, vector in store.vectors(conn)))
+    try:
+        stored = store.get_meta(conn, "dimensions")
+        if stored is not None and int(stored) != len(query):
+            raise store.NeedsRebuild(
+                f"the embedding model returned a vector of length {len(query)}, and this index holds "
+                f"vectors of length {stored}; {store.rebuild_advice(conn)}"
+            )
+        # NOTE: a plain-Python scan of every vector, about 0.25 s at 8,000 chunks and 0.85 s at
+        # 30,000 (measured). Past that, move the scan to numpy or sqlite-vec.
+        best = heapq.nlargest(DEPTH, ((math.sumprod(query, vector), chunk_id) for chunk_id, vector in store.vectors(conn)))
+    except sqlite3.Error as error:
+        return [], _failed("vector", error)
     return [chunk_id for _, chunk_id in best], {"name": "vector", "status": "answered"}
+
+
+def _failed(name: str, error: sqlite3.Error) -> dict:
+    """The entry of a lens that SQLite failed. A damaged index file is not one lens's problem: it needs a rebuild."""
+    if store.damaged(error):
+        raise error
+    return {"name": name, "status": "failed", "reason": f"the {name} search failed: {error}"}
 
 
 def fuse(ranked: dict[str, list[int]], place: Callable[[int], tuple[str, int]]) -> list[tuple[int, list[str]]]:
@@ -144,6 +160,10 @@ def cut_snippet(text: str) -> tuple[str, bool]:
 
 def _hits(conn: sqlite3.Connection, ranked: dict[str, list[int]], limit: int) -> list[dict]:
     chunks = store.chunks_by_id(conn, {chunk_id for found in ranked.values() for chunk_id in found})
+    # A file that a newer deny list covers keeps its rows until the next index run deletes them.
+    # Its chunks leave the lists before the fusion, so they take no rank and no place in the limit.
+    shown = {chunk_id for chunk_id, found in chunks.items() if walk.deny_match(found.path) is None}
+    ranked = {lens: [chunk_id for chunk_id in ids if chunk_id in shown] for lens, ids in ranked.items()}
     hits = []
     for chunk_id, found_by in fuse(ranked, lambda chunk_id: (chunks[chunk_id].path, chunks[chunk_id].start_line))[:limit]:
         found = chunks[chunk_id]

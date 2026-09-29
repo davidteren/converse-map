@@ -86,7 +86,9 @@ def format_result(result: dict) -> str:
             lines.append(f"{lens['name']} {lens['status']}: {lens['reason']}")
         elif lens.get("note"):
             lines.append(f"{lens['name']}: {lens['note']}")
-    for hit in result["hits"]:
+    for n, hit in enumerate(result["hits"]):
+        if n:
+            lines.append("")  # a blank line between hits
         start, end = hit["start_line"], hit["end_line"]
         lines.append(f"{hit['path']}:{start}" if start == end else f"{hit['path']}:{start}-{end}")
         lines += [f"  {line}" if line else "" for line in hit["snippet"].split("\n")]
@@ -128,15 +130,26 @@ def build_parser() -> argparse.ArgumentParser:
     repo.add_argument("--repo", default=".", help="a folder inside the git repo (default: the current folder)")
     repo.add_argument("--json", action="store_true", help="print one JSON object")
 
-    index_cmd = commands.add_parser("index", parents=[repo], help="build or refresh the index")
-    index_cmd.add_argument("--rebuild", action="store_true", help="delete the index and build it again")
+    index_cmd = commands.add_parser(
+        "index", parents=[repo], help="build or refresh the index; sends the code to OpenRouter and needs OPENROUTER_API_KEY"
+    )
+    index_cmd.add_argument(
+        "--rebuild", action="store_true", help="delete the index and build it again, re-embedding every chunk (a paid call)"
+    )
     index_cmd.set_defaults(handler=cmd_index)
 
     status_cmd = commands.add_parser("status", parents=[repo], help="report the index state; never changes the index")
     status_cmd.set_defaults(handler=cmd_status)
 
-    search_cmd = commands.add_parser("search", parents=[repo], help="find the places that answer a question")
-    search_cmd.add_argument("question", nargs="+", help="the question, in plain words")
+    search_cmd = commands.add_parser(
+        "search",
+        parents=[repo],
+        help="find the places that answer a question; never changes the index",
+        epilog="Exits 0 when a lens answered, 1 when none did, and 2 for bad use or bad setup.",
+    )
+    search_cmd.add_argument(
+        "question", nargs="+", help="the question, in plain words; quote it, or put -- before it, when a word starts with -"
+    )
     search_cmd.add_argument(
         "--limit", type=int, default=search.LIMIT, help=f"the most hits to return, 1 to {search.MAX_LIMIT} (default {search.LIMIT})"
     )

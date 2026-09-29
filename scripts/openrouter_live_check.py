@@ -6,7 +6,9 @@ Run it once before the embedding client changes, and again whenever the pinned m
     uv run python scripts/openrouter_live_check.py
 
 It reports the vector length, the response fields, how Voyage's documented prefix compares with
-the `input_type` flag, and whether OpenRouter can route this model with no data collection.
+the `input_type` flag, and whether OpenRouter can route this model with no data collection. It
+exits 0 only when the prefixed call and the no-collection call both work, because every request
+that CodeGrasp sends is prefixed and asks for no collection.
 """
 
 import json
@@ -16,10 +18,8 @@ import sys
 import urllib.error
 import urllib.request
 
-URL = "https://openrouter.ai/api/v1/embeddings"
-MODEL = "voyageai/voyage-code-4"
-DOCUMENT_PREFIX = "Represent the document for retrieval: "
-QUERY_PREFIX = "Represent the query for retrieving supporting documents: "
+from codegrasp.embed import BAD_KEY, DOCUMENT_PREFIX, MODEL, PROVIDER, QUERY_PREFIX, URL, header_safe
+
 METHOD = "def total\n  line_items.sum(&:amount_cents)\nend\n"
 QUESTION = "where is the invoice total computed"
 
@@ -55,6 +55,9 @@ def main() -> int:
     if not key:
         print("OPENROUTER_API_KEY is not set; set it in this shell, then run the check again", file=sys.stderr)
         return 2
+    if not header_safe(key):  # http.client would print the key in its error
+        print(BAD_KEY, file=sys.stderr)
+        return 2
 
     def problem(status: int, reply: dict) -> str:
         message = (reply.get("error") or {}).get("message", "no message")
@@ -81,13 +84,12 @@ def main() -> int:
         twin = flagged[name]
         print(f"   cosine, prefixed vs flagged {name}: " + (f"{cosine(own, twin):.6f}" if twin else "not available"))
 
-    body = {"model": MODEL, "input": [DOCUMENT_PREFIX + METHOD], "provider": {"data_collection": "deny"}}
-    status, reply = call(key, body)
-    if status == 200:
-        same = cosine(vectors(reply)[0], document)
-        print(f"3. no-collection routing (provider.data_collection=deny): works, HTTP 200, cosine to call 1: {same:.6f}")
-    else:
+    status, reply = call(key, {"model": MODEL, "input": [DOCUMENT_PREFIX + METHOD], "provider": PROVIDER})
+    if status != 200:
         print(f"3. no-collection routing (provider.data_collection=deny): refused, {problem(status, reply)}")
+        return 1
+    same = cosine(vectors(reply)[0], document)
+    print(f"3. no-collection routing (provider.data_collection=deny): works, HTTP 200, cosine to call 1: {same:.6f}")
     return 0
 
 

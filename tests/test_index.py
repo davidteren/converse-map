@@ -603,16 +603,21 @@ def test_status_reads_one_snapshot_while_a_run_writes(capsys, sample_repo, monke
     assert status_json(capsys, sample_repo)["chunks"] == before["chunks"] > 0
 
 
-def test_a_removed_file_leaves_no_text_in_the_index_file(capsys, sample_repo):
+def test_removed_or_edited_text_leaves_no_trace_in_the_index_files(capsys, sample_repo):
+    # One keyword token each, and one the stemmer keeps whole. The keyword index stores a term's
+    # tail even when the term shares a prefix with the term before it, so the tails are checked.
     (sample_repo / "notes").mkdir()
-    (sample_repo / "notes/gone.md").write_text("# Gone\n\ncg-removed-marker\n")
+    (sample_repo / "notes/gone.md").write_text("# Gone\n\nzqxqgoneprooftail\n")
+    (sample_repo / "notes/kept.md").write_text("# Kept\n\nzqxqeditprooftail\n")
     index_json(capsys, sample_repo)
     (sample_repo / "notes/gone.md").unlink()
+    (sample_repo / "notes/kept.md").write_text("# Kept\n\nplain words now\n")
     index_json(capsys, sample_repo)
     with db(sample_repo) as conn:
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     for path in (sample_repo / ".codegrasp").glob("index.sqlite*"):
-        assert b"cg-removed-marker" not in path.read_bytes(), path.name
+        data = path.read_bytes()
+        assert b"goneprooftail" not in data and b"editprooftail" not in data, path.name
 
 
 def test_the_json_reports_keep_their_keys(capsys, sample_repo):

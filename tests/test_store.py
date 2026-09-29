@@ -303,3 +303,11 @@ def test_a_sqlite_without_fts5_is_named(tmp_path, monkeypatch):
     store.ensure_folder(tmp_path)
     with pytest.raises(CodegraspError, match="has no FTS5, which keyword search needs"):
         store.connect(tmp_path)
+
+
+def test_a_sqlite_older_than_3_42_is_named(tmp_path, monkeypatch):
+    monkeypatch.setattr(sqlite3, "sqlite_version_info", (3, 41, 2))
+    monkeypatch.setattr(sqlite3, "sqlite_version", "3.41.2")
+    store.ensure_folder(tmp_path)
+    with pytest.raises(CodegraspError, match=r"SQLite \(3.41.2\) is older than 3.42"):
+        store.connect(tmp_path)

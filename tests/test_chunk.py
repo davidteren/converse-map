@@ -146,3 +146,10 @@ def test_the_embedding_text_is_the_header_and_the_lines_with_no_words_line_or_pr
     code = chunk.Chunk("app/models/invoice.rb", 3, 5, "method", "Invoice#total", None, "def total\n  1\nend")
     assert chunk.situated_text(code) == "path: app/models/invoice.rb\nsymbol: Invoice#total\n\ndef total\n  1\nend"
     assert code.text == "def total\n  1\nend"  # the stored snippet source has no header
+
+
+def test_the_keyword_text_splits_an_acronym_from_the_next_word_and_drops_the_extension():
+    code = chunk.Chunk("lib/a.rb", 1, 2, "method", "Net::HTTPClient#parse_response", None, "def parse_response\nend")
+    words = chunk.keyword_text(code).splitlines()[2].removeprefix("words: ").split()
+    assert {"net", "http", "client", "parse", "response"} <= set(words)
+    assert "httpclient" not in words and "rb" not in words

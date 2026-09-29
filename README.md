@@ -55,6 +55,8 @@ codegrasp search where are invoices totalled --limit 3 --json
 - `keyword` finds chunks that share words with the question, through SQLite's full-text index. It leaves out question words such as "where", "is", and "the", and its note names the words it left out.
 - `vector` finds chunks whose meaning is close to the question. It sends the question, and only the question, to OpenRouter.
 
+A file on the deny list never comes back as a hit. This holds even when the deny list grew after the last index run. Quote the question, or put `--` before it, when a word in it starts with `-`.
+
 `--limit N` sets the most hits, from 1 to 50 (default 8). Each hit carries `path`, `start_line`, `end_line`, `snippet`, `found_by` (the lenses that found it), `kind`, `name` (the symbol or heading, or null), and `truncated`. A snippet holds at most 30 lines and 2,000 characters; when it is cut, `truncated` is true, and the line range still covers the whole chunk.
 
 Each lens reports a status:
@@ -72,7 +74,7 @@ Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad u
 
 | Command | What it does |
 |---|---|
-| `codegrasp index [--repo PATH] [--rebuild] [--json]` | Builds the index, or brings it up to date. `--rebuild` deletes the index and builds it again, and re-embeds every chunk. |
+| `codegrasp index [--repo PATH] [--rebuild] [--json]` | Builds the index, or brings it up to date. `--rebuild` first sends one tiny request, so a bad key, no credits, or no network deletes nothing. Then it deletes the index, builds it again, and re-embeds every chunk. |
 | `codegrasp search QUESTION [--repo PATH] [--limit N] [--json]` | Finds the places that answer a question, from the keyword and vector lenses. It never changes the index. |
 | `codegrasp status [--repo PATH] [--json]` | Reports the state of the index. It never changes the index. SQLite may add its `-wal` and `-shm` side files. |
 
@@ -94,7 +96,7 @@ Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad u
 |---|---|
 | 0 | The command ran. `status` exits 0 in each of its five states, `needs_rebuild` included. |
 | 1 | The index run started and could not finish, for example because OpenRouter kept failing or the disk is full. The message says how far the run got, as "stopped after 40 of 120 changed files". Run `codegrasp index` again to finish the work. With `--json`, stdout also holds the counts so far. |
-| 2 | Bad use or bad setup: no `OPENROUTER_API_KEY` for `index`, a key that OpenRouter rejects, a folder that is not in a git repo, a home folder, a checkout that CodeGrasp cannot write to, a `.codegrasp` that is a link or that git tracks, an index file that cannot be opened, an index that needs a rebuild, or another index run in progress. `status` exits 2 only for bad setup, never for a state. Stderr holds one line, `codegrasp: <message>`, and stdout is empty, also with `--json`. A usage error prints the usage line instead. |
+| 2 | Bad use or bad setup: no `OPENROUTER_API_KEY` for `index`, a key with a space or a line break in it, a key that OpenRouter rejects or a request that it refuses (HTTP 401 or 403), a folder that is not in a git repo, a home folder, a checkout that CodeGrasp cannot write to, a `.codegrasp` that is a link or that git tracks, an index file that cannot be opened, an index that needs a rebuild, or another index run in progress. `status` exits 2 only for bad setup, never for a state. Stderr ends with one line, `codegrasp: <message>` (`index` may print its progress lines before it), and stdout is empty, also with `--json`. A usage error prints the usage line instead. |
 
 ## What CodeGrasp never reads and what the index skips
 
@@ -133,14 +135,14 @@ Markdown splits on ATX headings (`#` to `######`) only. A setext heading, a line
 - `codegrasp search` sends only the question to OpenRouter, to embed it. It sends no file text.
 - Every request asks OpenRouter to route only to providers that do not keep their inputs (`provider.data_collection = deny`). The live check on 2026-09-29 showed that this routing works for `voyageai/voyage-code-4`.
 - CodeGrasp adds Voyage's documented query and document prefixes itself and never sends Voyage's `input_type` flag. The live check found the same vectors either way.
-- `scripts/openrouter_live_check.py` reruns that check. It sends only made-up text, never your code, and costs well under one cent. Run it again whenever the model changes.
+- `scripts/openrouter_live_check.py` reruns that check. It sends only made-up text, never your code, and costs well under one cent. It exits 1 when OpenRouter refuses the no-collection routing. Run it again whenever the model changes.
 
 ## Stack
 
 | Piece | Choice |
 |---|---|
 | Form | A local MCP server, plus a command. Later, the same server on a team machine |
-| Language | Python 3.12 or newer |
+| Language | Python 3.12 or newer, with SQLite 3.42 or newer (FTS5 and its secure-delete option) |
 | Index store | One SQLite file in the target repo, gitignored |
 | Embeddings | OpenRouter, model `voyageai/voyage-code-4`, recorded in the index |
 | Mutation check | The separate Mutineer gem, run as a check, not copied into this repo |

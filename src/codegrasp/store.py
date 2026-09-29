@@ -50,6 +50,8 @@ CREATE TABLE chunks (
 );
 CREATE INDEX chunks_by_path ON chunks(path);
 CREATE VIRTUAL TABLE chunks_fts USING fts5(keyword_text, tokenize = 'porter unicode61');
+-- A delete takes a row's words out of the keyword index at once. Without this, a marker only hides them.
+INSERT INTO chunks_fts(chunks_fts, rank) VALUES ('secure-delete', 1);
 INSERT INTO meta(key, value) VALUES ('model', '{MODEL}');
 PRAGMA user_version = {SCHEMA_VERSION};
 COMMIT;
@@ -223,7 +225,7 @@ def index_error(path: Path, error: sqlite3.Error) -> CodegraspError:
 
 
 def connect(root: Path) -> sqlite3.Connection:
-    """Open the index for writing. A new file gets schema version 1."""
+    """Open the index for writing. A new file gets the current schema version."""
     path = db_path(root)
     try:
         conn = sqlite3.connect(path, isolation_level=None)
@@ -249,6 +251,11 @@ def connect(root: Path) -> sqlite3.Connection:
 
 
 def _create(conn: sqlite3.Connection) -> None:
+    if sqlite3.sqlite_version_info < (3, 42):  # FTS5's secure-delete option
+        raise CodegraspError(
+            f"this Python's SQLite ({sqlite3.sqlite_version}) is older than 3.42, and its keyword index "
+            "would keep the words of removed files; use a Python whose SQLite is 3.42 or newer"
+        )
     try:
         conn.executescript(_SCHEMA)
     except sqlite3.OperationalError as error:

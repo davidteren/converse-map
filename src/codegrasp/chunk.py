@@ -44,6 +44,8 @@ _CLOSING_HASHES = re.compile(r"(?:^|[ \t])#+$")  # on stripped text; `[ \t]+` he
 _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 
 
+# Bump RULES when a chunk rule changes, and when `situated_text`, `keyword_text`, or
+# `embed.DOCUMENT_PREFIX` changes: each changes what an index holds, so each needs a rebuild.
 RULES = 1
 # Read once, at import: a long-running server keeps the parser it loaded, even when an
 # upgrade changes the installed version on disk.

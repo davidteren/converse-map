@@ -24,6 +24,10 @@ NO_KEY = (
     f"{KEY} is not set in the environment that started CodeGrasp; "
     "set it in the shell that starts the client, then restart the client"
 )
+BAD_KEY = (
+    f"{KEY} holds a space, a line break, or another character that a request header cannot carry; "
+    "set it again without it"
+)
 # Voyage documents its `input_type` flag as these fixed prefixes. The client adds them itself and
 # never sends the flag: the live check found the same vectors either way (cosine 0.99997 or more).
 DOCUMENT_PREFIX = "Represent the document for retrieval: "
@@ -34,7 +38,7 @@ PROVIDER = {"data_collection": "deny"}
 
 BATCH = 64  # texts per request; Voyage allows 1,000 texts and 320,000 tokens
 INDEX_ATTEMPTS, INDEX_TIMEOUT = 5, 60  # a first build must survive a short rate limit
-SEARCH_ATTEMPTS, SEARCH_TIMEOUT = 2, 15  # an agent is waiting for the answer
+SEARCH_ATTEMPTS, SEARCH_TIMEOUT, SEARCH_WAIT = 2, 15, 1  # an agent is waiting for the answer
 MAX_WAIT = 30  # seconds, for the backoff and for Retry-After
 RETRIED = frozenset({408, 429, 500, 502, 503, 504})
 
@@ -42,7 +46,7 @@ urlopen = urllib.request.urlopen  # the one network call; tests replace it
 
 
 class KeyRejected(CodegraspError):
-    """OpenRouter refused the key (HTTP 401 or 403). The setup is wrong, so exit 2."""
+    """The key cannot be used: OpenRouter refused it (HTTP 401 or 403), or no header can carry it. Exit 2."""
 
     def __init__(self, message: str):
         super().__init__(message, exit_code=2)
@@ -86,11 +90,13 @@ class _Retry(Exception):
 class Client:
     """Embeds texts through OpenRouter. Build it only to make a call: it needs the key."""
 
-    def __init__(self, attempts: int = INDEX_ATTEMPTS, timeout: int = INDEX_TIMEOUT):
+    def __init__(self, attempts: int = INDEX_ATTEMPTS, timeout: int = INDEX_TIMEOUT, max_wait: int = MAX_WAIT):
         key = os.environ.get(KEY)
         if not key:
             raise CodegraspError(NO_KEY)
-        self._key, self.attempts, self.timeout = key, attempts, timeout
+        if not header_safe(key):  # http.client would put the key in the text of its error
+            raise KeyRejected(BAD_KEY)
+        self._key, self.attempts, self.timeout, self.max_wait = key, attempts, timeout, max_wait
 
     def documents(self, texts: Sequence[str]) -> Embedded:
         """Vectors for chunk texts, in input order, BATCH texts per request."""
@@ -115,7 +121,7 @@ class Client:
             except _Retry as retry:
                 last = retry
                 if attempt < self.attempts:
-                    sleep(retry.wait if retry.wait is not None else _backoff(attempt))
+                    sleep(min(_backoff(attempt) if retry.wait is None else retry.wait, self.max_wait))
         tries = f"after {self.attempts} attempts"
         if last.timed_out:
             raise TimedOut(f"no answer from OpenRouter within {self.timeout} seconds, {tries}", self.timeout)
@@ -130,8 +136,12 @@ class Client:
                 return json.load(response)
         except urllib.error.HTTPError as error:
             status, said = error.code, _api_message(error)
-            if status in (401, 403):
-                raise KeyRejected(self._clean(f"OpenRouter rejected the key: HTTP {status}{_note(said)}; check {KEY}")) from None
+            if status == 401:
+                raise KeyRejected(self._clean(f"OpenRouter rejected the key: HTTP 401{_note(said)}; check {KEY}")) from None
+            if status == 403:  # by OpenRouter's docs: missing permissions, a guardrail block, or a moderation flag
+                raise KeyRejected(
+                    self._clean(f"OpenRouter refused the request: HTTP 403{_note(said)}; check {KEY} and the account's settings")
+                ) from None
             if status in RETRIED:
                 wait = _retry_after(error.headers.get("Retry-After"), attempt)
                 raise _Retry(f"HTTP {status} from OpenRouter", said, wait) from None
@@ -144,13 +154,18 @@ class Client:
             if isinstance(error.reason, TimeoutError):
                 raise _Retry("no answer", timed_out=True) from None
             raise _Retry("could not reach openrouter.ai") from None
-        except ConnectionError:  # refused or dropped after the request went out
+        except OSError:  # refused, dropped, or a TLS failure after the request went out
             raise _Retry("could not reach openrouter.ai") from None
         except (ValueError, http.client.HTTPException):  # a body that is not JSON, or a cut-off one
             raise _Retry("a broken response from OpenRouter") from None
 
     def _clean(self, text: str) -> str:
         return text.replace(self._key, "[redacted]")
+
+
+def header_safe(key: str) -> bool:
+    """True when an HTTP header can carry the key as it is: printable ASCII, with no space at either end."""
+    return key.isascii() and key.isprintable() and key == key.strip()
 
 
 def _api_message(error: urllib.error.HTTPError) -> str:

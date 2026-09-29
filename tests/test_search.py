@@ -1,9 +1,12 @@
 import hashlib
 import json
+import re
+import sqlite3
+import ssl
 
 import pytest
 
-from codegrasp import cli, embed, search
+from codegrasp import chunk, cli, embed, search, store, walk
 from conftest import failing, git, http_error
 from test_index import db, index_json, run_cli
 
@@ -59,6 +62,9 @@ def test_the_fusion_order_worked_out_by_hand():
     fused = search.fuse({"keyword": [1, 2, 3], "vector": [3, 4, 1]}, places.__getitem__)
     # 1 and 3 each score 1/61 + 1/63; 2 and 4 each score 1/62. Ties break by path, then line.
     assert fused == [(3, ["keyword", "vector"]), (1, ["keyword", "vector"]), (4, ["vector"]), (2, ["keyword"])]
+    # Second in both lenses beats first in one: 2/62 > 1/61. With no constant, all three would tie at 1.
+    places = {1: ("a.rb", 1), 2: ("b.rb", 1), 3: ("c.rb", 1)}
+    assert [chunk_id for chunk_id, _ in search.fuse({"keyword": [1, 2], "vector": [3, 2]}, places.__getitem__)] == [2, 1, 3]
 
 
 def test_with_no_key_the_vector_lens_is_skipped_and_keyword_hits_remain(capsys, indexed, monkeypatch):
@@ -124,6 +130,7 @@ def test_a_long_section_gives_a_cut_snippet_with_the_full_range(capsys, tmp_path
         (lambda: http_error(503, "No instances available"), "failed", "HTTP 503 from OpenRouter after 2 attempts"),
         (TimeoutError, "timeout", "no answer from OpenRouter within 15 seconds, after 2 attempts"),
         (lambda: __import__("urllib.error").error.URLError(ConnectionRefusedError()), "failed", "could not reach openrouter.ai"),
+        (lambda: ssl.SSLEOFError(8, "EOF occurred in violation of protocol"), "failed", "could not reach openrouter.ai after 2 attempts"),
     ],
 )
 def test_a_failed_query_call_leaves_the_keyword_hits(capsys, indexed, fake_openrouter, answer, status, reason):
@@ -213,3 +220,107 @@ def test_a_question_vector_of_another_length_needs_a_rebuild(capsys, indexed):
         conn.execute("UPDATE meta SET value = '32' WHERE key = 'dimensions'")
     code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(indexed))
     assert code == 2 and "vector of length 64, and this index holds vectors of length 32" in err
+
+
+def test_a_file_the_deny_list_now_covers_never_comes_back_as_a_hit(capsys, indexed, monkeypatch):
+    before = {hit["path"] for hit in search_json(capsys, indexed, "invoice", "--limit", "50")["hits"]}
+    assert "app/models/invoice.rb" in before
+    monkeypatch.setattr(walk, "DENY", walk.DENY + (("invoice.rb", walk.SECRET),))  # the deny list grew; the rows stay
+    after = {hit["path"] for hit in search_json(capsys, indexed, "invoice", "--limit", "50")["hits"]}
+    assert after == before - {"app/models/invoice.rb"}  # the plan's deny check on every hit
+
+
+def test_search_refuses_an_index_built_with_other_chunk_rules(capsys, indexed, monkeypatch):
+    monkeypatch.setattr(chunk, "MAX_LINES", 100)
+    code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(indexed))
+    assert code == 2 and out == "" and "chunk rules or caps changed" in err and "--rebuild" in err
+
+
+def test_a_database_error_in_the_vector_scan_fails_only_that_lens(capsys, indexed, monkeypatch):
+    def broken(conn):
+        raise sqlite3.OperationalError("disk I/O error")
+        yield
+
+    monkeypatch.setattr(store, "vectors", broken)
+    result = search_json(capsys, indexed, "invoice total")
+    assert lens(result, "vector") == {"name": "vector", "status": "failed", "reason": "the vector search failed: disk I/O error"}
+    assert result["hits"] and all(hit["found_by"] == ["keyword"] for hit in result["hits"])
+
+
+@pytest.mark.parametrize("target", ["keyword_ids", "vectors"])
+def test_a_damaged_index_file_that_a_lens_finds_needs_a_rebuild(capsys, indexed, monkeypatch, target):
+    def damaged(*args):
+        error = sqlite3.DatabaseError("database disk image is malformed")
+        error.sqlite_errorname = "SQLITE_CORRUPT"
+        raise error
+
+    monkeypatch.setattr(store, target, damaged)
+    code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(indexed))
+    assert code == 2 and out == "" and "--rebuild" in err
+
+
+def test_while_a_run_holds_the_lock_each_answered_lens_says_so(capsys, indexed):
+    with store.run_lock(indexed):
+        result = search_json(capsys, indexed, "invoice total")
+    assert lens(result, "keyword")["note"] == lens(result, "vector")["note"] == search.PARTIAL["indexing"]
+
+
+def test_the_text_printer_prints_notes_first_and_a_blank_line_between_hits():
+    hit = {"path": "a.rb", "start_line": 1, "end_line": 2, "snippet": "x\n\ny", "truncated": False}
+    result = {"hits": [hit, {**hit, "path": "b.rb"}], "lenses": [{"name": "keyword", "status": "answered", "note": "n"}]}
+    assert cli.format_result(result) == "keyword: n\na.rb:1-2\n  x\n\n  y\n\nb.rb:1-2\n  x\n\n  y"
+
+
+def test_text_output_separates_the_hits(capsys, indexed):
+    code, out, err = run_cli(capsys, "search", "where", "is", "the", "invoice", "total", "--repo", str(indexed))
+    lines = out.splitlines()
+    assert code == 0 and lines[0] == "keyword: left out the question words: where, is, the"
+    heads = [n for n, line in enumerate(lines) if re.fullmatch(r"\S+:\d+(-\d+)?", line)]
+    assert heads[0] == 1 and len(heads) > 1 and all(lines[n - 1] == "" for n in heads[1:])
+
+
+@pytest.mark.parametrize("question", ["", "   "])
+def test_an_empty_question_is_bad_use(capsys, indexed, question):
+    code, out, err = run_cli(capsys, "search", question, "--repo", str(indexed))
+    assert code == 2 and out == "" and "the question is empty" in err
+
+
+def test_a_question_with_no_letters_or_digits_says_so(capsys, indexed):
+    keyword = lens(search_json(capsys, indexed, "???"), "keyword")
+    assert keyword == {"name": "keyword", "status": "answered", "note": "the question has no letters or digits to search for"}
+
+
+def test_a_search_waits_at_most_1_second_on_a_rate_limit(capsys, indexed, fake_openrouter):
+    fake_openrouter.on[1] = failing(lambda: http_error(429, "slow down", retry_after="30"))
+    result = search_json(capsys, indexed, "invoice total")
+    assert fake_openrouter.sleeps == [1] and lens(result, "vector")["status"] == "answered"
+
+
+def test_a_key_with_a_line_break_fails_the_vector_lens_and_is_never_shown(capsys, indexed, fake_openrouter, monkeypatch):
+    monkeypatch.setenv(embed.KEY, "sk-or-sentinel-4444\n")
+    code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(indexed), "--json")
+    assert code == 0 and "sk-or-sentinel-4444" not in out + err and fake_openrouter.requests == []
+    assert lens(json.loads(out), "vector") == {"name": "vector", "status": "failed", "reason": embed.BAD_KEY}
+
+
+def test_both_lenses_read_one_snapshot_while_a_run_writes(capsys, indexed, monkeypatch):
+    real = store.keyword_ids
+
+    def keyword_ids_then_a_write(conn, query, limit):
+        ids = real(conn, query, limit)
+        writer = db(indexed)  # another connection writes between the two lenses
+        writer.execute("DELETE FROM chunks_fts")
+        writer.execute("DELETE FROM chunks")
+        writer.commit()
+        writer.close()
+        return ids
+
+    monkeypatch.setattr(store, "keyword_ids", keyword_ids_then_a_write)
+    result = search_json(capsys, indexed, "invoice total")
+    assert result["hits"] and result["hits"][0]["found_by"] == ["keyword", "vector"]
+
+
+def test_a_snippet_is_cut_at_30_lines_or_2000_characters():
+    assert search.cut_snippet("short\ntext") == ("short\ntext", False)
+    snippet, cut = search.cut_snippet("\n".join(["y" * 100] * 25))  # 25 lines, 2,524 characters
+    assert cut and len(snippet) == 2000

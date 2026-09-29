@@ -22,8 +22,15 @@ MISSING = (
 )
 INDEXING = "an index run is in progress; wait for it to finish"
 INCOMPLETE = "the last index run stopped early; run `codegrasp index` to finish it"
+
+
 def chunk_rules(conn: sqlite3.Connection) -> str:
     return f"the chunk rules or caps changed since this index was built; {store.rebuild_advice(conn)}"
+
+
+def rules_changed(conn: sqlite3.Connection) -> bool:
+    """True when a written index was built with other chunk rules or caps. `created_at` marks the rules as written."""
+    return store.get_meta(conn, "created_at") is not None and store.get_meta(conn, "chunker") != chunk.fingerprint()
 
 
 def committed(name: str) -> str:
@@ -51,9 +58,10 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
     name = walk.tracked_name(root, store.FOLDER)
     if name:
         raise CodegraspError(committed(name))
-    # The key check, before `.codegrasp/` exists and before --rebuild deletes anything,
-    # so a run that cannot start leaves nothing behind and never destroys an index.
+    # The key check, before `.codegrasp/` exists, so a run with no usable key leaves nothing behind.
     client = embed.Client()
+    if rebuild:
+        client.query("codegrasp")  # one tiny paid request, so a bad key, no credits, or no network deletes nothing
     store.ensure_folder(root)
     with store.run_lock(root):
         # List again under the lock: a run that held it first may have indexed new files.
@@ -106,7 +114,7 @@ class _Run:
         conn = self.conn
         try:
             created = store.get_meta(conn, "created_at")
-            if created is not None and store.get_meta(conn, "chunker") != chunk.fingerprint():
+            if rules_changed(conn):
                 raise store.NeedsRebuild(chunk_rules(conn))
             store.set_meta(conn, "run_state", "running")  # the first write: if it fails, nothing ran
         except sqlite3.Error as error:
@@ -148,8 +156,8 @@ class _Run:
         except (OSError, sqlite3.Error) as error:
             reason = self.reason(error)
             raise CodegraspError(
-                f"index stopped: {reason}; {done} of {len(paths)} files done; "
-                "run `codegrasp index` again to resume",
+                f"index stopped: {reason}; {done} of {len(paths)} files checked, and no new or changed file "
+                "was stored yet; run `codegrasp index` again to resume",
                 exit_code=1,
                 report=self.report(reason),
             ) from error
@@ -216,8 +224,11 @@ def _lenses(state: str, reason: str | None) -> list[dict]:
     if state in ("missing", "needs_rebuild"):
         return [{"name": name, "available": False, "reason": reason} for name in ("keyword", "vector")]
     vector = {"name": "vector", "available": True}
-    if not os.environ.get(embed.KEY):
+    key = os.environ.get(embed.KEY)
+    if not key:
         vector = {"name": "vector", "available": False, "reason": embed.NO_KEY}
+    elif not embed.header_safe(key):
+        vector = {"name": "vector", "available": False, "reason": embed.BAD_KEY}
     return [{"name": "keyword", "available": True}, vector]
 
 
@@ -270,8 +281,7 @@ def _status(root: Path) -> dict:
             skipped=skipped,
             chunks=chunks,
         )
-        created = store.get_meta(conn, "created_at")
-        if not indexing and created is not None and store.get_meta(conn, "chunker") != chunk.fingerprint():
+        if not indexing and rules_changed(conn):
             result.update(state="needs_rebuild", reason=chunk_rules(conn))
         # `ready` needs a run that finished. A run that died before its first write left no state.
         elif not indexing and store.get_meta(conn, "run_state") != "complete":
