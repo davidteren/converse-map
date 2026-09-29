@@ -21,5 +21,6 @@ Do not invent a second set of labels in chat.
 ## Open questions for David
 
 - The INDEX says that on exit 2 the only stderr output is `codegrasp: <message>`. `index` can print progress lines before that line. Should the INDEX say so, as the README now does? See `docs/reviews/deep-review-ep-04-2026-09-29.md`, "Questions for David".
+- The missing-key message says "restart the client", which suits the MCP server (EP-05) but not a terminal user. The INDEX fixes that wording. Should it change? See `docs/intent-engineering/20260929-105452-review-feat-ep-04-search.md`, #14.
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
 - Issue #12 is still a design call.
