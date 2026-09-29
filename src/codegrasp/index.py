@@ -240,13 +240,14 @@ def status(repo: str) -> dict:
     """The state of the index, and whether each lens can be asked. It starts nothing, calls no
     network, and never changes the index."""
     result = _status(walk.repo_root(repo))
-    result["lenses"] = _lenses(result["state"], result["reason"])
+    # `schema_version` is set only when status read the index. A run may not have made one yet.
+    result["lenses"] = _lenses(result["state"], result["reason"], readable=result["schema_version"] is not None)
     return result
 
 
-def _lenses(state: str, reason: str | None) -> list[dict]:
+def _lenses(state: str, reason: str | None, readable: bool) -> list[dict]:
     """`available` means the lens can be asked. Status only reads the environment to find out."""
-    if state in ("missing", "needs_rebuild"):
+    if state in ("missing", "needs_rebuild") or not readable:
         return [{"name": name, "available": False, "reason": reason} for name in ("keyword", "vector")]
     vector = {"name": "vector", "available": True}
     key = os.environ.get(embed.KEY)

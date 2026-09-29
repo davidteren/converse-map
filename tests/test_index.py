@@ -165,6 +165,15 @@ def test_status_reports_indexing_while_a_run_holds_the_lock(capsys, sample_repo)
         report = status_json(capsys, sample_repo)
     assert report["state"] == "indexing"
     assert "wait" in report["reason"]
+    # No index file yet, so no lens can be asked: search would exit 2 now.
+    assert report["lenses"] == [{"name": name, "available": False, "reason": index.INDEXING} for name in ("keyword", "vector")]
+
+
+def test_while_a_run_updates_a_readable_index_both_lenses_stay_available(capsys, sample_repo):
+    index_json(capsys, sample_repo)
+    with store.run_lock(sample_repo):
+        report = status_json(capsys, sample_repo)
+    assert report["state"] == "indexing" and all(lens["available"] for lens in report["lenses"])
 
 
 @pytest.mark.parametrize("damage", ["garbage", "version"])
