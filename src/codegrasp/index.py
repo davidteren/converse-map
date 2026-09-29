@@ -5,7 +5,6 @@ tools will return them as they are.
 """
 
 import contextlib
-import itertools
 import os
 import shlex
 import sqlite3
@@ -190,8 +189,11 @@ class _Run:
             store.set_meta(conn, "last_indexed_at", _now())
             store.set_meta(conn, "run_state", "complete")
         except store.NeedsRebuild as error:  # the model now returns vectors of another length; only a rebuild helps
-            self.record("rebuild_cause", error.message)
-            raise
+            # A new file that is not stored yet is still part of the rebuild; a changed one has its old rows.
+            pending = sum(len(chunks) for _, new, chunks in changed[self.committed :] if new)
+            cause = f"{error.message}; {store.rebuild_advice(conn, pending)}"
+            self.record("rebuild_cause", cause)
+            raise store.NeedsRebuild(cause) from error
         except embed.KeyRejected as error:  # the setup is wrong, so exit 2, but say how far the run got
             self.record("stop_cause", error.message)
             reason = f"stopped after {self.committed} of {len(changed)} changed files: {error.message}"
@@ -217,7 +219,7 @@ class _Run:
         return error.message if isinstance(error, CodegraspError) else f"{type(error).__name__}: {error}"
 
     def embed(self, changed: list[tuple[walk.Entry, bool, list[chunk.Chunk]]]) -> None:
-        """Embed the changed files' chunks in requests of up to embed.BATCH texts, across files.
+        """Embed the changed files' chunks in the requests that `embed.batches` makes, across files.
 
         A file commits in its own transaction as soon as its last chunk has a vector. When a
         request fails, every file not yet committed keeps its old rows, and the next run resumes.
@@ -227,7 +229,7 @@ class _Run:
         if texts:
             self.progress(f"embedding {len(texts)} chunks from {len(changed)} files")
         self.commit_ready(changed, vectors)  # a changed file with no chunks needs no request
-        for batch in itertools.batched(texts, embed.BATCH):
+        for batch in embed.batches(texts, text=lambda item: item[1]):
             result = self.client.documents([text for _, text in batch])
             for (n, _), vector in zip(batch, result.vectors, strict=True):
                 vectors[n].append(vector)

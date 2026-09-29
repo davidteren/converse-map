@@ -68,7 +68,7 @@ Each lens reports a status:
 | `timeout` | OpenRouter did not answer in time (15 seconds, two attempts). |
 | `failed` | The lens could not run. The reason says why. |
 
-Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad use or bad setup, such as no index, an index that needs a rebuild, or a limit out of range. It never changes the index. If the model starts to return vectors of another length, search exits 2 with the rebuild advice. Because search never writes, `status` learns of the change only when an index run meets it.
+Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad use or bad setup, such as no index, an index that needs a rebuild, or a limit out of range. It never changes the index. If the model starts to return vectors of another length, search exits 2 with the rebuild advice. Search never writes, so `status` keeps saying `ready` until an index run embeds a changed file and meets the new length.
 
 ## Commands and exit codes
 

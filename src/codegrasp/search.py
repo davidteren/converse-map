@@ -42,15 +42,17 @@ def search(repo: str, question: str, limit: int = LIMIT) -> dict:
     if conn is None:  # a first run, or a rebuild, may not have made the file yet
         raise CodegraspError(index.INDEXING if store.lock_held(root) else index.MISSING)
     try:
-        store.begin_read(conn)  # both lenses read one snapshot, even while a run writes
-        needs = index.rebuild_reason(conn)  # the answer status gives
+        needs = index.rebuild_reason(conn)  # the answer status gives, before any paid request
         if needs:
             raise store.NeedsRebuild(needs)
+        # The network call comes before the snapshot: a snapshot held for as long as OpenRouter
+        # takes (up to 31 seconds) would keep SQLite from resetting the WAL while a run writes.
+        asked = _ask(question)
+        store.begin_read(conn)  # both lenses read one snapshot, even while a run writes
         partial = _partial(root, conn)
         ranked: dict[str, list[int]] = {}
         lenses = []
-        for lens, run in (("keyword", _keyword), ("vector", _vector)):
-            ids, entry = run(conn, question)
+        for lens, (ids, entry) in (("keyword", _keyword(conn, question)), ("vector", _vector(conn, asked))):
             if entry["status"] == "answered":
                 ranked[lens] = ids
                 entry = _with_note(entry, partial)
@@ -116,15 +118,22 @@ def _keyword(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
     return ids, entry
 
 
-def _vector(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
+def _ask(question: str) -> tuple[list[float] | None, dict | None]:
+    """The question's vector, or else the vector lens's entry: skipped, failed, or timeout."""
     if not os.environ.get(embed.KEY):
-        return [], {"name": "vector", "status": "skipped", "reason": embed.NO_KEY}
+        return None, {"name": "vector", "status": "skipped", "reason": embed.NO_KEY}
     try:
-        query = embed.Client(embed.SEARCH_ATTEMPTS, embed.SEARCH_TIMEOUT, embed.SEARCH_WAIT).query(question)
+        return embed.Client(embed.SEARCH_ATTEMPTS, embed.SEARCH_TIMEOUT, embed.SEARCH_WAIT).query(question), None
     except embed.TimedOut as error:
-        return [], {"name": "vector", "status": "timeout", "reason": error.message}
+        return None, {"name": "vector", "status": "timeout", "reason": error.message}
     except (embed.CallFailed, embed.KeyRejected) as error:
-        return [], {"name": "vector", "status": "failed", "reason": error.message}
+        return None, {"name": "vector", "status": "failed", "reason": error.message}
+
+
+def _vector(conn: sqlite3.Connection, asked: tuple[list[float] | None, dict | None]) -> tuple[list[int], dict]:
+    query, entry = asked
+    if query is None:
+        return [], entry
     try:
         stored = store.get_meta(conn, "dimensions")
         if stored is not None and int(stored) != len(query):

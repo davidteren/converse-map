@@ -229,6 +229,7 @@ def test_an_error_body_that_is_not_json_still_names_the_status(fake_openrouter):
         ([0.0, 0.0], "a zero vector"),
         ([10**400, 1.0], "a vector that is not a list of numbers"),  # too large for a float
         ([1.7e308, 1.7e308], "a vector whose norm is not finite"),  # its length is past the largest float
+        ([5e-324, 5e-324], "a vector too small to scale to length 1"),  # its length rounds to 5e-324
     ],
 )
 def test_a_vector_that_is_not_numbers_or_is_all_zeros_is_retried(fake_openrouter, embedding, cause):
@@ -293,11 +294,22 @@ def test_the_key_is_never_forwarded_to_a_redirect(fake_openrouter, monkeypatch):
     assert "Authorization" not in request.headers  # urllib copies these headers onto a redirect
 
 
-def test_a_huge_but_finite_vector_is_normalized(fake_openrouter):
+@pytest.mark.parametrize(
+    ("embedding", "expected"),
+    [([1e200, 1e200], [2**-0.5, 2**-0.5]), ([10**200, 1], [1.0, 0.0])],  # the squares overflow; the length does not
+)
+def test_a_huge_but_finite_vector_is_normalized(fake_openrouter, embedding, expected):
     def huge(reply):
-        reply["data"][0]["embedding"] = [1e200, 1e200]
+        reply["data"][0]["embedding"] = embedding
         return reply
 
     fake_openrouter.every = huge
     [vector] = embed.Client().documents(["a"]).vectors
-    assert vector == pytest.approx([2**-0.5, 2**-0.5])
+    assert vector == pytest.approx(expected)
+
+
+def test_requests_hold_at_most_the_batch_count_and_the_character_budget(monkeypatch):
+    monkeypatch.setattr(embed, "BATCH", 3)
+    monkeypatch.setattr(embed, "BATCH_CHARS", 10)
+    texts = ["aaaa", "bbbb", "cc", "d", "e", "ffffffffffff", "g"]
+    assert list(embed.batches(texts)) == [["aaaa", "bbbb", "cc"], ["d", "e"], ["ffffffffffff"], ["g"]]

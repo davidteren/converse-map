@@ -5,13 +5,12 @@ only, and no message ever carries its value. Tests replace `urlopen`, the one ne
 """
 
 import http.client
-import itertools
 import json
 import math
 import os
 import urllib.error
 import urllib.request
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from time import sleep
 
@@ -37,6 +36,10 @@ QUERY_PREFIX = "Represent the query for retrieving supporting documents: "
 PROVIDER = {"data_collection": "deny"}
 
 BATCH = 64  # texts per request; Voyage allows 1,000 texts and 320,000 tokens
+# Characters per request. 64 chunks of 6,000 characters of dense text, such as Japanese Markdown
+# or base64, could pass 320,000 tokens, and the same request would then fail on every run.
+# 150,000 characters stay under the cap even at 2 tokens per character.
+BATCH_CHARS = 150_000
 INDEX_ATTEMPTS, INDEX_TIMEOUT = 5, 60  # a first build must survive a short rate limit
 SEARCH_ATTEMPTS, SEARCH_TIMEOUT, SEARCH_WAIT = 2, 15, 1  # an agent is waiting for the answer
 MAX_WAIT = 30  # seconds: the default cap on each wait between attempts
@@ -103,11 +106,11 @@ class Client:
         self._key, self.attempts, self.timeout, self.max_wait = key, attempts, timeout, max_wait
 
     def documents(self, texts: Sequence[str]) -> Embedded:
-        """Vectors for chunk texts, in input order, BATCH texts per request."""
+        """Vectors for chunk texts, in input order, in the requests that `batches` makes."""
         vectors: list[list[float]] = []
         tokens: int | None = 0
         cost: float | None = 0.0
-        for batch in itertools.batched(texts, BATCH):
+        for batch in batches(texts):
             part = self._embed([DOCUMENT_PREFIX + text for text in batch])
             vectors += part.vectors
             tokens, cost = add_known(tokens, part.tokens), add_known(cost, part.cost)
@@ -233,10 +236,28 @@ def _number(value: object) -> bool:
         return False
 
 
+def batches[T](items: Iterable[T], text: Callable[[T], str] = str) -> Iterator[list[T]]:
+    """The items in order, in requests of at most BATCH texts and BATCH_CHARS characters."""
+    batch: list[T] = []
+    chars = 0
+    for item in items:
+        size = len(text(item))
+        if batch and (len(batch) == BATCH or chars + size > BATCH_CHARS):
+            yield batch
+            batch, chars = [], 0
+        batch.append(item)
+        chars += size
+    if batch:
+        yield batch
+
+
 def _unit(vector: list[float]) -> list[float]:
     norm = math.hypot(*vector)  # scales as it goes, so no square overflows
     if not math.isfinite(norm):  # dividing by it would give zeros
         raise BadReply("a response with a vector whose norm is not finite")
     if norm == 0:
         raise BadReply("a response with a zero vector")
-    return [x / norm for x in vector]
+    unit = [x / norm for x in vector]
+    if not math.isclose(math.hypot(*unit), 1):  # a norm so small that it rounded, such as 5e-324
+        raise BadReply("a response with a vector too small to scale to length 1")
+    return unit

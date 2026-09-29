@@ -318,8 +318,10 @@ def test_a_length_change_in_the_middle_of_a_first_build_keeps_the_finished_files
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     finished = finished_files(sample_repo, fake_openrouter.requests[:1])
     assert code == 2 and finished and stored_paths(sample_repo) == finished
-    assert status_json(capsys, sample_repo)["state"] == "needs_rebuild"
-    index_json(capsys, sample_repo, "--rebuild")  # every vector now has the new length
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "needs_rebuild" and report["reason"].startswith("the last index run found that ")
+    rebuilt = index_json(capsys, sample_repo, "--rebuild")  # every vector now has the new length
+    assert f"(re-embeds about {rebuilt['chunks_embedded']} chunks; costs cents)" in report["reason"]
     assert status_json(capsys, sample_repo)["state"] == "ready"
 
 
@@ -332,3 +334,21 @@ def test_a_length_change_that_only_search_meets_leaves_status_ready(capsys, samp
     code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(sample_repo))
     assert code == 2 and "vector of length 32, and this index holds vectors of length 64" in err
     assert status_json(capsys, sample_repo)["state"] == "ready"  # search never writes (AGENTS.md rule 9)
+
+
+def test_an_index_request_holds_no_more_characters_than_the_budget(capsys, sample_repo, fake_openrouter, monkeypatch):
+    monkeypatch.setattr(embed, "BATCH_CHARS", 2000)
+    index_json(capsys, sample_repo)
+    sizes = [[len(text) - len(embed.DOCUMENT_PREFIX) for text in body["input"]] for body in fake_openrouter.requests]
+    assert len(sizes) > 1 and all(sum(size) <= 2000 or len(size) == 1 for size in sizes)
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+def test_a_file_that_one_request_finished_is_stored_when_the_next_request_fails(capsys, sample_repo, fake_openrouter, monkeypatch):
+    # Each request is its own step, so the index does not hold a finished file back for a later request.
+    monkeypatch.setattr(embed, "BATCH_CHARS", 2000)
+    fake_openrouter.on[1] = lambda reply: reply
+    fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    finished = finished_files(sample_repo, fake_openrouter.requests[:1])
+    assert code == 1 and finished and stored_paths(sample_repo) == finished

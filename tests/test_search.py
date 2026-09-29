@@ -372,3 +372,13 @@ def test_with_no_index_file_while_a_run_holds_the_lock_search_says_so(capsys, sa
     with store.run_lock(sample_repo):
         code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(sample_repo))
     assert code == 2 and out == "" and err == f"codegrasp: {index.INDEXING}\n"
+
+
+def test_search_asks_openrouter_before_it_opens_its_read_snapshot(capsys, indexed, fake_openrouter, monkeypatch):
+    # A snapshot held across the network call would keep SQLite from resetting the WAL while a run writes.
+    events = []
+    begin_read = store.begin_read
+    monkeypatch.setattr(store, "begin_read", lambda conn: (events.append("snapshot"), begin_read(conn))[1])
+    fake_openrouter.every = lambda reply: (events.append("request"), reply)[1]
+    search_json(capsys, indexed, "invoice total")
+    assert events == ["request", "snapshot"]

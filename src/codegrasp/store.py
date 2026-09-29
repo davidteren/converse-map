@@ -168,10 +168,13 @@ def _wrong_version(path: Path, version: int) -> NeedsRebuild:
     )
 
 
-def rebuild_advice(conn: sqlite3.Connection) -> str:
-    """The rebuild command, with the size of the job when the index can say it."""
+def rebuild_advice(conn: sqlite3.Connection, pending: int = 0) -> str:
+    """The rebuild command, with the size of the job when the index can say it.
+
+    `pending` counts the chunks of files that a run found but did not store yet.
+    """
     try:
-        count = chunk_count(conn)
+        count = chunk_count(conn) + pending
     except sqlite3.Error:
         return REBUILD
     return f"{REBUILD} (re-embeds about {count} chunks; costs cents)"
@@ -381,7 +384,7 @@ def replace_file(
             "ON CONFLICT(path) DO UPDATE SET sha256 = excluded.sha256, skip_reason = excluded.skip_reason",
             (path, sha256, skip_reason),
         )
-        if rows:  # before the delete, so the rebuild advice counts every chunk the index holds
+        if rows:  # check the length before the old chunks go
             _check_dimensions(conn, {len(vector) for _, vector, _ in rows})
         _delete_chunks(conn, path)
         conn.executemany(
@@ -410,9 +413,8 @@ def _check_dimensions(conn: sqlite3.Connection, lengths: set[int]) -> None:
         set_meta(conn, "dimensions", str(next(iter(lengths))))
     elif {int(stored or 0)} != lengths:
         held = f"this index holds vectors of length {stored}" if stored else "one index cannot hold two lengths"
-        raise NeedsRebuild(
-            f"the embedding model returned vectors of length {', '.join(map(str, sorted(lengths)))}, "
-            f"and {held}; {rebuild_advice(conn)}"
+        raise NeedsRebuild(  # the index run adds the rebuild advice: only it knows what is still to store
+            f"the embedding model returned vectors of length {', '.join(map(str, sorted(lengths)))}, and {held}"
         )
 
 
