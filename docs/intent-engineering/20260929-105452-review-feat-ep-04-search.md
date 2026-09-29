@@ -39,7 +39,7 @@ Validation: 421 tests pass, and pyflakes is clean. A mutation sweep bent ten of 
 | 16 | `src/codegrasp/index.py:76` | A failed rebuild check exits 2, and the same failure during a run exits 1. | error-handling | predictability | 75 |
 
 - **#14** (P2). Not applied. The INDEX fixes this shared wording, and EP-05's MCP server returns the same message, where "restart the client" is right. Changing it is David's call.
-- **#15** (P3). Not applied. Plan lines 131 and 568 decide "answered, zero hits, with a note". `skipped` stays for a lens that did not run.
+- **#15** (P3). Not applied in this pass, because plan lines 131 and 568 decide "answered, zero hits, with a note". cubic then raised it as P2, citing AGENTS.md rule 8 ("a skip is not a pass"), which outranks the plan. Applied in `209fe8b`: the keyword lens is `skipped` with that reason.
 - **#16** (P3, advisory). Not applied. The code review chose exit 2, because nothing ran, and the exit-1 contract promises counts that do not exist yet.
 
 ## Tensions
