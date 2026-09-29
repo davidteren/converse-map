@@ -6,6 +6,8 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
+    # The standard library has no MCP implementation. Stay on 2.x: the server uses that API.
+    "mcp>=2.2,<3",
     # The standard library cannot parse Ruby. Pinned exactly: `uv tool install`
     # does not read uv.lock, and another grammar would change the chunks.
     "tree-sitter==0.26.0",

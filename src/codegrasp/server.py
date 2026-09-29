@@ -1,0 +1,113 @@
+"""The local stdio MCP server (F-11).
+
+Each tool calls the same core as its command and returns that JSON as one text block.
+"""
+
+import json
+import os
+import sys
+
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp_types import CallToolResult, TextContent, ToolAnnotations
+
+from codegrasp import CodegraspError
+from codegrasp import index as index_core
+from codegrasp import search as search_core
+
+_READ_ONLY = ToolAnnotations(
+    read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+)
+_SEARCH = ToolAnnotations(
+    read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True
+)
+_INDEX = ToolAnnotations(
+    read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True
+)
+
+
+def _outside(folder: str) -> str:
+    return (
+        f"not a git repository: {folder}; start the client inside a repo, "
+        "or register the server with --repo"
+    )
+
+
+def _result(payload: dict, *, is_error: bool = False) -> CallToolResult:
+    """One compact JSON text block and no structured content, so the model reads one copy."""
+    return CallToolResult(
+        content=[TextContent(type="text", text=json.dumps(payload, separators=(",", ":")))],
+        is_error=is_error,
+    )
+
+
+def _from_core(fn):
+    """Run a core call. Exit 1 and exit 2 become a tool error that keeps the core message."""
+    try:
+        return fn()
+    except CodegraspError as error:
+        if error.exit_code in (1, 2):
+            raise ToolError(error.message) from None
+        raise
+
+
+def build_server(repo: str | None) -> MCPServer:
+    """A server whose tools are bound to one repo. `None` means serve started outside a git repo."""
+    if repo is None:
+        folder = os.path.realpath(os.getcwd())
+        problem = _outside(folder)
+        line = f"not a git repository: {folder}; the tools will return an error"
+    else:
+        problem = None
+        line = f"serving {repo}"
+
+    def bound() -> str:
+        if repo is None:
+            raise ToolError(problem)
+        return repo
+
+    server = MCPServer("codegrasp")
+    server._codegrasp_line = line  # run_stdio prints this once, on stderr
+
+    @server.tool(
+        description="Report the index state for this repo, including the embedding model and the time of the last index. "
+        "It never changes the index and calls no network.",
+        annotations=_READ_ONLY,
+    )
+    def status() -> CallToolResult:
+        return _result(_from_core(lambda: index_core.status(bound())))
+
+    @server.tool(
+        description="Find the places that answer a question. Each hit has a path, a line range, and a snippet, "
+        "and each lens has a status. It never updates the index. "
+        f"The limit defaults to {search_core.LIMIT} and allows 1 to {search_core.MAX_LIMIT}.",
+        annotations=_SEARCH,
+    )
+    def search(question: str, limit: int = search_core.LIMIT) -> CallToolResult:
+        result = _from_core(lambda: search_core.search(bound(), question, limit))
+        answered = any(lens["status"] == "answered" for lens in result["lenses"])
+        return _result(result, is_error=not answered)
+
+    @server.tool(
+        description="Refresh an index that already exists. It sends changed chunks to the paid embedding API. "
+        "It refuses a first build, and it has no rebuild switch: a person runs `codegrasp index` "
+        "or `codegrasp index --rebuild` in a terminal.",
+        annotations=_INDEX,
+    )
+    def index() -> CallToolResult:
+        root = bound()
+        report = _from_core(lambda: index_core.status(root))
+        if report["state"] == "missing":
+            raise ToolError(index_core.MISSING)
+        return _result(_from_core(lambda: index_core.run(root)))
+
+    return server
+
+
+def run_stdio(server: MCPServer) -> None:
+    """Serve one process over stdio. Only protocol messages reach stdout."""
+    # The SDK points fd 1 at stderr while it serves, then restores fd 1 at shutdown.
+    # A block-buffered print would flush onto the protocol channel after that restore.
+    sys.stdout.reconfigure(line_buffering=True)
+    print(server._codegrasp_line, file=sys.stderr)
+    server.run()

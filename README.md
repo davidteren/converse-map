@@ -10,7 +10,7 @@
 
 ## Status
 
-Phase 1 is in progress. The `codegrasp index`, `codegrasp status`, and `codegrasp search` commands run. Exact search, symbol lookup, and the MCP server are not built yet. The build order is in [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md).
+Phase 1 is in progress. The `codegrasp index`, `codegrasp status`, and `codegrasp search` commands run, and `codegrasp serve` exposes those three to an agent. Exact search and symbol lookup are not built yet. The build order is in [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md).
 
 The 2025 attempt is not this product. It tried to run a large embedding model on the Mac, then stopped. That history is on the branch `archive/2025-qodo-local-model`. Do not build on that code. The lesson is in the product requirements: use an embedding API, and split code by syntax.
 
@@ -70,6 +70,47 @@ Each lens reports a status:
 
 Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad use or bad setup, such as no index, an index that needs a rebuild, or a limit out of range. It never changes the index. If the model starts to return vectors of another length, and search meets that change first, only the vector lens fails, and it says to rebuild. Keyword hits still come back. Search never writes, so `status` keeps saying `ready` until an index run embeds a changed file and meets the new length.
 
+## Use from an agent
+
+An agent calls CodeGrasp through the local MCP server. The server has three tools, `index`, `search`, and `status`. Each one returns the same JSON as its command.
+
+1. Install the command, as in the Install section.
+2. Build the first index in a terminal with `codegrasp index`. The `index` tool will not do that first build, because a first build sends the repo's code to OpenRouter.
+3. Export `OPENROUTER_API_KEY` in the shell that starts the client. The key stays in that environment. Do not put it in a config file.
+4. Add the server at user scope, so the client does not write a file into the repo.
+
+Claude Code:
+
+```sh
+claude mcp add --scope user codegrasp -- codegrasp serve
+```
+
+Grok:
+
+```sh
+grok mcp add codegrasp codegrasp -- serve
+```
+
+Do not pass the key with `--env` or `-e`. The client would store it in plain text. Do not use project scope. Project scope writes a file into the repo.
+
+If a client starts the server outside the project, register that repo on its own. For Claude Code, run this inside the repo. Local scope lives in `~/.claude.json`, not in the repo.
+
+```sh
+claude mcp add --scope local codegrasp -- codegrasp serve --repo "$PWD"
+```
+
+For Grok, add one user-scope entry for that repo:
+
+```sh
+grok mcp add codegrasp codegrasp -- serve --repo "$PWD"
+```
+
+A long refresh can outlast Claude Code's tool timeout. Raise `MCP_TOOL_TIMEOUT`, or set the server's `timeout` entry.
+
+Then ask the agent to call `status`. Check the served repo, the model name, and the `keyword` and `vector` entries before you rely on the connection.
+
+The server exits 0 when the client closes it. `serve --repo` on a folder that is not a git repo exits 2. Without `--repo`, outside a git repo, the server still starts, and every tool returns an error that names the folder. Stdout carries only the protocol.
+
 ## Commands and exit codes
 
 | Command | What it does |
@@ -77,6 +118,7 @@ Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad u
 | `codegrasp index [--repo PATH] [--rebuild] [--json]` | Builds the index, or brings it up to date. `--rebuild` first sends one tiny request, so a bad key, no credits, or no network deletes nothing. Then it deletes the index, builds it again, and re-embeds every chunk. |
 | `codegrasp search QUESTION [--repo PATH] [--limit N] [--json]` | Finds the places that answer a question, from the keyword and vector lenses. It never changes the index. |
 | `codegrasp status [--repo PATH] [--json]` | Reports the state of the index. It never changes the index. SQLite may add its `-wal` and `-shm` side files. |
+| `codegrasp serve [--repo PATH]` | Runs the local MCP server for one repo. Stdout carries only the protocol. |
 
 `--repo` takes any folder inside the repo, and the default is the current folder. `--json` prints one JSON object. Without it, each command prints one fact per line, as `label: value`.
 

@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** Search keeps keyword hits when the vector length changes, and a stopped index run says what it spent (issues #17 to #20).
-**What you do next:** Merge pull request #16, then start the agent connection (EP-05, F-11).
+**What we finished:** Pull request #16 is merged. The local server can index, search, and report status for one repo (EP-05, F-11).
+**What you do next:** Review the agent connection branch, then open its pull request.
 
 ## Board
 

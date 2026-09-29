@@ -6,7 +6,7 @@ import sqlite3
 import sys
 from importlib.metadata import version
 
-from codegrasp import CodegraspError, index, search
+from codegrasp import CodegraspError, index, search, walk
 
 
 def _print_json(data: dict) -> None:
@@ -124,6 +124,21 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    """Start the MCP server. A bad `--repo` exits 2. No `--repo` outside a git repo still starts."""
+    from codegrasp.server import build_server, run_stdio
+
+    if args.repo is None:
+        try:
+            repo = str(walk.repo_root("."))
+        except CodegraspError:
+            repo = None
+    else:
+        repo = str(walk.repo_root(args.repo))
+    run_stdio(build_server(repo))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="codegrasp",
@@ -178,6 +193,23 @@ def build_parser() -> argparse.ArgumentParser:
         "--limit", type=int, default=search.LIMIT, help=f"the most hits to return, 1 to {search.MAX_LIMIT} (default {search.LIMIT})"
     )
     search_cmd.set_defaults(handler=cmd_search)
+
+    serve_cmd = commands.add_parser(
+        "serve",
+        help="run the local MCP server for one repo",
+        description="Run a local MCP server over standard input and output. "
+        "Its index, search, and status tools return the same JSON as the commands. "
+        "With --repo, a folder that is not a git repo exits 2. Without --repo, outside a git repo, "
+        "the server still starts and every tool returns an error that names the folder.",
+        epilog="Stdout carries only the protocol. The process exits 0 when the client closes the input, "
+        "and 2 when --repo is bad use.",
+    )
+    serve_cmd.add_argument(
+        "--repo",
+        default=None,
+        help="a folder inside the git repo (default: the current folder; outside a repo the server still starts)",
+    )
+    serve_cmd.set_defaults(handler=cmd_serve)
     return parser
 
 
