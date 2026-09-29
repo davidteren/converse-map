@@ -179,8 +179,8 @@ class _Run:
             reason = self.reason(error)
             self.record("stop_cause", reason)
             raise CodegraspError(
-                f"index stopped: {reason}; {done} of {len(paths)} files checked, and no new or changed file "
-                "was stored yet; run `codegrasp index` again to resume",
+                f"index stopped: {reason}; {done} of {len(paths)} files checked, and no file was embedded yet; "
+                "run `codegrasp index` again to resume",
                 exit_code=1,
                 report=self.report(reason),
             ) from error

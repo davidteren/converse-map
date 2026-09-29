@@ -227,7 +227,7 @@ def test_a_stop_before_embedding_says_that_no_changed_file_was_stored(capsys, sa
     assert code == 1 and fake_openrouter.requests == []
     assert err.splitlines()[-1] == (
         f"codegrasp: index stopped: OperationalError: disk I/O error; {seen} of {seen} files checked, "
-        "and no new or changed file was stored yet; run `codegrasp index` again to resume"
+        "and no file was embedded yet; run `codegrasp index` again to resume"
     )
 
 

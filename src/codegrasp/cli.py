@@ -26,7 +26,7 @@ def _unknown(value: float | None, shape: str = "{}") -> str:
 
 
 def format_index(report: dict) -> str:
-    """A complete run. A stopped run prints only its error on stderr (and the report with --json)."""
+    """A complete run. A stopped run prints only its error on stderr (and the report with --json when it exits 1)."""
     files, chunks = report["files"], report["chunks"]
     return "\n".join(
         [
