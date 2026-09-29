@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** Pull request #15 holds every review fix so far, and the last full review round found nothing it did not fix.
-**What you do next:** Check that the checks on pull request #15 are green, then review and merge it (EP-03).
+**What we finished:** Search is built and reviewed on its branch, every review fix is in, and all 387 tests pass.
+**What you do next:** Pick a repo for the paid search test, then say "open the PR" (EP-04).
 
 ## Board
 
@@ -17,3 +17,9 @@ Use only these ids. They live in `docs/PRD.md`, `docs/EPICS.md`, and `docs/ROADM
 The Phase 1 plans use these ids. Their worklist, in build order, is `docs/plans/INDEX-phase-1.md`.
 
 Do not invent a second set of labels in chat.
+
+## Open questions for David
+
+- The INDEX says that on exit 2 the only stderr output is `codegrasp: <message>`. `index` can print progress lines before that line. Should the INDEX say so, as the README now does? See `docs/reviews/deep-review-ep-04-2026-09-29.md`, "Questions for David".
+- The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
+- Issue #12 is still a design call.
