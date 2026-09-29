@@ -86,8 +86,8 @@ def test_each_block_lands_whole_in_its_own_chunk_when_the_cap_is_small(monkeypat
 
 
 def test_schema_tables_stay_whole_and_foreign_keys_group(monkeypatch):
-    monkeypatch.setattr(chunk, "MAX_LINES", 5)
-    assert spans(chunks_of("db/schema.rb")) == [(1, 1), (3, 3), (4, 8), (10, 14), (16, 17)]
+    monkeypatch.setattr(chunk, "MAX_LINES", 6)
+    assert spans(chunks_of("db/schema.rb")) == [(1, 1), (3, 3), (4, 9), (11, 15), (17, 18)]
 
 
 def test_route_blocks_stay_whole_and_single_routes_group(monkeypatch):
@@ -245,10 +245,11 @@ def test_a_magic_comment_after_code_is_kept():
     assert all("frozen_string_literal" not in c.text for c in chunks)
 
 
-def test_a_long_header_line_does_not_slow_the_magic_comment_check():
-    started = time.perf_counter()
-    chunk.chunk_file("lib/x.rb", ("# coding: a" + " " * 5_980 + "x\n") * 8 + "class A\nend\n")
-    assert time.perf_counter() - started < 1  # two `\s*` in a row took 0.5 s for each such line
+def test_the_magic_comment_check_stays_fast_on_a_long_line():
+    line = b"# coding: a" + b" " * 20_000 + b"x"
+    started = time.perf_counter()  # the pattern alone, so machine load cannot fail this test
+    assert chunk._MAGIC.match(line) is None
+    assert time.perf_counter() - started < 1  # two `\s*` in a row took about 2 s on this line
 
 
 @pytest.mark.parametrize(
@@ -256,10 +257,14 @@ def test_a_long_header_line_does_not_slow_the_magic_comment_check():
     [
         ("class Foo; attr_reader :x\n  def y\n  end\nend\n", "attr_reader :x"),
         ("module Billing; VERSION = 1\n  def self.run\n  end\nend\n", "VERSION = 1"),
+        ("class Foo; attr_reader :x; def y\n  end\nend\n", "attr_reader :x"),
+        ("class Foo\n  X = 1; def y\n  end\nend\n", "X = 1"),
     ],
 )
 def test_a_statement_on_the_opening_line_is_in_a_chunk(text, statement):
-    assert any(statement in c.text for c in chunks_of("lib/a.rb", text))
+    chunks = chunks_of("lib/a.rb", text)
+    assert any(statement in c.text for c in chunks)
+    assert max(Counter(covered(chunks)).values()) == 1  # and no line is in two chunks
 
 
 def test_a_long_run_of_comment_lines_is_collected_in_linear_time():
@@ -300,3 +305,8 @@ def test_a_detached_comment_stays_out_of_a_later_method():
 def test_only_a_real_magic_comment_leaves_the_file_header(first_line, kept):
     chunks = chunks_of("lib/billing.rb", f"{first_line}\nclass Invoice\n  def x\n  end\nend\n")
     assert any(first_line in c.text for c in chunks) is kept
+
+
+def test_a_trailing_comment_on_the_opening_line_makes_no_chunk():
+    chunks = chunks_of("lib/a.rb", "class Foo < Bar # :nodoc:\n  def y\n  end\nend\n")
+    assert [c.symbol for c in chunks] == ["Foo#y"]

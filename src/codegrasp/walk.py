@@ -137,7 +137,8 @@ GIT_REPO_VARS = frozenset(
 )
 
 
-# These change how git reads a pathspec, and would switch off the `:(icase)` match in `tracked`.
+# These change how git reads a pathspec, so a pathspec that a lens passes to git would not
+# mean what it says.
 GIT_PATHSPEC_VARS = frozenset(
     {"GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"}
 )
@@ -217,11 +218,24 @@ def list_files(root: Path) -> list[str]:
 
 
 def tracked(root: Path, folder: str) -> bool:
-    """True when git tracks a file under `folder`, in any letter case: the repo committed it."""
-    result = _git(["ls-files", "-z", "--cached", "--", f":(icase){folder}"], root)
+    """True when git tracks a file under `folder`, by any name that reaches it: the repo committed it.
+
+    A case-insensitive file system maps other names onto the folder, such as `.CodeGrasp`, or
+    `.codegraſp` with a long s. git's `:(icase)` matches ASCII letters only, so the check folds
+    each top-level name itself, and asks the file system whether it is the same folder.
+    """
+    result = _git(["ls-files", "-z", "--cached"], root)
     if result.returncode != 0:  # fail closed: an unanswered check is not a pass
         raise CodegraspError(f"git could not list the files in {root}: {_stderr(result)}")
-    return bool(result.stdout)
+    tops = {os.fsdecode(raw.split(b"/", 1)[0]) for raw in result.stdout.split(b"\0") if b"/" in raw}
+    return any(top.casefold() == folder.casefold() or _same_folder(root / top, root / folder) for top in tops)
+
+
+def _same_folder(one: Path, other: Path) -> bool:
+    try:
+        return os.path.samefile(one, other)
+    except OSError:  # one of them does not exist
+        return False
 
 
 def _glob_matches(pattern: str, path: str) -> bool:
@@ -241,7 +255,7 @@ def _glob_matches(pattern: str, path: str) -> bool:
 
 def deny_match(path: str) -> tuple[str, str] | None:
     """The (pattern, category) that denies `path`, or None. Letter case does not matter."""
-    lowered = path.lower()  # `.ENV` and `firebaseCredentials.json` are secrets too
+    lowered = path.casefold()  # `.ENV`, `firebaseCredentials.json`, and `ſecrets.yml` are secrets too
     for pattern, category in DENY:
         if _glob_matches(pattern, lowered):
             return pattern, category
@@ -270,17 +284,22 @@ def _utf8(path: str) -> bool:
     return True
 
 
+# Search permission is enough for a folder on the way down, as for a path lookup: O_SEARCH on
+# macOS, O_PATH on Linux. Without either, the folder opens read-only.
+_FOLDER = getattr(os, "O_SEARCH", 0) or getattr(os, "O_PATH", 0)
+
+
 def _open_inside(root: Path, path: str) -> int:
     """Open `path` below `root` for reading, one folder at a time, following no link.
 
     A folder or file that became a link after the listing fails to open, so the walk never
     reads outside the repo. O_NONBLOCK: opening a named pipe must not wait for a writer.
     """
-    folder = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    folder = os.open(root, _FOLDER | os.O_DIRECTORY)
     try:
         *parts, name = path.split("/")
         for part in parts:
-            below = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=folder)
+            below = os.open(part, _FOLDER | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=folder)
             os.close(folder)
             folder = below
         return os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
@@ -290,7 +309,8 @@ def _open_inside(root: Path, path: str) -> int:
 
 def read_file(root: Path, path: str) -> Entry:
     """Read one listed file that no deny pattern matched. It follows no link."""
-    if ".." in path.split("/"):
+    parts = path.split("/")
+    if ".." in parts or "" in parts:  # git lists a nested repo as `name/`
         return Entry(path, skip_reason="not a regular file")
     try:
         fd = _open_inside(root, path)
@@ -301,15 +321,17 @@ def read_file(root: Path, path: str) -> Entry:
             return Entry(path, skip_reason="not a regular file")
         return Entry(path, skip_reason=f"unreadable ({type(error).__name__})")
     try:
-        with os.fdopen(fd, "rb") as handle:
-            info = os.fstat(handle.fileno())
-            if not stat.S_ISREG(info.st_mode):
-                return Entry(path, skip_reason="not a regular file")
-            if info.st_size > MAX_FILE_BYTES:
-                return Entry(path, skip_reason="too large")
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):  # a submodule's folder, or a named pipe
+            return Entry(path, skip_reason="not a regular file")
+        if info.st_size > MAX_FILE_BYTES:
+            return Entry(path, skip_reason="too large")
+        with os.fdopen(fd, "rb", closefd=False) as handle:
             data = handle.read(MAX_FILE_BYTES + 1)
     except OSError as error:
         return Entry(path, skip_reason=f"unreadable ({type(error).__name__})")
+    finally:
+        os.close(fd)
     if len(data) > MAX_FILE_BYTES:  # it grew after the size check
         return Entry(path, skip_reason="too large")
     digest = hashlib.sha256(data).hexdigest()

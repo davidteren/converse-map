@@ -188,6 +188,7 @@ def test_a_subfolder_resolves_to_the_repo_top_level(sample_repo):
         ("ios/AuthKey_ABC123.p8", True),
         ("config/secrets.yaml", True),
         ("config/secrets.json", True),
+        ("config/\u017fecrets.yml", True),  # a long s: a Mac opens it as `secrets.yml`
         ("deploy/prod.tfvars.json", True),
         ("keys/app-firebase-adminsdk-x1.json", True),
         ("home/.kube/config", True),
@@ -283,9 +284,22 @@ def test_git_ignores_repository_variables_from_the_parent(sample_repo, tmp_path,
         walk.repo_root(plain)
 
 
+def _plain_git_runs_the_hook(repo, marker):
+    """True when this git runs a configured fsmonitor command during `git ls-files`.
+
+    Some git versions never do. Then no test can see the guard, so the test skips instead.
+    """
+    subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=repo, capture_output=True)
+    ran = marker.exists()
+    marker.unlink(missing_ok=True)
+    return ran
+
+
 def test_git_never_runs_a_command_the_repo_config_names(sample_repo, tmp_path):
     marker = tmp_path / "fsmonitor-ran"
     git(sample_repo, "config", "core.fsmonitor", f"touch {marker}")
+    if not _plain_git_runs_the_hook(sample_repo, marker):
+        pytest.skip("this git never runs the fsmonitor command during ls-files")
     walk.repo_root(sample_repo)
     walk.list_files(sample_repo)
     assert not marker.exists()
@@ -330,7 +344,8 @@ def test_a_folder_swapped_for_a_link_is_not_followed(sample_repo, tmp_path):
     outside.mkdir()
     (outside / "notes.rb").write_text(f'X = "{OUTSIDE_MARKER}"\n')
     (sample_repo / "lib/extra").symlink_to(outside)  # as if `lib/extra/` became a link after the listing
-    for path in ("lib/extra/notes.rb", "../outside.rb"):
+    (sample_repo / "lib/plain").write_text("a file where the listing had a folder\n")
+    for path in ("lib/extra/notes.rb", "lib/plain/x.rb", "../outside.rb"):
         entry = walk.read_file(sample_repo, path)
         assert entry.skip_reason == "not a regular file" and entry.text is None, path
 
@@ -382,6 +397,8 @@ def test_a_fsmonitor_command_from_the_environment_never_runs(sample_repo, tmp_pa
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.fsmonitor")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", f"touch {marker}")
+    if not _plain_git_runs_the_hook(sample_repo, marker):
+        pytest.skip("this git never runs the fsmonitor command during ls-files")
     walk.list_files(sample_repo)
     walk.tracked(sample_repo, ".codegrasp")
     assert not marker.exists()
@@ -403,3 +420,49 @@ def test_a_symlink_loop_is_no_such_folder(tmp_path):
 def test_no_home_folder_is_not_a_crash(sample_repo, monkeypatch):
     monkeypatch.setattr(walk.os.path, "expanduser", lambda path: path)  # as with no HOME and no passwd entry
     assert walk.repo_root(str(sample_repo)) == sample_repo.resolve()
+
+
+def test_a_tracked_folder_that_is_the_index_folder_on_disk_is_caught(sample_repo):
+    (sample_repo / "alias").mkdir()
+    (sample_repo / "alias/index.sqlite").write_text("a planted index\n")
+    git(sample_repo, "add", "alias/index.sqlite")
+    (sample_repo / "alias/index.sqlite").unlink()
+    (sample_repo / "alias").rmdir()
+    (sample_repo / ".codegrasp").mkdir()
+    (sample_repo / "alias").symlink_to(".codegrasp")  # the file system now maps `alias` onto the index folder
+    assert walk.tracked(sample_repo, ".codegrasp")
+    assert not walk.tracked(sample_repo, "ignored_dir")  # a folder git tracks nothing under
+
+
+def test_a_submodule_is_skipped_and_leaves_no_open_descriptor(sample_repo):
+    git(sample_repo, "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},engine_sub")
+    (sample_repo / "engine_sub").mkdir()  # a submodule checkout is a folder
+    before = len(os.listdir("/dev/fd"))
+    for _ in range(3):
+        assert scan_by_path(sample_repo)["engine_sub"].skip_reason == "not a regular file"
+    assert len(os.listdir("/dev/fd")) == before
+
+
+def test_an_untracked_nested_repo_is_skipped_not_vanished(sample_repo):
+    inner = sample_repo / "inner"
+    inner.mkdir()
+    (inner / "a.rb").write_text("A = 1\n")
+    git(inner, "-c", "init.defaultBranch=main", "init", "-q")
+    entry = scan_by_path(sample_repo)["inner/"]  # git lists another repo as one folder entry
+    assert entry.skip_reason == "not a regular file" and not entry.vanished
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can read any folder")
+def test_a_file_below_a_search_only_folder_is_read(sample_repo):
+    folder = sample_repo / "app/models"
+    folder.chmod(0o111)  # search only: a path lookup works, a folder listing does not
+    try:
+        assert walk.read_file(sample_repo, "app/models/invoice.rb").text is not None
+    finally:
+        folder.chmod(0o755)
+
+
+def test_a_tracked_index_folder_name_in_another_case_is_caught(sample_repo, monkeypatch):
+    listing = ".CODEGRAſP/index.sqlite\0".encode()  # no such folder on disk, so only the name can tell
+    monkeypatch.setattr(walk, "_git", lambda args, cwd: subprocess.CompletedProcess(args, 0, listing, b""))
+    assert walk.tracked(sample_repo, ".codegrasp")

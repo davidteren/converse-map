@@ -388,9 +388,14 @@ class _RubyChunker:
                 break
             head_end = max(head_end, _end(statement))
             taken += 1
-        # A head that is only the opening line, such as a bare `module Billing`, is no chunk.
-        # An opening line with a statement on it, as in `class Foo; attr_reader :x`, is one.
-        if taken or head_end > _start(node) or start < _start(node):
+        if taken < len(statements):
+            # The next statement owns its first line, even one it shares with the head, as in
+            # `class Foo; def y`, so no line lands in two chunks.
+            head_end = min(head_end, _start(statements[taken]) - 1)
+        # A head that is only the opening line, such as a bare `module Billing` or one with a
+        # trailing comment, is no chunk. One with a statement on it, as in `class Foo; attr_reader :x`, is.
+        on_head = any(s.type != "comment" and _end(s) <= head_end for s in statements[:taken])
+        if on_head or head_end > _start(node) or start < _start(node):
             self.emit(start, head_end, node.type, qualified)
         self.body(statements[taken:], qualified, singleton=False)
 

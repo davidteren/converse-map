@@ -208,7 +208,9 @@ def connect(root: Path) -> sqlite3.Connection:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA foreign_keys=ON")
         conn.execute("PRAGMA busy_timeout=5000")
-        conn.execute("PRAGMA secure_delete=ON")  # a removed file's text does not stay in free pages
+        # SQLite zeroes deleted rows in the pages it writes. A removed file's text then leaves the
+        # index files once SQLite checkpoints and resets the WAL, instead of staying in free pages.
+        conn.execute("PRAGMA secure_delete=ON")
         if version == 0:
             conn.executescript(_SCHEMA)
     except sqlite3.DatabaseError as error:

@@ -610,3 +610,13 @@ def test_the_json_reports_keep_their_keys(capsys, sample_repo):
         "repo", "index", "state", "reason", "schema_version", "last_indexed_at",
         "files_indexed", "chunks", "skipped", "lenses",
     }
+
+
+def test_a_committed_index_under_a_look_alike_folder_name_is_refused(capsys, sample_repo):
+    alias = sample_repo / ".codegra\u017fp"  # a long s: a Mac maps it onto `.codegrasp`
+    alias.mkdir()
+    (alias / "index.sqlite").write_text("a planted index\n")
+    git(sample_repo, "add", "-f", str(alias / "index.sqlite"))
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and "git tracks files under .codegrasp/" in err
+    assert status_json(capsys, sample_repo)["state"] == "needs_rebuild"
