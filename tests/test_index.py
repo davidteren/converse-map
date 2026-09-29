@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from codegrasp import chunk, cli, store, walk
+from codegrasp import chunk, cli, embed, index, store, walk
 from conftest import FAKE_SECRET, SECRET_FILES, git
 
 
@@ -200,7 +200,8 @@ def test_status_json_after_a_run_matches_the_tables(capsys, sample_repo):
     assert report["schema_version"] == store.SCHEMA_VERSION
     assert report["skipped"] == run_report["skipped"]
     assert report["last_indexed_at"]
-    assert report["lenses"] == []
+    assert (report["model"], report["dimensions"]) == ("voyageai/voyage-code-4", 64)  # 64: the fake's length
+    assert report["lenses"] == [{"name": "keyword", "available": True}, {"name": "vector", "available": True}]
 
 
 def test_status_text_leads_with_the_state_and_the_reason(capsys, sample_repo):
@@ -388,7 +389,10 @@ def test_status_text_when_ready_prints_the_counts(capsys, sample_repo):
     code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
     assert code == 0
     labels = [line.split(":", 1)[0] for line in out.splitlines()]
-    assert labels == ["state", "repo", "index", "schema version", "last indexed", "files indexed", "chunks", "skipped"]
+    assert labels == [
+        "state", "repo", "index", "schema version", "model", "vector length", "last indexed", "files indexed",
+        "chunks", "skipped", "lens keyword", "lens vector",
+    ]
     assert f"chunks: {run_report['chunks']['total']}\n" in out
 
 
@@ -619,7 +623,7 @@ def test_the_json_reports_keep_their_keys(capsys, sample_repo):
     }
     assert set(report["chunks"]) == {"total", "written"}
     assert set(status_json(capsys, sample_repo)) == {
-        "repo", "index", "state", "reason", "schema_version", "last_indexed_at",
+        "repo", "index", "state", "reason", "schema_version", "model", "dimensions", "last_indexed_at",
         "files_indexed", "chunks", "skipped", "lenses",
     }
 
@@ -665,3 +669,38 @@ def test_index_and_status_agree_on_a_linked_index_folder_that_git_tracks(capsys,
     assert code == 2 and "is a link, holds a link, or is not a folder" in err and "git rm" not in err
     code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
     assert code == 2 and "is a link, holds a link, or is not a folder" in err
+
+
+def test_with_the_key_removed_the_vector_lens_is_unavailable(capsys, sample_repo, monkeypatch):
+    index_json(capsys, sample_repo)
+    monkeypatch.delenv(embed.KEY)
+    lenses = status_json(capsys, sample_repo)["lenses"]
+    assert lenses == [
+        {"name": "keyword", "available": True},
+        {"name": "vector", "available": False, "reason": embed.NO_KEY},
+    ]
+
+
+def test_another_model_makes_both_lenses_unavailable_and_status_still_exits_0(capsys, sample_repo):
+    index_json(capsys, sample_repo)
+    with db(sample_repo) as conn:
+        conn.execute("UPDATE meta SET value = 'openai/text-embedding-3-small' WHERE key = 'model'")
+    report = status_json(capsys, sample_repo)  # asserts exit 0
+    assert report["state"] == "needs_rebuild" and "codegrasp index --rebuild" in report["reason"]
+    assert all(lens == {"name": lens["name"], "available": False, "reason": report["reason"]} for lens in report["lenses"])
+
+
+def test_with_no_index_the_model_fields_are_null_and_no_lens_can_be_asked(capsys, sample_repo):
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "missing" and report["model"] is None and report["dimensions"] is None
+    assert [lens["available"] for lens in report["lenses"]] == [False, False]
+    assert all(lens["reason"] == index.MISSING for lens in report["lenses"])
+
+
+def test_the_key_appears_in_no_status_output(capsys, sample_repo, monkeypatch):
+    sentinel = "sk-or-sentinel-4444444444"
+    index_json(capsys, sample_repo)
+    monkeypatch.setenv(embed.KEY, sentinel)
+    for args in (("status",), ("status", "--json")):
+        code, out, err = run_cli(capsys, *args, "--repo", str(sample_repo))
+        assert code == 0 and sentinel not in out + err

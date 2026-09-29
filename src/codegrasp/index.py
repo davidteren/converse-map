@@ -4,6 +4,7 @@ Both return plain dictionaries. The command prints them now, and EP-05's MCP
 tools will return them as they are.
 """
 
+import os
 import shlex
 import sqlite3
 import time
@@ -204,14 +205,32 @@ class _Run:
 
 
 def status(repo: str) -> dict:
-    """The state of the index. It starts nothing and never changes the index."""
-    root = walk.repo_root(repo)
+    """The state of the index, and whether each lens can be asked. It starts nothing, calls no
+    network, and never changes the index."""
+    result = _status(walk.repo_root(repo))
+    result["lenses"] = _lenses(result["state"], result["reason"])
+    return result
+
+
+def _lenses(state: str, reason: str | None) -> list[dict]:
+    """`available` means the lens can be asked. Status only reads the environment to find out."""
+    if state in ("missing", "needs_rebuild"):
+        return [{"name": name, "available": False, "reason": reason} for name in ("keyword", "vector")]
+    vector = {"name": "vector", "available": True}
+    if not os.environ.get(embed.KEY):
+        vector = {"name": "vector", "available": False, "reason": embed.NO_KEY}
+    return [{"name": "keyword", "available": True}, vector]
+
+
+def _status(root: Path) -> dict:
     result = {
         "repo": str(root),
         "index": str(store.db_path(root)),
         "state": "ready",
         "reason": None,
         "schema_version": None,
+        "model": None,
+        "dimensions": None,
         "last_indexed_at": None,
         "files_indexed": None,
         "chunks": None,
@@ -241,9 +260,12 @@ def status(repo: str) -> dict:
         last_indexed_at = store.get_meta(conn, "last_indexed_at")
         files_indexed, skipped = store.file_counts(conn)
         chunks = store.chunk_count(conn)
+        dimensions = store.get_meta(conn, "dimensions")  # absent until the first vector is stored
         # Only after every read works, so a damaged index shows no half-read values.
         result.update(
             schema_version=store.SCHEMA_VERSION,  # open_readonly refuses any other version
+            model=embed.MODEL,  # open_readonly refuses any other model
+            dimensions=int(dimensions) if dimensions else None,
             last_indexed_at=last_indexed_at,
             files_indexed=files_indexed,
             skipped=skipped,

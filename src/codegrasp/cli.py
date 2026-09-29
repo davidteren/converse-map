@@ -52,11 +52,15 @@ def format_status(report: dict) -> str:
     if report["schema_version"] is not None:
         lines += [
             f"schema version: {report['schema_version']}",
+            f"model: {report['model']}",
+            f"vector length: {report['dimensions'] or 'none yet'}",
             f"last indexed: {report['last_indexed_at'] or 'never'}",
             f"files indexed: {report['files_indexed']}",
             f"chunks: {report['chunks']}",
             f"skipped: {_counts(report['skipped'])}",
         ]
+    for lens in report["lenses"]:
+        lines.append(f"lens {lens['name']}: " + ("available" if lens["available"] else f"unavailable, {lens['reason']}"))
     return "\n".join(lines)
 
 
