@@ -1,0 +1,23 @@
+tests/test_walk.py
+  s_be14d56078e8d2::t_5ff2d9414ffe3b 196-200
+README.md
+  s_be14d56078e8d2::t_011be5dd990e99 111,115
+src/codegrasp/walk.py
+  s_be14d56078e8d2::t_d1f9a0acff90f2 69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "30a354c41d067cff6d0842ece919b08f651dc06b",
+  "prompts": {},
+  "sessions": {
+    "s_be14d56078e8d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a017ee4-da61-4a96-9a80-843bb0f41e07",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
