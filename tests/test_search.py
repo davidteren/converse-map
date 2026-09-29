@@ -94,12 +94,22 @@ def test_query_syntax_cannot_break_the_keyword_lens(capsys, indexed):
     assert lens(result, "keyword")["status"] == "answered"
 
 
-def test_a_question_of_only_question_words_leaves_no_keyword_query(capsys, indexed):
+def test_a_question_of_only_question_words_skips_the_keyword_lens(capsys, indexed):
     result = search_json(capsys, indexed, "where is the")
     keyword = lens(result, "keyword")
-    assert keyword == {"name": "keyword", "status": "answered", "note": "no search words left after dropping question words"}
-    assert lens(result, "vector")["status"] == "answered"
-    assert all(hit["found_by"] == ["vector"] for hit in result["hits"])
+    assert keyword == {"name": "keyword", "status": "skipped", "reason": "no search words left after dropping question words"}
+    assert lens(result, "vector")["status"] == "answered"  # AGENTS.md rule 8: a skip is not a pass
+    assert result["hits"] and all(hit["found_by"] == ["vector"] for hit in result["hits"])
+
+
+def test_with_no_search_words_and_no_key_no_lens_answers_and_search_exits_1(capsys, indexed, monkeypatch):
+    monkeypatch.delenv(embed.KEY)
+    code, out, err = run_cli(capsys, "search", "where", "is", "the", "--repo", str(indexed))
+    assert code == 1 and out.splitlines() == [
+        "keyword skipped: no search words left after dropping question words",
+        f"vector skipped: {embed.NO_KEY}",
+        "no hits",
+    ]
 
 
 def test_the_keyword_note_names_the_dropped_question_words(capsys, indexed):
@@ -288,7 +298,7 @@ def test_an_empty_question_is_bad_use(capsys, indexed, question):
 
 def test_a_question_with_no_letters_or_digits_says_so(capsys, indexed):
     keyword = lens(search_json(capsys, indexed, "???"), "keyword")
-    assert keyword == {"name": "keyword", "status": "answered", "note": "the question has no letters or digits to search for"}
+    assert keyword == {"name": "keyword", "status": "skipped", "reason": "the question has no letters or digits to search for"}
 
 
 def test_a_search_waits_at_most_1_second_on_a_rate_limit(capsys, indexed, fake_openrouter):

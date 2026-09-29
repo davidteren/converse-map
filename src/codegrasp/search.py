@@ -99,12 +99,12 @@ def _top(matches: Iterable[tuple[int, str]]) -> list[int]:
 
 def _keyword(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
     query, dropped = keyword_query(question)
-    if query is None:
-        note = (
+    if query is None:  # no query runs, so the lens did not answer (AGENTS.md rule 8: a skip is not a pass)
+        reason = (
             "no search words left after dropping question words" if dropped
             else "the question has no letters or digits to search for"
         )
-        return [], {"name": "keyword", "status": "answered", "note": note}
+        return [], {"name": "keyword", "status": "skipped", "reason": reason}
     try:
         ids = _top(store.keyword_matches(conn, query))
     except sqlite3.Error as error:

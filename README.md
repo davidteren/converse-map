@@ -52,7 +52,7 @@ codegrasp search where are invoices totalled --limit 3 --json
 
 `search` answers a plain question with places in the repo: a path, a line range, and a snippet. Two lenses look, and their hits are merged into one list:
 
-- `keyword` finds chunks that share words with the question, through SQLite's full-text index. It leaves out question words such as "where", "is", and "the", and its note names the words it left out.
+- `keyword` finds chunks that share words with the question, through SQLite's full-text index. It leaves out question words such as "where", "is", and "the", and its note names the words it left out. A question of only such words leaves it nothing to search, so it is `skipped`.
 - `vector` finds chunks whose meaning is close to the question. It sends the question, and only the question, to OpenRouter.
 
 A file on the deny list never comes back as a hit. This holds even when the deny list grew after the last index run. Quote the question, or put `--` before it, when a word in it starts with `-`.
@@ -64,7 +64,7 @@ Each lens reports a status:
 | Status | Meaning |
 |---|---|
 | `answered` | The lens ran. A `note` says what it left out, or that the last index run stopped early or is still running, so results may miss files. |
-| `skipped` | The vector lens has no `OPENROUTER_API_KEY`. Keyword hits still come back. |
+| `skipped` | The lens did not run. The vector lens has no `OPENROUTER_API_KEY`, or the question left the keyword lens no search words. The reason says which. The other lens still answers. |
 | `timeout` | OpenRouter did not answer in time (15 seconds, two attempts). |
 | `failed` | The lens could not run. The reason says why. |
 
