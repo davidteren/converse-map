@@ -211,6 +211,14 @@ def test_status_text_leads_with_the_state_and_the_reason(capsys, sample_repo):
         "state: missing\nreason: no index yet: a person builds the first index in a terminal with `codegrasp index` "
         "(it sends this repo's code to OpenRouter)\n"
     )
+    assert out.endswith("lens keyword: unavailable\nlens vector: unavailable\n")  # the reason above, not three times
+
+
+def test_status_text_gives_a_lens_its_own_reason(capsys, sample_repo, monkeypatch):
+    index_json(capsys, sample_repo)
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
+    assert out.splitlines()[-2:] == ["lens keyword: available", f"lens vector: unavailable, {embed.NO_KEY}"]
 
 
 def test_index_text_prints_one_fact_per_line(capsys, sample_repo):

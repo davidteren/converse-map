@@ -71,7 +71,7 @@ def test_a_rate_limit_waits_for_retry_after_then_succeeds(fake_openrouter):
 
 
 @pytest.mark.parametrize(
-    ("header", "wait"), [("120", 30), ("Wed, 21 Oct 2026 07:28:00 GMT", 1), ("\u00b2", 1), ("1234567", 1)]
+    ("header", "wait"), [("120", 30), ("Wed, 21 Oct 2026 07:28:00 GMT", 1), ("\u00b2", 1), ("1234567", 30)]
 )
 def test_retry_after_is_capped_and_a_date_falls_back_to_the_backoff(fake_openrouter, header, wait):
     fake_openrouter.on[1] = failing(lambda: http_error(429, retry_after=header))

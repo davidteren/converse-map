@@ -3,6 +3,7 @@ import json
 import re
 import sqlite3
 import ssl
+import urllib.error
 
 import pytest
 
@@ -129,7 +130,7 @@ def test_a_long_section_gives_a_cut_snippet_with_the_full_range(capsys, tmp_path
     [
         (lambda: http_error(503, "No instances available"), "failed", "HTTP 503 from OpenRouter after 2 attempts"),
         (TimeoutError, "timeout", "no answer from OpenRouter within 15 seconds, after 2 attempts"),
-        (lambda: __import__("urllib.error").error.URLError(ConnectionRefusedError()), "failed", "could not reach openrouter.ai"),
+        (lambda: urllib.error.URLError(ConnectionRefusedError()), "failed", "could not reach openrouter.ai"),
         (lambda: ssl.SSLEOFError(8, "EOF occurred in violation of protocol"), "failed", "could not reach openrouter.ai after 2 attempts"),
     ],
 )

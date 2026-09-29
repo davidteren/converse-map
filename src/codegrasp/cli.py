@@ -60,7 +60,13 @@ def format_status(report: dict) -> str:
             f"skipped: {_counts(report['skipped'])}",
         ]
     for lens in report["lenses"]:
-        lines.append(f"lens {lens['name']}: " + ("available" if lens["available"] else f"unavailable, {lens['reason']}"))
+        if lens["available"]:
+            state = "available"
+        elif lens["reason"] == report["reason"]:
+            state = "unavailable"  # the reason line above says why
+        else:
+            state = f"unavailable, {lens['reason']}"
+        lines.append(f"lens {lens['name']}: {state}")
     return "\n".join(lines)
 
 
@@ -159,7 +165,8 @@ def build_parser() -> argparse.ArgumentParser:
         parents=[repo],
         help="find the places that answer a question; never changes the index",
         description="Find the places that answer a question, from the keyword and vector lenses. "
-        "It never changes the index.",
+        "The vector lens sends the question, and only the question, to OpenRouter, and needs OPENROUTER_API_KEY; "
+        "without the key, keyword hits still come back. It never changes the index.",
         epilog="Exits 0 when a lens answered, 1 when none did, and 2 for bad use or bad setup.",
     )
     search_cmd.add_argument(

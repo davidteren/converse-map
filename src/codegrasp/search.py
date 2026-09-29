@@ -4,13 +4,11 @@ Search opens the index read-only, embeds only the question, and never changes th
 It returns the INDEX result shape, which F-17 and F-18 reuse with their own lenses.
 """
 
-import functools
-import heapq
 import itertools
 import math
 import os
 import sqlite3
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable
 
 from codegrasp import CodegraspError, chunk, embed, index, store, walk
 
@@ -48,13 +46,10 @@ def search(repo: str, question: str, limit: int = LIMIT) -> dict:
         if index.rules_changed(conn):  # the answer status gives
             raise store.NeedsRebuild(index.chunk_rules(conn))
         partial = _partial(root, conn)
-        # A file that a newer deny list covers keeps its rows until the next index run deletes them.
-        # Each lens skips its chunks before it keeps its best DEPTH, so they take no place there.
-        shown = functools.cache(lambda path: walk.deny_match(path) is None)
         ranked: dict[str, list[int]] = {}
         lenses = []
         for lens, run in (("keyword", _keyword), ("vector", _vector)):
-            ids, entry = run(conn, question, shown)
+            ids, entry = run(conn, question)
             if entry["status"] == "answered":
                 ranked[lens] = ids
                 entry = _with_note(entry, partial)
@@ -93,19 +88,16 @@ def keyword_query(question: str) -> tuple[str | None, list[str]]:
     return (" OR ".join(f'"{word}"' for word in kept) or None), dropped
 
 
-def _top(matches: Iterable[tuple[int, str]], shown: Callable[[str], bool]) -> list[int]:
-    """The first DEPTH chunk ids, best first, whose paths the deny list does not cover."""
-    return list(itertools.islice((chunk_id for chunk_id, path in matches if shown(path)), DEPTH))
+def _top(matches: Iterable[tuple[int, str]]) -> list[int]:
+    """The first DEPTH chunk ids, best first, skipping files that the deny list covers.
+
+    A file that a newer deny list covers keeps its rows until the next index run deletes them.
+    Skipping them before the cut keeps them from taking a place among the DEPTH.
+    """
+    return list(itertools.islice((chunk_id for chunk_id, path in matches if walk.deny_match(path) is None), DEPTH))
 
 
-def _best_first(heap: list[tuple[float, int, str]]) -> Iterator[tuple[int, str]]:
-    """Pops (chunk id, path) off a heap of (-score, chunk id, path), best score first."""
-    while heap:
-        _, chunk_id, path = heapq.heappop(heap)
-        yield chunk_id, path
-
-
-def _keyword(conn: sqlite3.Connection, question: str, shown: Callable[[str], bool]) -> tuple[list[int], dict]:
+def _keyword(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
     query, dropped = keyword_query(question)
     if query is None:
         note = (
@@ -114,7 +106,7 @@ def _keyword(conn: sqlite3.Connection, question: str, shown: Callable[[str], boo
         )
         return [], {"name": "keyword", "status": "answered", "note": note}
     try:
-        ids = _top(store.keyword_matches(conn, query), shown)
+        ids = _top(store.keyword_matches(conn, query))
     except sqlite3.Error as error:
         return [], _failed("keyword", error)
     entry = {"name": "keyword", "status": "answered"}
@@ -123,7 +115,7 @@ def _keyword(conn: sqlite3.Connection, question: str, shown: Callable[[str], boo
     return ids, entry
 
 
-def _vector(conn: sqlite3.Connection, question: str, shown: Callable[[str], bool]) -> tuple[list[int], dict]:
+def _vector(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
     if not os.environ.get(embed.KEY):
         return [], {"name": "vector", "status": "skipped", "reason": embed.NO_KEY}
     try:
@@ -141,9 +133,9 @@ def _vector(conn: sqlite3.Connection, question: str, shown: Callable[[str], bool
             )
         # NOTE: a plain-Python scan of every vector, about 0.25 s at 8,000 chunks and 0.85 s at
         # 30,000 (measured). Past that, move the scan to numpy or sqlite-vec.
-        scored = [(-math.sumprod(query, vector), chunk_id, path) for chunk_id, path, vector in store.vectors(conn)]
-        heapq.heapify(scored)
-        ids = _top(_best_first(scored), shown)
+        # Negated scores, so equal scores keep the lower chunk id first.
+        scored = sorted((-math.sumprod(query, vector), chunk_id, path) for chunk_id, path, vector in store.vectors(conn))
+        ids = _top((chunk_id, path) for _, chunk_id, path in scored)
     except sqlite3.Error as error:
         return [], _failed("vector", error)
     return ids, {"name": "vector", "status": "answered"}

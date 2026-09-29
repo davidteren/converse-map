@@ -58,6 +58,7 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
     `progress` gets one line before the first embedding request and one after each request.
     """
     started = time.perf_counter()
+    progress = progress or (lambda line: None)
     store.check_sqlite()  # before the paid key check, and before --rebuild deletes anything
     root = walk.repo_root(repo)
     walk.list_files(root)  # a run whose files git cannot list stops before it creates anything
@@ -68,6 +69,7 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
     # The key check, before `.codegrasp/` exists, so a run with no usable key leaves nothing behind.
     client = embed.Client()
     if rebuild:  # one tiny paid request, so a bad key, no credits, or no network deletes nothing
+        progress("checking the key with one small request before the rebuild")
         try:
             client.query("codegrasp")
         except (embed.KeyRejected, embed.CallFailed, embed.TimedOut) as error:
@@ -80,7 +82,7 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
             store.delete_index(root)
         conn = store.connect(root)
         try:
-            return _Run(conn, root, client, progress or (lambda line: None), started).run(paths)
+            return _Run(conn, root, client, progress, started).run(paths)
         finally:
             conn.close()
 
@@ -165,7 +167,8 @@ class _Run:
                 store.remove_file(conn, path)
                 self.files["removed"] += 1
         except (OSError, sqlite3.Error) as error:
-            reason = self.stopped(self.reason(error))
+            reason = self.reason(error)
+            self.record_stop(reason)
             raise CodegraspError(
                 f"index stopped: {reason}; {done} of {len(paths)} files checked, and no new or changed file "
                 "was stored yet; run `codegrasp index` again to resume",
@@ -177,20 +180,22 @@ class _Run:
             store.set_meta(conn, "last_indexed_at", _now())
             store.set_meta(conn, "run_state", "complete")
         except embed.KeyRejected as error:  # the setup is wrong, so exit 2, but say how far the run got
-            reason = f"stopped after {self.committed} of {len(changed)} changed files: {self.stopped(error.message)}"
+            self.record_stop(error.message)
+            reason = f"stopped after {self.committed} of {len(changed)} changed files: {error.message}"
             raise embed.KeyRejected(f"{reason}; then run `codegrasp index` again to resume") from error
         except (embed.CallFailed, embed.TimedOut, OSError, sqlite3.Error) as error:
-            reason = f"stopped after {self.committed} of {len(changed)} changed files: {self.stopped(self.reason(error))}"
+            cause = self.reason(error)
+            self.record_stop(cause)
+            reason = f"stopped after {self.committed} of {len(changed)} changed files: {cause}"
             raise CodegraspError(
                 f"{reason}; run `codegrasp index` again to resume", exit_code=1, report=self.report(reason)
             ) from error
         return self.report(None)
 
-    def stopped(self, cause: str) -> str:
+    def record_stop(self, cause: str) -> None:
         """Record why the run stopped, so a later status can say it. Best effort: the index may be failing too."""
         with contextlib.suppress(sqlite3.Error):
             store.set_meta(self.conn, "stop_cause", cause)
-        return cause
 
     def reason(self, error: Exception) -> str:
         """Why the run stopped. A damaged index file is bad setup instead: a new run fails the same way."""

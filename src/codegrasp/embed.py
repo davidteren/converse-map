@@ -39,7 +39,7 @@ PROVIDER = {"data_collection": "deny"}
 BATCH = 64  # texts per request; Voyage allows 1,000 texts and 320,000 tokens
 INDEX_ATTEMPTS, INDEX_TIMEOUT = 5, 60  # a first build must survive a short rate limit
 SEARCH_ATTEMPTS, SEARCH_TIMEOUT, SEARCH_WAIT = 2, 15, 1  # an agent is waiting for the answer
-MAX_WAIT = 30  # seconds, for the backoff and for Retry-After
+MAX_WAIT = 30  # seconds: the default cap on each wait between attempts
 RETRIED = frozenset({408, 429, 500, 502, 503, 504})
 
 urlopen = urllib.request.urlopen  # the one network call; tests replace it
@@ -85,6 +85,10 @@ class _Retry(Exception):
     def __init__(self, cause: str, said: str = "", wait: float | None = None, timed_out: bool = False):
         super().__init__(cause)
         self.cause, self.said, self.wait, self.timed_out = cause, said, wait, timed_out
+
+
+class BadReply(_Retry):
+    """A reply of the wrong shape. The client retries it like an HTTP 502; the live check reports it."""
 
 
 class Client:
@@ -181,14 +185,14 @@ def _note(said: str) -> str:
 
 
 def _backoff(attempt: int) -> int:
-    return min(2 ** (attempt - 1), MAX_WAIT)  # 1, 2, 4, 8 seconds
+    return 2 ** (attempt - 1)  # 1, 2, 4, 8 seconds; the client caps each wait
 
 
 def _retry_after(header: str | None, attempt: int) -> int:
-    """A whole number of seconds from `Retry-After`; any other form falls back to the backoff."""
+    """Seconds from a whole-number `Retry-After`, or the backoff for any other form. The client caps each wait."""
     value = (header or "").strip()
-    if value.isascii() and value.isdigit() and len(value) <= 6:  # `str.isdigit` also accepts "²"
-        return min(int(value), MAX_WAIT)
+    if value.isascii() and value.isdigit():  # `str.isdigit` also accepts "²"
+        return int(value) if len(value) <= 6 else MAX_WAIT  # `int` refuses a string of over 4,300 digits
     return _backoff(attempt)
 
 
@@ -200,15 +204,15 @@ def parse_reply(reply: dict, count: int) -> Embedded:
     data = reply.get("data") if isinstance(reply, dict) else None
     if not isinstance(data, list) or len(data) != count:
         found = len(data) if isinstance(data, list) else "no"
-        raise _Retry(f"a response with {found} vectors for {count} texts")
+        raise BadReply(f"a response with {found} vectors for {count} texts")
     indexes = [item.get("index") if isinstance(item, dict) else None for item in data]
     if not all(_whole(index) for index in indexes) or sorted(indexes) != list(range(count)):
-        raise _Retry(f"a response whose index values are not 0 to {count - 1}")
+        raise BadReply(f"a response whose index values are not 0 to {count - 1}")
     vectors = [item.get("embedding") for item in sorted(data, key=lambda item: item["index"])]
     if not all(isinstance(vector, list) and vector and all(_number(x) for x in vector) for vector in vectors):
-        raise _Retry("a response with a vector that is not a list of numbers")
+        raise BadReply("a response with a vector that is not a list of numbers")
     if len({len(vector) for vector in vectors}) != 1:
-        raise _Retry("a response with vectors of different lengths")
+        raise BadReply("a response with vectors of different lengths")
     units = [_unit(vector) for vector in vectors]
     usage = reply.get("usage")
     usage = usage if isinstance(usage, dict) else {}
@@ -232,5 +236,5 @@ def _number(value: object) -> bool:
 def _unit(vector: list[float]) -> list[float]:
     norm = math.sqrt(math.sumprod(vector, vector))
     if norm == 0:
-        raise _Retry("a response with a zero vector")
+        raise BadReply("a response with a zero vector")
     return [x / norm for x in vector]

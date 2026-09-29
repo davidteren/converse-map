@@ -193,14 +193,19 @@ def test_a_rebuild_whose_key_check_fails_deletes_nothing(capsys, sample_repo, fa
     fake_openrouter.every = failing(answer)
     status, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--rebuild", "--json")
     assert status == 2 and out == "" and path.read_bytes() == before  # nothing ran, so exit 2
-    assert err.startswith("codegrasp: the rebuild stopped before it deleted anything: ")
+    assert err.splitlines() == [
+        "checking the key with one small request before the rebuild",
+        err.splitlines()[-1],
+    ] and err.splitlines()[-1].startswith("codegrasp: the rebuild stopped before it deleted anything: ")
     assert [len(body["input"]) for body in fake_openrouter.requests] == [1] * requests  # only the key check went out
 
 
 def test_a_rebuild_checks_the_key_with_one_small_request_then_builds(capsys, sample_repo, fake_openrouter):
     index_json(capsys, sample_repo)
     fake_openrouter.requests.clear()
-    report = index_json(capsys, sample_repo, "--rebuild")
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--rebuild", "--json")
+    report = json.loads(out)
+    assert code == 0 and err.splitlines()[0] == "checking the key with one small request before the rebuild"
     first, *rest = fake_openrouter.requests
     assert len(first["input"]) == 1
     assert sum(len(body["input"]) for body in rest) == report["chunks_embedded"] == report["chunks"]["total"] > 0

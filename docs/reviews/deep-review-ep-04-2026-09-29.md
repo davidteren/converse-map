@@ -63,7 +63,7 @@ Severity: 🔴 high, 🟠 medium, 🟡 low. "Lenses" names every reviewer that r
 
 - One refused request stops every later run at the same place, for example a 400 for size or a 403 moderation flag. A request of 64 chunks can hold about 384,000 characters. (adversarial)
 - An HTTP 200 whose body holds only an `error` object is retried as a broken response, and OpenRouter's reason is lost. (adversarial)
-- urllib follows a redirect and sends the Authorization header with it. OpenRouter would have to send the redirect. (security)
+- urllib follows a redirect and sends the Authorization header with it. OpenRouter would have to send the redirect. (security) Closed later, in `64423c9`: the key now goes in a header that urllib does not forward.
 - The timeout applies to each socket read, not to the whole call and not to the DNS lookup. (security, correctness, adversarial)
 - A transient HTTP 402 (a spending limit) stops the run at once. (adversarial)
 - `codegrasp index 2>&1 | head` can stop a run with a broken pipe. (adversarial)

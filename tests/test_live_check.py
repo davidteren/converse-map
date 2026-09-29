@@ -1,4 +1,6 @@
+import http.client
 import importlib.util
+import io
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -98,3 +100,47 @@ def test_the_live_check_never_forwards_the_key_to_a_redirect(monkeypatch):
     [request] = sent
     assert request.unredirected_hdrs["Authorization"] == "Bearer test-key-not-real"
     assert "Authorization" not in request.headers  # urllib copies these headers onto a redirect
+
+
+class Answer:
+    """What `urlopen` returns for a 200: a body to read, used as a context manager."""
+
+    def __init__(self, body: bytes):
+        self.status, self._body = 200, io.BytesIO(body)
+
+    def read(self):
+        return self._body.read()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        return False
+
+
+def test_the_live_check_keeps_the_status_of_a_body_that_is_not_json(monkeypatch):
+    live = live_check()
+    monkeypatch.setattr(urllib.request, "urlopen", lambda request, timeout=None: Answer(b"<html>busy</html>"))
+    assert live.call("test-key-not-real", {"input": []}) == (200, {"error": {"message": "a body that is not JSON"}})
+
+
+def test_the_live_check_reads_an_error_that_is_plain_text(monkeypatch, capsys):
+    live = live_check()
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-not-real")
+    monkeypatch.setattr(live, "call", lambda key, body: (401, {"error": "Unauthorized"}))
+    assert live.main() == 1
+    assert "1. prefixed texts: HTTP 401: Unauthorized" in capsys.readouterr().out
+
+
+def test_the_live_check_survives_an_error_body_that_is_cut_off(monkeypatch):
+    live = live_check()
+
+    class CutOff(io.BytesIO):
+        def read(self, *size):
+            raise http.client.IncompleteRead(b"{")
+
+    def refused(request, timeout=None):
+        raise urllib.error.HTTPError(request.full_url, 503, "busy", {}, CutOff())
+
+    monkeypatch.setattr(urllib.request, "urlopen", refused)
+    assert live.call("test-key-not-real", {"input": []}) == (503, {"error": {"message": "a body that is not JSON"}})
