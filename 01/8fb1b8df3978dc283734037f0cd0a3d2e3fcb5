@@ -1,0 +1,67 @@
+docs/EPICS.md
+  s_be14d56078e8d2::t_4e3dea7136c848 22
+tests/conftest.py
+  s_be14d56078e8d2::t_4e3dea7136c848 29-31
+docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md
+  s_be14d56078e8d2::t_4e3dea7136c848 257,343,347-348,350
+docs/plans/2026-09-28-006-feat-f-21-augment-comparison-plan.md
+  s_be14d56078e8d2::t_4e3dea7136c848 111,131,155,164,183,269,283-284,287,300
+tests/test_index.py
+  s_be14d56078e8d2::t_4d456ebb2a11c8 562-612
+src/codegrasp/store.py
+  s_be14d56078e8d2::t_9775faa07c8f2b 10,62-70,78,92-94,165-173,176-185,207,211,237,241,243-244,246
+.github/workflows/test.yml
+  s_be14d56078e8d2::t_4e3dea7136c848 14
+docs/plans/2026-09-28-004-feat-f-17-exact-search-plan.md
+  s_be14d56078e8d2::t_4e3dea7136c848 160
+docs/CONTEXT.md
+  s_be14d56078e8d2::t_4e3dea7136c848 73,119,123
+tests/test_chunk_ruby.py
+  s_be14d56078e8d2::t_4d456ebb2a11c8 241-242,244,248-264,278-279
+docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md
+  s_be14d56078e8d2::t_4e3dea7136c848 41
+src/codegrasp/walk.py
+  s_be14d56078e8d2::t_9775faa07c8f2b 8,119-120,157-163,170-171,173,175,187-188,199-200,273-288,292-294,296,300-301,304-310,313-314
+tests/test_walk.py
+  s_be14d56078e8d2::t_4d456ebb2a11c8 20,22,28-31,33,190,326-402
+  s_be14d56078e8d2::t_60ff28d967827f 304
+tests/test_store.py
+  s_be14d56078e8d2::t_4d456ebb2a11c8 200-226
+docs/plans/2026-09-28-002-feat-ep-04-search-plan.md
+  s_be14d56078e8d2::t_4e3dea7136c848 321,402,437,551,576,589
+docs/reviews/test-audit-ep-03-2026-09-28.md
+  s_be14d56078e8d2::t_4e3dea7136c848 3
+src/codegrasp/chunk.py
+  s_be14d56078e8d2::t_9775faa07c8f2b 37-39,48-50,54-55,392-393
+README.md
+  s_be14d56078e8d2::t_e14a8a4841fc9f 93
+  s_be14d56078e8d2::t_4e3dea7136c848 82
+docs/intent-engineering/20260928-144936-recheck-phase-1.md
+  s_be14d56078e8d2::t_4e3dea7136c848 5-6
+docs/intent-engineering/20260928-144936-validate-plan-phase-1.md
+  s_be14d56078e8d2::t_4e3dea7136c848 255,297,322
+STATUS.md
+  s_be14d56078e8d2::t_e14a8a4841fc9f 4-5
+tests/fixtures/sample_repo/db/schema.rb
+  s_be14d56078e8d2::t_4e3dea7136c848 6,17
+docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md
+  s_be14d56078e8d2::t_4e3dea7136c848 34,170
+src/codegrasp/index.py
+  s_be14d56078e8d2::t_9775faa07c8f2b 164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "018fb1b8df3978dc283734037f0cd0a3d2e3fcb5",
+  "prompts": {},
+  "sessions": {
+    "s_be14d56078e8d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a017ee4-da61-4a96-9a80-843bb0f41e07",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
