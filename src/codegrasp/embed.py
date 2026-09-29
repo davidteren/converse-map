@@ -234,10 +234,7 @@ def _number(value: object) -> bool:
 
 
 def _unit(vector: list[float]) -> list[float]:
-    try:
-        norm = math.sqrt(math.sumprod(vector, vector))
-    except OverflowError:  # an int square too large for a float
-        norm = math.inf
+    norm = math.hypot(*vector)  # scales as it goes, so no square overflows
     if not math.isfinite(norm):  # dividing by it would give zeros
         raise BadReply("a response with a vector whose norm is not finite")
     if norm == 0:

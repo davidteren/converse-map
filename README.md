@@ -68,7 +68,7 @@ Each lens reports a status:
 | `timeout` | OpenRouter did not answer in time (15 seconds, two attempts). |
 | `failed` | The lens could not run. The reason says why. |
 
-Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad use or bad setup, such as no index, an index that needs a rebuild, or a limit out of range. It never changes the index.
+Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad use or bad setup, such as no index, an index that needs a rebuild, or a limit out of range. It never changes the index. If the model starts to return vectors of another length, search exits 2 with the rebuild advice. Because search never writes, `status` learns of the change only when an index run meets it.
 
 ## Commands and exit codes
 
@@ -87,7 +87,7 @@ Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad u
 | `missing` | There is no index yet. |
 | `indexing` | An index run is in progress. |
 | `incomplete` | The last index run stopped early. The reason names the cause when the run recorded one, such as a rejected key. |
-| `needs_rebuild` | The index was built by another schema version, another embedding model, or other chunk rules, the model now returns vectors of another length, it is not a readable index, or git tracks files under `.codegrasp/`. The reason names the cause and the next step, with the size of the rebuild. A model change always needs `codegrasp index --rebuild`: CodeGrasp never mixes two models in one index. |
+| `needs_rebuild` | The index needs a rebuild when: it was built with another schema version, another embedding model, or other chunk rules; an index run found that the model now returns vectors of another length; it is not a readable index; or git tracks files under `.codegrasp/`. The reason names the cause and the next step, with the size of the rebuild. A model change always needs `codegrasp index --rebuild`: CodeGrasp never mixes two models in one index. |
 | `ready` | The last index run finished. |
 
 `status` also names the embedding model and the vector length of the index, and gives one entry per lens, `keyword` and `vector`, each with `available` true or false and a reason when false. With `missing` or `needs_rebuild`, no lens can be asked, and neither can one while a run holds the lock before there is a readable index. `vector` is unavailable when `OPENROUTER_API_KEY` is not set. `status` finds all this out without a network call.
@@ -96,7 +96,7 @@ Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad u
 |---|---|
 | 0 | The command ran. `status` exits 0 in each of its five states, `needs_rebuild` included. |
 | 1 | The command started and could not finish. For `index`, the run stopped, for example because OpenRouter kept failing or the disk is full. The message says how far the run got, as "stopped after 40 of 120 changed files", and the next `codegrasp index` finishes the work. With `--json`, stdout also holds the counts so far. For `search`, no lens answered; the result still prints, with each lens's reason. |
-| 2 | Bad use or bad setup, so nothing ran. For any command: a folder that is not in a git repo, a home folder, a `.codegrasp` that is a link or that git tracks, an index file that cannot be opened, or an index that needs a rebuild. For `index`: no `OPENROUTER_API_KEY`, a key with a space or a line break in it, a key that OpenRouter rejects or a request that it refuses (HTTP 401 or 403), a `--rebuild` whose first check request fails (it deletes nothing), a SQLite older than 3.42, a checkout that CodeGrasp cannot write to, or another index run in progress. For `search`: an empty question, a `--limit` outside 1 to 50, no index yet, or a run that has not made the index file yet. For `search`, a key that cannot be used fails only the vector lens. `status` exits 2 only for bad setup, never for a state. Stderr ends with one line, `codegrasp: <message>` (`index` may print its progress lines before it), and stdout is empty, also with `--json`. A usage error prints the usage line instead. |
+| 2 | Bad use or bad setup, so nothing ran. For any command: a folder that is not in a git repo, a home folder, a `.codegrasp` that is a link or that git tracks, an index file that cannot be opened, or an index that needs a rebuild. For `index`: no `OPENROUTER_API_KEY`, a key with a space or a line break in it, a key that OpenRouter rejects or a request that it refuses (HTTP 401 or 403), a `--rebuild` whose first check request fails (it deletes nothing), a SQLite older than 3.42 or without FTS5, a checkout that CodeGrasp cannot write to, or another index run in progress. For `search`: an empty question, a `--limit` outside 1 to 50, no index yet, or a run that has not made the index file yet. For `search`, a key that cannot be used fails only the vector lens. `status` exits 2 only for bad setup, never for a state. Stderr ends with one line, `codegrasp: <message>` (`index` may print its progress lines before it), and stdout is empty, also with `--json`. A usage error prints the usage line instead. |
 
 ## What CodeGrasp never reads and what the index skips
 

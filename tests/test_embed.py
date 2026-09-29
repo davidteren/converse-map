@@ -16,8 +16,9 @@ TEXTS = ["def total\n  lines.sum(&:amount)\nend", "class Invoice\nend", "# Guide
 
 
 def unit(vector):
+    """The vector scaled to length 1, give or take the last bit of each number."""
     norm = math.sqrt(math.sumprod(vector, vector))
-    return [x / norm for x in vector]
+    return pytest.approx([x / norm for x in vector])
 
 
 def test_documents_go_in_one_request_with_the_prefix_and_come_back_in_input_order(fake_openrouter):
@@ -227,8 +228,7 @@ def test_an_error_body_that_is_not_json_still_names_the_status(fake_openrouter):
         ([], "a vector that is not a list of numbers"),
         ([0.0, 0.0], "a zero vector"),
         ([10**400, 1.0], "a vector that is not a list of numbers"),  # too large for a float
-        ([1e200, 1e200], "a vector whose norm is not finite"),  # its square overflows to inf
-        ([10**200, 1], "a vector whose norm is not finite"),  # an int square too large for sqrt
+        ([1.7e308, 1.7e308], "a vector whose norm is not finite"),  # its length is past the largest float
     ],
 )
 def test_a_vector_that_is_not_numbers_or_is_all_zeros_is_retried(fake_openrouter, embedding, cause):
@@ -291,3 +291,13 @@ def test_the_key_is_never_forwarded_to_a_redirect(fake_openrouter, monkeypatch):
     [request] = sent
     assert request.unredirected_hdrs["Authorization"] == "Bearer test-key-not-real"
     assert "Authorization" not in request.headers  # urllib copies these headers onto a redirect
+
+
+def test_a_huge_but_finite_vector_is_normalized(fake_openrouter):
+    def huge(reply):
+        reply["data"][0]["embedding"] = [1e200, 1e200]
+        return reply
+
+    fake_openrouter.every = huge
+    [vector] = embed.Client().documents(["a"]).vectors
+    assert vector == pytest.approx([2**-0.5, 2**-0.5])

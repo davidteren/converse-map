@@ -42,7 +42,7 @@ def rebuild_reason(conn: sqlite3.Connection) -> str | None:
     """
     cause = store.get_meta(conn, "rebuild_cause")
     if cause:
-        return cause
+        return f"the last index run found that {cause}"
     if store.get_meta(conn, "created_at") is not None and store.get_meta(conn, "chunker") != chunk.fingerprint():
         return chunk_rules(conn)
     return None
@@ -178,7 +178,7 @@ class _Run:
                 self.files["removed"] += 1
         except (OSError, sqlite3.Error) as error:
             reason = self.reason(error)
-            self.record_stop(reason)
+            self.record("stop_cause", reason)
             raise CodegraspError(
                 f"index stopped: {reason}; {done} of {len(paths)} files checked, and no new or changed file "
                 "was stored yet; run `codegrasp index` again to resume",
@@ -190,26 +190,25 @@ class _Run:
             store.set_meta(conn, "last_indexed_at", _now())
             store.set_meta(conn, "run_state", "complete")
         except store.NeedsRebuild as error:  # the model now returns vectors of another length; only a rebuild helps
-            with contextlib.suppress(sqlite3.Error):
-                store.set_meta(conn, "rebuild_cause", error.message)
+            self.record("rebuild_cause", error.message)
             raise
         except embed.KeyRejected as error:  # the setup is wrong, so exit 2, but say how far the run got
-            self.record_stop(error.message)
+            self.record("stop_cause", error.message)
             reason = f"stopped after {self.committed} of {len(changed)} changed files: {error.message}"
             raise embed.KeyRejected(f"{reason}; then run `codegrasp index` again to resume") from error
         except (embed.CallFailed, embed.TimedOut, OSError, sqlite3.Error) as error:
             cause = self.reason(error)
-            self.record_stop(cause)
+            self.record("stop_cause", cause)
             reason = f"stopped after {self.committed} of {len(changed)} changed files: {cause}"
             raise CodegraspError(
                 f"{reason}; run `codegrasp index` again to resume", exit_code=1, report=self.report(reason)
             ) from error
         return self.report(None)
 
-    def record_stop(self, cause: str) -> None:
+    def record(self, key: str, cause: str) -> None:
         """Record why the run stopped, so a later status can say it. Best effort: the index may be failing too."""
         with contextlib.suppress(sqlite3.Error):
-            store.set_meta(self.conn, "stop_cause", cause)
+            store.set_meta(self.conn, key, cause)
 
     def reason(self, error: Exception) -> str:
         """Why the run stopped. A damaged index file is bad setup instead: a new run fails the same way."""

@@ -275,16 +275,22 @@ def test_a_sqlite_too_old_for_the_index_is_refused_before_a_rebuild_deletes_anyt
     assert fake_openrouter.requests == [] and path.read_bytes() == before
 
 
+def shorter(reply):
+    """The fake's reply with every vector cut to 32 numbers: the model changed its vector length."""
+    return {**reply, "data": [{**item, "embedding": item["embedding"][:32]} for item in reply["data"]]}
+
+
 def test_a_model_that_starts_returning_another_vector_length_needs_a_rebuild(capsys, sample_repo, fake_openrouter):
     index_json(capsys, sample_repo)
-    fake_openrouter.every = lambda reply: {**reply, "data": [{**item, "embedding": item["embedding"][:32]} for item in reply["data"]]}
+    fake_openrouter.every = shorter
     path = sample_repo / "app/models/invoice.rb"
     path.write_text(path.read_text() + "\n# edited\n")
-    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
-    assert code == 2 and "vectors of length 32, and this index holds vectors of length 64" in err
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
+    assert code == 2 and out == "" and "vectors of length 32, and this index holds vectors of length 64" in err
     report = status_json(capsys, sample_repo)
-    assert report["state"] == "needs_rebuild" and "vectors of length 32" in report["reason"] and "--rebuild" in report["reason"]
-    assert not any(lens["available"] for lens in report["lenses"])
+    assert report["state"] == "needs_rebuild" and not any(lens["available"] for lens in report["lenses"])
+    assert report["reason"].startswith("the last index run found that the embedding model returned vectors of length 32, ")
+    assert f"(re-embeds about {report['chunks']} chunks; costs cents)" in report["reason"]  # the size the index still has
     fake_openrouter.requests.clear()
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 2 and "--rebuild" in err and fake_openrouter.requests == []  # refused before a paid request
@@ -299,7 +305,30 @@ def test_a_sqlite_without_fts5_is_refused_before_a_rebuild_deletes_anything(caps
     path = sample_repo / ".codegrasp/index.sqlite"
     before = path.read_bytes()
     fake_openrouter.requests.clear()
-    monkeypatch.setattr(store, "FTS5_PROBE", "CREATE VIRTUAL TABLE probe USING fts5_missing(x)")
+    monkeypatch.setattr(store, "_SCHEMA", store._SCHEMA.replace("USING fts5", "USING fts5_missing"))
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--rebuild")
     assert code == 2 and "has no FTS5" in err
     assert fake_openrouter.requests == [] and path.read_bytes() == before
+
+
+def test_a_length_change_in_the_middle_of_a_first_build_keeps_the_finished_files(capsys, sample_repo, fake_openrouter, monkeypatch):
+    monkeypatch.setattr(embed, "BATCH", 5)
+    fake_openrouter.on[1] = lambda reply: reply
+    fake_openrouter.every = shorter
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    finished = finished_files(sample_repo, fake_openrouter.requests[:1])
+    assert code == 2 and finished and stored_paths(sample_repo) == finished
+    assert status_json(capsys, sample_repo)["state"] == "needs_rebuild"
+    index_json(capsys, sample_repo, "--rebuild")  # every vector now has the new length
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+def test_a_length_change_that_only_search_meets_leaves_status_ready(capsys, sample_repo, fake_openrouter):
+    index_json(capsys, sample_repo)
+    fake_openrouter.every = shorter
+    fake_openrouter.requests.clear()
+    index_json(capsys, sample_repo)  # no file changed, so no request goes out and nothing is learned
+    assert fake_openrouter.requests == [] and status_json(capsys, sample_repo)["state"] == "ready"
+    code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(sample_repo))
+    assert code == 2 and "vector of length 32, and this index holds vectors of length 64" in err
+    assert status_json(capsys, sample_repo)["state"] == "ready"  # search never writes (AGENTS.md rule 9)

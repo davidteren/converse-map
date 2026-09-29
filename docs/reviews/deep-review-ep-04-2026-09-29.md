@@ -68,10 +68,10 @@ Severity: 🔴 high, 🟠 medium, 🟡 low. "Lenses" names every reviewer that r
 - A transient HTTP 402 (a spending limit) stops the run at once. (adversarial)
 - `codegrasp index 2>&1 | head` can stop a run with a broken pipe. (adversarial)
 - Snippets print file text as it is, so a file with terminal escape codes reaches the terminal. (adversarial)
-- While a run holds the lock, `status` shows both lenses as available, even when the index is missing. (correctness)
+- While a run holds the lock, `status` shows both lenses as available, even when the index is missing. (correctness) Fixed later, in `3b1ee3a`: `status` marks both lenses unavailable until there is a readable index.
 - The live check has no negative control for `data_collection: deny`. It proves that OpenRouter accepts the field, not that it enforces it. (security)
 - A key rejected in the middle of a run exits 2 with no partial report, as the exit-2 contract says. (predictability)
-- If the model starts to return another vector length in the middle of a run, `index` says to rebuild and `status` says `incomplete`. (predictability, adversarial) Fixed later, in pull request #16: the run records the cause, and `status`, `index`, and `search` all say `needs_rebuild`.
+- If the model starts to return another vector length in the middle of a run, `index` says to rebuild and `status` says `incomplete`. (predictability, adversarial) Fixed later, in pull request #16: an index run that meets the change records the cause, and after that `status`, `index`, and `search` all say `needs_rebuild`. A search that meets the change first exits 2 with the rebuild advice, but it writes nothing, so `status` says `ready` until an index run meets the change.
 
 ## How much of the review ran
 

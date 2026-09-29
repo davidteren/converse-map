@@ -11,7 +11,7 @@ import stat
 import struct
 import time
 from collections.abc import Iterable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import IO
 
@@ -251,9 +251,6 @@ def connect(root: Path) -> sqlite3.Connection:
     return conn
 
 
-FTS5_PROBE = "CREATE VIRTUAL TABLE probe USING fts5(words)"  # a test swaps in a missing module
-
-
 def check_sqlite() -> None:
     """Refuse a SQLite that cannot hold the index, before a run sends, deletes, or writes anything."""
     if sqlite3.sqlite_version_info < (3, 42):  # FTS5's secure-delete option
@@ -261,15 +258,8 @@ def check_sqlite() -> None:
             f"this Python's SQLite ({sqlite3.sqlite_version}) is older than 3.42, and its keyword index "
             "would keep the words of removed files; use a Python whose SQLite is 3.42 or newer"
         )
-    probe = sqlite3.connect(":memory:")
-    try:
-        probe.execute(FTS5_PROBE)
-    except sqlite3.OperationalError as error:
-        if "no such module" in str(error):
-            raise CodegraspError(NO_FTS5) from None
-        raise
-    finally:
-        probe.close()
+    with closing(sqlite3.connect(":memory:")) as probe:  # the real schema, so the probe cannot drift from it
+        _create(probe)
 
 
 def _create(conn: sqlite3.Connection) -> None:
@@ -391,9 +381,9 @@ def replace_file(
             "ON CONFLICT(path) DO UPDATE SET sha256 = excluded.sha256, skip_reason = excluded.skip_reason",
             (path, sha256, skip_reason),
         )
-        _delete_chunks(conn, path)
-        if rows:
+        if rows:  # before the delete, so the rebuild advice counts every chunk the index holds
             _check_dimensions(conn, {len(vector) for _, vector, _ in rows})
+        _delete_chunks(conn, path)
         conn.executemany(
             "INSERT INTO chunks(path, start_line, end_line, kind, symbol, heading, text, vector) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
