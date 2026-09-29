@@ -1,0 +1,44 @@
+tests/test_embed.py
+  s_be14d56078e8d2::t_8893c1a67de8b5 230-231
+docs/intent-engineering/20260929-105452-review-feat-ep-04-search.md
+  s_be14d56078e8d2::t_6fabc0a78977e3 55
+docs/reviews/deep-review-ep-04-2026-09-29.md
+  s_be14d56078e8d2::t_6fabc0a78977e3 10
+  s_be14d56078e8d2::t_7e7f8ae46aa41f 74
+tests/test_search.py
+  s_be14d56078e8d2::t_8893c1a67de8b5 176-181,183-191
+src/codegrasp/embed.py
+  s_be14d56078e8d2::t_d3364d639579c7 237-242
+STATUS.md
+  s_be14d56078e8d2::t_6fabc0a78977e3 4-5
+src/codegrasp/store.py
+  s_be14d56078e8d2::t_d3364d639579c7 254-256,258,264-272
+src/codegrasp/index.py
+  s_be14d56078e8d2::t_d3364d639579c7 37-48,138-140,192-195,324-326
+tests/test_index_embed.py
+  s_be14d56078e8d2::t_8893c1a67de8b5 276-305
+src/codegrasp/search.py
+  s_be14d56078e8d2::t_d3364d639579c7 46-48
+docs/plans/INDEX-phase-1.md
+  s_be14d56078e8d2::t_6fabc0a78977e3 22
+tests/test_live_check.py
+  s_be14d56078e8d2::t_6fabc0a78977e3 107
+README.md
+  s_be14d56078e8d2::t_3747b68e5dbd32 90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "97e81f6767051da03364c4fc0b10d486d87b8307",
+  "prompts": {},
+  "sessions": {
+    "s_be14d56078e8d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a017ee4-da61-4a96-9a80-843bb0f41e07",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
