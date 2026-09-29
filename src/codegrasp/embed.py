@@ -1,0 +1,208 @@
+"""The OpenRouter embedding client: texts in, unit-length vectors out.
+
+One JSON POST per request, with the standard library. The key comes from OPENROUTER_API_KEY
+only, and no message ever carries its value. Tests replace `urlopen`, the one network call.
+"""
+
+import http.client
+import json
+import math
+import os
+import urllib.error
+import urllib.request
+from collections.abc import Sequence
+from dataclasses import dataclass
+from time import sleep
+
+from codegrasp import CodegraspError
+
+URL = "https://openrouter.ai/api/v1/embeddings"
+MODEL = "voyageai/voyage-code-4"
+KEY = "OPENROUTER_API_KEY"
+NO_KEY = (
+    f"{KEY} is not set in the environment that started CodeGrasp; "
+    "set it in the shell that starts the client, then restart the client"
+)
+# Voyage documents its `input_type` flag as these fixed prefixes. The client adds them itself and
+# never sends the flag: the live check found the same vectors either way (cosine 0.99997 or more).
+DOCUMENT_PREFIX = "Represent the document for retrieval: "
+QUERY_PREFIX = "Represent the query for retrieving supporting documents: "
+# The live check found that OpenRouter routes this model with no data collection,
+# so every request asks for a provider that does not keep its inputs.
+PROVIDER = {"data_collection": "deny"}
+
+BATCH = 64  # texts per request; Voyage allows 1,000 texts and 320,000 tokens
+INDEX_ATTEMPTS, INDEX_TIMEOUT = 5, 60  # a first build must survive a short rate limit
+SEARCH_ATTEMPTS, SEARCH_TIMEOUT = 2, 15  # an agent is waiting for the answer
+MAX_WAIT = 30  # seconds, for the backoff and for Retry-After
+RETRIED = frozenset({408, 429, 500, 502, 503, 504})
+
+urlopen = urllib.request.urlopen  # the one network call; tests replace it
+
+
+class KeyRejected(CodegraspError):
+    """OpenRouter refused the key (HTTP 401 or 403). The setup is wrong, so exit 2."""
+
+    def __init__(self, message: str):
+        super().__init__(message, exit_code=2)
+
+
+class TimedOut(CodegraspError):
+    """No answer within the timeout, on every attempt."""
+
+    def __init__(self, message: str, seconds: int):
+        super().__init__(message, exit_code=1)
+        self.seconds = seconds
+
+
+class CallFailed(CodegraspError):
+    """Any other failure: at once for an answer that cannot change, else after every attempt."""
+
+    def __init__(self, message: str):
+        super().__init__(message, exit_code=1)
+
+
+@dataclass(frozen=True)
+class Embedded:
+    vectors: list[list[float]]  # unit length, in input order
+    tokens: int | None  # None when a response did not report its tokens
+    cost: float | None  # None when a response did not report its cost
+
+
+class _Retry(Exception):
+    """One attempt failed in a way that another attempt may fix."""
+
+    def __init__(self, cause: str, said: str = "", wait: float | None = None, timed_out: bool = False):
+        super().__init__(cause)
+        self.cause, self.said, self.wait, self.timed_out = cause, said, wait, timed_out
+
+
+class Client:
+    """Embeds texts through OpenRouter. Build it only to make a call: it needs the key."""
+
+    def __init__(self, attempts: int = INDEX_ATTEMPTS, timeout: int = INDEX_TIMEOUT):
+        key = os.environ.get(KEY)
+        if not key:
+            raise CodegraspError(NO_KEY)
+        self._key, self.attempts, self.timeout = key, attempts, timeout
+
+    def documents(self, texts: Sequence[str]) -> Embedded:
+        """Vectors for chunk texts, in input order, BATCH texts per request."""
+        vectors: list[list[float]] = []
+        tokens: int | None = 0
+        cost: float | None = 0.0
+        for start in range(0, len(texts), BATCH):
+            part = self._embed([DOCUMENT_PREFIX + text for text in texts[start : start + BATCH]])
+            vectors += part.vectors
+            tokens = None if tokens is None or part.tokens is None else tokens + part.tokens
+            cost = None if cost is None or part.cost is None else cost + part.cost
+        return Embedded(vectors, tokens, cost)
+
+    def query(self, question: str) -> list[float]:
+        """The vector for one question."""
+        return self._embed([QUERY_PREFIX + question]).vectors[0]
+
+    def _embed(self, inputs: list[str]) -> Embedded:
+        body = json.dumps({"model": MODEL, "input": inputs, "provider": PROVIDER}).encode()
+        for attempt in range(1, self.attempts + 1):
+            try:
+                return _parse(self._post(body, attempt), len(inputs))
+            except _Retry as retry:
+                last = retry
+                if attempt < self.attempts:
+                    sleep(retry.wait if retry.wait is not None else _backoff(attempt))
+        tries = f"after {self.attempts} attempts"
+        if last.timed_out:
+            raise TimedOut(f"no answer from OpenRouter within {self.timeout} seconds, {tries}", self.timeout)
+        raise CallFailed(self._clean(f"{last.cause} {tries}{_note(last.said)}"))
+
+    def _post(self, body: bytes, attempt: int) -> dict:
+        request = urllib.request.Request(
+            URL, data=body, headers={"Authorization": f"Bearer {self._key}", "Content-Type": "application/json"}
+        )
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            status, said = error.code, _api_message(error)
+            if status in (401, 403):
+                raise KeyRejected(self._clean(f"OpenRouter rejected the key: HTTP {status}{_note(said)}; check {KEY}")) from None
+            if status in RETRIED:
+                wait = _retry_after(error.headers.get("Retry-After"), attempt)
+                raise _Retry(f"HTTP {status} from OpenRouter", said, wait) from None
+            if status == 402:
+                raise CallFailed(self._clean(f"HTTP 402 from OpenRouter: the account has no credits{_note(said)}")) from None
+            raise CallFailed(self._clean(f"HTTP {status} from OpenRouter{_note(said)}")) from None
+        except TimeoutError:
+            raise _Retry("no answer", timed_out=True) from None
+        except urllib.error.URLError as error:
+            if isinstance(error.reason, TimeoutError):
+                raise _Retry("no answer", timed_out=True) from None
+            raise _Retry("could not reach openrouter.ai") from None
+        except ConnectionError:  # refused or dropped after the request went out
+            raise _Retry("could not reach openrouter.ai") from None
+        except (ValueError, http.client.HTTPException):  # a body that is not JSON, or a cut-off one
+            raise _Retry("a broken response from OpenRouter") from None
+
+    def _clean(self, text: str) -> str:
+        return text.replace(self._key, "[redacted]")
+
+
+def _api_message(error: urllib.error.HTTPError) -> str:
+    """OpenRouter's own error message, or an empty string."""
+    try:
+        message = json.load(error)["error"]["message"]
+    except (ValueError, KeyError, TypeError, OSError, http.client.HTTPException):
+        return ""
+    return message if isinstance(message, str) else ""
+
+
+def _note(said: str) -> str:
+    return f" ({said})" if said else ""
+
+
+def _backoff(attempt: int) -> int:
+    return min(2 ** (attempt - 1), MAX_WAIT)  # 1, 2, 4, 8 seconds
+
+
+def _retry_after(header: str | None, attempt: int) -> int:
+    """A whole number of seconds from `Retry-After`; any other form falls back to the backoff."""
+    if header and header.strip().isdigit():
+        return min(int(header), MAX_WAIT)
+    return _backoff(attempt)
+
+
+def _parse(reply: dict, count: int) -> Embedded:
+    """Vectors in input order. A reply of the wrong shape is retried like an HTTP 502."""
+    data = reply.get("data") if isinstance(reply, dict) else None
+    if not isinstance(data, list) or len(data) != count:
+        found = len(data) if isinstance(data, list) else "no"
+        raise _Retry(f"a response with {found} vectors for {count} texts")
+    indexes = [item.get("index") if isinstance(item, dict) else None for item in data]
+    if not all(_whole(index) for index in indexes) or sorted(indexes) != list(range(count)):
+        raise _Retry(f"a response whose index values are not 0 to {count - 1}")
+    vectors = [item.get("embedding") for item in sorted(data, key=lambda item: item["index"])]
+    if not all(isinstance(vector, list) and vector and all(_number(x) for x in vector) for vector in vectors):
+        raise _Retry("a response with a vector that is not a list of numbers")
+    if len({len(vector) for vector in vectors}) != 1:
+        raise _Retry("a response with vectors of different lengths")
+    units = [_unit(vector) for vector in vectors]
+    usage = reply.get("usage")
+    usage = usage if isinstance(usage, dict) else {}
+    tokens, cost = usage.get("total_tokens"), usage.get("cost")
+    return Embedded(units, tokens if _whole(tokens) else None, cost if _number(cost) else None)
+
+
+def _whole(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _unit(vector: list[float]) -> list[float]:
+    norm = math.sqrt(sum(x * x for x in vector))
+    if norm == 0:
+        raise _Retry("a response with a zero vector")
+    return [x / norm for x in vector]

@@ -1,9 +1,17 @@
+import email.message
+import io
+import json
+import re
 import shutil
 import socket
 import subprocess
+import urllib.error
+import zlib
 from pathlib import Path
 
 import pytest
+
+from codegrasp import embed
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FAKE_SECRET = "cg-fake-secret-7f3a"
@@ -67,3 +75,91 @@ def no_key_no_network(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", blocked)
     monkeypatch.setattr(socket.socket, "connect_ex", blocked)
     monkeypatch.setattr(socket, "getaddrinfo", blocked)
+
+
+class FakeResponse:
+    """What `urlopen` returns: a body to read, used as a context manager."""
+
+    def __init__(self, reply):
+        self.status = 200
+        self._body = io.BytesIO(reply if isinstance(reply, bytes) else json.dumps(reply).encode())
+
+    def read(self, *size):
+        return self._body.read(*size)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        return False
+
+
+class FakeOpenRouter:
+    """A fake OpenRouter embeddings endpoint, in place of `embed.urlopen`.
+
+    Each word, lower-cased, lands in one of 64 numbers, so texts that share words get similar
+    vectors. `synonyms` sends a word to another word's number. `on[n]` scripts request n,
+    counted from 1, and `every` scripts the rest: a function that takes the reply and returns
+    the reply to send, or raises.
+    """
+
+    def __init__(self):
+        self.requests: list[dict] = []
+        self.urls: list[str] = []
+        self.timeouts: list[float] = []
+        self.sleeps: list[float] = []
+        self.synonyms: dict[str, str] = {}
+        self.on: dict = {}
+        self.every = None
+
+    def __call__(self, request, timeout=None):
+        body = json.loads(request.data)
+        self.requests.append(body)
+        self.urls.append(request.full_url)
+        self.timeouts.append(timeout)
+        count = len(body["input"])
+        reply = {
+            "data": [{"object": "embedding", "index": n, "embedding": self.vector(text)} for n, text in enumerate(body["input"])],
+            "model": body["model"],
+            "usage": {"prompt_tokens": 10 * count, "total_tokens": 10 * count, "cost": 1e-6 * count},
+        }
+        action = self.on.get(len(self.requests), self.every)
+        return FakeResponse(action(reply) if action else reply)
+
+    def vector(self, text: str) -> list[float]:
+        for prefix in (embed.DOCUMENT_PREFIX, embed.QUERY_PREFIX):
+            text = text.removeprefix(prefix)
+        vector = [0.0] * 64
+        vector[0] = 0.1  # never all zeros
+        for word in re.findall(r"[a-z0-9]+", text.lower()):
+            word = self.synonyms.get(word, word)
+            vector[1 + zlib.crc32(word.encode()) % 63] += 1.0
+        return vector
+
+
+def failing(make):
+    """A scripted answer that raises a fresh error each time it is asked."""
+
+    def action(reply):
+        raise make()
+
+    return action
+
+
+def http_error(status: int, message: str = "", retry_after: str | None = None) -> urllib.error.HTTPError:
+    """An HTTP error as urllib raises it, with OpenRouter's error body."""
+    headers = email.message.Message()
+    if retry_after is not None:
+        headers["Retry-After"] = retry_after
+    body = json.dumps({"error": {"code": status, "message": message}}).encode()
+    return urllib.error.HTTPError(embed.URL, status, "error", headers, io.BytesIO(body))
+
+
+@pytest.fixture
+def fake_openrouter(monkeypatch):
+    """A dummy key, and a fake OpenRouter in place of the embed module's one network call."""
+    fake = FakeOpenRouter()
+    monkeypatch.setenv(embed.KEY, "test-key-not-real")
+    monkeypatch.setattr(embed, "urlopen", fake)
+    monkeypatch.setattr(embed, "sleep", fake.sleeps.append)
+    return fake

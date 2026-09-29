@@ -1,6 +1,6 @@
 # CodeGrasp: Product Requirements
 
-**Status:** Draft v1.5. 2026-09-27
+**Status:** Draft v1.6. 2026-09-29
 **Owner:** David Teren
 **Repo:** private `github.com/davidteren/code_grasp`
 **Command name:** `codegrasp`
@@ -155,7 +155,7 @@ Chunks, file hashes, and vectors live in one SQLite file under `.codegrasp/` in 
 
 ### F-9. Embeddings (P0)
 
-Vectors come from OpenRouter. The default model is `voyage-code-4`. The model name is stored in the index. A different model means a full rebuild, not a mix of vectors.
+Vectors come from OpenRouter. The model is `voyageai/voyage-code-4`, its OpenRouter id. The model name is stored in the index. A different model means a full rebuild, not a mix of vectors.
 
 **Story.** As David, I pay for embeddings with one API key, and I can see which model built the index.
 
@@ -266,7 +266,7 @@ A fixed set of questions is run against Augment context retrieval and against Co
 | Target repo files | The repo CodeGrasp was pointed at | Source and Markdown | Re-embed when the file hash changes |
 | Check commands | Config in that repo | Text commands | Read on every run |
 | Mutineer | Installed gem, not this repo | Its own CLI | Run when the check is on and the gem exists |
-| Embeddings | OpenRouter HTTPS API | Vectors for `voyage-code-4` | Only for chunks whose file changed |
+| Embeddings | OpenRouter HTTPS API | Vectors for `voyageai/voyage-code-4` | Only for chunks whose file changed |
 | Exact search | ripgrep on the target repo | Matching lines | Live. No index. |
 | Symbols | A language server for that repo, if installed | Definition and references | Live. No index. |
 | Index | `.codegrasp/` inside the target repo, or a shared machine later | SQLite first | Re-embed when the file hash changes. On a shared machine, also when the watched branch moves. |
@@ -294,7 +294,7 @@ The first build needs the key for a real index. The default test suite stubs tha
 
 | Id | Risk or question | What we will do |
 |---|---|---|
-| R1 | `voyage-code-4` quality claims come from the vendor. | Ignore the vendor claim. The Augment bar (F-21) is the only pass rule. |
+| R1 | `voyageai/voyage-code-4` quality claims come from the vendor. | Ignore the vendor claim. The Augment bar (F-21) is the only pass rule. |
 | R2 | Syntax chunks miss Rails magic such as callbacks and `send`. | Say so in search results' limits. Do not claim the index replaces the IDE. |
 | R3 | Mutineer can be slow. | Timeout (F-16). A later story may limit it to the diff. Not in Phase 1. |
 | R4 | Enterprise hosting is undecided. | Do not build accounts or a server. |
@@ -307,6 +307,7 @@ The first build needs the key for a real index. The default test suite stubs tha
 
 ## 8. Changelog
 
+- **v1.6, 2026-09-29.** The embedding model is named by its OpenRouter id, `voyageai/voyage-code-4`, in every doc (F-9).
 - **v1.5, 2026-09-27.** The destination is one context call, written in [docs/CONTEXT.md](CONTEXT.md). Code facts, side effects, and provided business requirements belong in that one packet. The build order does not change.
 - **v1.4, 2026-09-27.** Two harnesses. The internal one ships with the agent and can change with a model. The external one is a few skills a team defines. The spec-driven example is Ablefy's five skills, with a PRD treated as ready only around 90 percent confidence.
 - **v1.3, 2026-09-27.** The loop is not one method. Compound Engineering, spec-driven development, and other agentic lifecycles all use CodeGrasp the same way. Late findings should improve an earlier stage of that lifecycle. Fuzzy match stays undecided (R8).

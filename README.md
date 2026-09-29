@@ -102,7 +102,7 @@ Markdown splits on ATX headings (`#` to `######`) only. A setext heading, a line
 | Form | A local MCP server, plus a command. Later, the same server on a team machine |
 | Language | Python 3.12 or newer |
 | Index store | One SQLite file in the target repo, gitignored |
-| Embeddings | OpenRouter, model `voyage-code-4`, recorded in the index |
+| Embeddings | OpenRouter, model `voyageai/voyage-code-4`, recorded in the index |
 | Mutation check | The separate Mutineer gem, run as a check, not copied into this repo |
 | Tests here | pytest |
 

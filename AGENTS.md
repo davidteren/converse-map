@@ -24,7 +24,7 @@ Ids in chat must be these ids. Do not invent another scheme.
 3. **Do not copy Mutineer.** Run the gem. Link the repo. Never vendor it.
 4. **Do not write into a target repo's source.** Allowed writes there are `.codegrasp/` and a config file only when the task asked for one.
 5. **Secrets stay out.** Never print, log, or commit `OPENROUTER_API_KEY` or a `.env`. Tests stub HTTP.
-6. **One embedding model per index.** Record it. Refuse a mix. The default name is `voyage-code-4`.
+6. **One embedding model per index.** Record it. Refuse a mix. The model is `voyageai/voyage-code-4`, its OpenRouter id.
 7. **Do not drop Augment on a hunch.** The bar is in `docs/PRD.md`. Same questions, equal or better hits, query time, and tokens. Until that record is committed, Augment stays the context tool.
 8. **A skip is not a pass.** A missing tool, a timeout, and a failed child each have their own report line.
 9. **Least surprise.** Names match what they do. A search does not write. A failure is an exit code, not a quiet log line.
