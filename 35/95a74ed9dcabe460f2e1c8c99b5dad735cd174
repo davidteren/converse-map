@@ -1,0 +1,32 @@
+README.md
+  h_e8a5bb9272fa34 13,73-113,121
+STATUS.md
+  h_e8a5bb9272fa34 4-5
+docs/plans/INDEX-phase-1.md
+  h_e8a5bb9272fa34 22
+pyproject.toml
+  h_e8a5bb9272fa34 9-10
+src/codegrasp/cli.py
+  h_e8a5bb9272fa34 9,127-141,196-212
+src/codegrasp/server.py
+  h_e8a5bb9272fa34 1-113
+tests/conftest.py
+  h_e8a5bb9272fa34 8,115-116,119-124
+tests/fixtures/serve_with_print.py
+  h_e8a5bb9272fa34 1-21
+tests/test_server.py
+  h_e8a5bb9272fa34 1-387
+uv.lock
+  h_e8a5bb9272fa34 4-132,139,151,168-274,284-360,379-477,487-500,517-680,727-769
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "3595a74ed9dcabe460f2e1c8c99b5dad735cd174",
+  "prompts": {},
+  "humans": {
+    "h_e8a5bb9272fa34": {
+      "author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
