@@ -86,9 +86,11 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
             raise CodegraspError(f"the rebuild stopped before it deleted anything: {error.message}") from None
     store.ensure_folder(root)
     with store.run_lock(root):
-        log = store.log_path(root)
+        log: Path | None = store.log_path(root)
         # Replaced only under the lock, so a run that finds another run going leaves that run's log alone.
-        _log(log, f"{_now()} codegrasp index{' --rebuild' if rebuild else ''} {root}\n", replace=True)
+        # An old log that this run cannot replace is not this run's log: then the run writes and names none.
+        if not _log(log, f"{_now()} codegrasp index{' --rebuild' if rebuild else ''} {root}\n", replace=True):
+            log = None
 
         def logged(line: str) -> None:
             progress(line)
@@ -105,7 +107,7 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
             finally:
                 conn.close()
         except CodegraspError as error:
-            if error.report is not None:  # the run did work, so its message points at the log
+            if error.report is not None and log is not None:  # the run did work, so its message points at its log
                 error.message = f"{error.message}; the log of this run is at {log}"
                 error.args = (error.message,)
             _log(log, _ending(f"stopped with exit {error.exit_code}: {error.message}", error.report))
@@ -117,19 +119,25 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
         return report
 
 
-def _log(path: Path, text: str, replace: bool = False) -> None:
-    """Write to the run log. Best effort: a log that cannot be written never changes how a run ends.
+def _log(path: Path | None, text: str, replace: bool = False) -> bool:
+    """Write to the run log, and say whether it worked. Best effort: a log that cannot be written never
+    changes how a run ends.
 
-    It writes only to a plain file: it never follows a link, and never waits on a pipe.
+    It writes only to a plain file with one name: never through a link, a second hard link, or a pipe.
     """
+    if path is None:
+        return False
     flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK
     with contextlib.suppress(OSError):
         with open(os.open(path, flags, 0o644), "a", encoding="utf-8", errors="backslashreplace") as log:
-            if not stat.S_ISREG(os.fstat(log.fileno()).st_mode):
-                return
+            info = os.fstat(log.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                return False
             if replace:
                 log.truncate(0)
             log.write(text)
+        return True
+    return False
 
 
 def _ending(outcome: str, report: dict | None) -> str:

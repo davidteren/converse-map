@@ -150,7 +150,7 @@ def test_the_key_appears_nowhere(capsys, sample_repo, fake_openrouter, monkeypat
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
     assert code in (1, 2) and "[redacted]" in err
     assert sentinel not in out + err + caplog.text
-    for path in (sample_repo / ".codegrasp").glob("index.sqlite*"):
+    for path in [*(sample_repo / ".codegrasp").glob("index.sqlite*"), sample_repo / ".codegrasp" / "last-run.log"]:
         assert sentinel.encode() not in path.read_bytes()
 
 
@@ -215,6 +215,7 @@ def test_a_rebuild_checks_the_key_with_one_small_request_then_builds(capsys, sam
     first, *rest = fake_openrouter.requests
     assert len(first["input"]) == 1
     assert sum(len(body["input"]) for body in rest) == report["chunks_embedded"] == report["chunks"]["total"] > 0
+    assert run_log(sample_repo).splitlines()[0].endswith(f"codegrasp index --rebuild {walk.repo_root(str(sample_repo))}")
 
 
 def test_a_stop_before_embedding_says_that_no_changed_file_was_stored(capsys, sample_repo, fake_openrouter, monkeypatch):
@@ -397,7 +398,8 @@ def test_every_run_writes_its_log_and_a_finished_run_does_not_mention_it(capsys,
     assert " finished\n" in text and logged_report(text) == json.loads(out)
     again = index_json(capsys, sample_repo)  # the next run replaces the log
     text = run_log(sample_repo)
-    assert text.count(" codegrasp index ") == 1 and logged_report(text) == again
+    assert text.count(" codegrasp index ") == 1 and logged_report(text) == again and "\0" not in text
+    assert (walk.repo_root(str(sample_repo)) / ".codegrasp" / "last-run.log").is_file()  # AGENTS.md rule 4
 
 
 def test_a_run_that_did_no_work_does_not_point_at_a_log(capsys, sample_repo, fake_openrouter, monkeypatch):
@@ -480,5 +482,48 @@ def test_the_log_writer_never_follows_a_link(tmp_path):
     target.write_text("keep")
     link = tmp_path / "last-run.log"
     link.symlink_to(target)
-    index._log(link, "a log line\n", replace=True)
+    assert index._log(link, "a log line\n", replace=True) is False
+    assert target.read_text() == "keep"
+
+
+def test_an_unexpected_error_goes_into_the_log_by_its_type_only(capsys, sample_repo, fake_openrouter, monkeypatch):
+    monkeypatch.setattr(embed, "BATCH", 5)
+    fake_openrouter.on[1] = lambda reply: reply
+    fake_openrouter.every = failing(lambda: RuntimeError("a bug that quotes sk-or-sentinel-5555"))
+    with pytest.raises(RuntimeError):
+        run_cli(capsys, "index", "--repo", str(sample_repo))
+    text = run_log(sample_repo)
+    assert text.rstrip().endswith(" stopped: RuntimeError") and "sk-or-sentinel-5555" not in text
+
+
+def test_search_and_status_never_write_the_log(capsys, sample_repo, fake_openrouter):
+    index_json(capsys, sample_repo)
+    log = store.log_path(walk.repo_root(str(sample_repo)))
+    log.unlink()
+    run_cli(capsys, "search", "invoice total", "--repo", str(sample_repo))
+    status_json(capsys, sample_repo)
+    assert not log.exists()
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can write a read-only file")
+def test_a_run_that_cannot_replace_the_old_log_names_no_log(capsys, sample_repo, fake_openrouter):
+    index_json(capsys, sample_repo)
+    log = store.log_path(walk.repo_root(str(sample_repo)))
+    before = log.read_text()
+    log.chmod(0o444)  # the old log stays, and it is not this run's
+    try:
+        fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
+        path = sample_repo / "app/models/invoice.rb"
+        path.write_text(path.read_text() + "\n# edited\n")
+        code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    finally:
+        log.chmod(0o644)
+    assert code == 1 and "the log of this run" not in err and log.read_text() == before
+
+
+def test_the_log_writer_never_writes_through_a_second_hard_link(tmp_path):
+    target = tmp_path / "index.sqlite"
+    target.write_text("keep")
+    os.link(target, tmp_path / "last-run.log")
+    assert index._log(tmp_path / "last-run.log", "a log line\n", replace=True) is False
     assert target.read_text() == "keep"

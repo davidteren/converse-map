@@ -29,7 +29,7 @@ Do not invent a second set of labels in chat.
 
 These replace the 2026-09-29 decisions on issues #18 and #20.
 
-- Issue #18: David asked for a recommendation. The missing-key message now suits both readers: "set it in your shell and run the command again, or set it in the agent's MCP server settings and restart the agent".
+- Issue #18: David asked for a recommendation. The missing-key message now suits both readers, and it keeps the key in the environment, never in a client's settings file: "export it in your shell and run the command again, or export it in the shell that starts the agent and restart the agent".
 - Issue #20: every index run writes `.codegrasp/last-run.log`. A run that stops after it did work names that log at the end of its message, so debugging can start there.
 
 ## Open questions for David

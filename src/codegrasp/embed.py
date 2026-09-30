@@ -19,9 +19,11 @@ from codegrasp import CodegraspError
 URL = "https://openrouter.ai/api/v1/embeddings"
 MODEL = "voyageai/voyage-code-4"
 KEY = "OPENROUTER_API_KEY"
+# One message for a person at a terminal and for an agent's server. Both paths keep the key in the
+# environment: a client's settings file stores it as plain text (AGENTS.md rule 5).
 NO_KEY = (
-    f"{KEY} is not set in the environment that started CodeGrasp; set it in your shell and run the command "
-    "again, or set it in the agent's MCP server settings and restart the agent"
+    f"{KEY} is not set in the environment that started CodeGrasp; export it in your shell and run the command "
+    "again, or export it in the shell that starts the agent and restart the agent"
 )
 BAD_KEY = (
     f"{KEY} holds a space, a line break, or another character that a request header cannot carry; "

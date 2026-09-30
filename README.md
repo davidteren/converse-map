@@ -43,7 +43,7 @@ The index is one SQLite file, `.codegrasp/index.sqlite`, at the top of the repo.
 
 A later run embeds only the chunks of new and changed files, so a one-line edit re-embeds that one file. If a run stops early, for example on a rate limit, the files it finished stay in the index, and the next `codegrasp index` embeds only what is left. If the key is rejected during the run, or the model starts to return vectors of another length, the run stops with exit 2. The message says the run stopped partway, and it names the files finished, the chunks embedded, the tokens, and the cost.
 
-Each index run writes its progress lines, with times, to `.codegrasp/last-run.log`, then how the run ended and its report. The next run replaces the file. When a run stops after it has done work, with exit 1 or exit 2, its message ends with the path of that log, so you can see what happened.
+Each index run writes its progress lines, with times, to `.codegrasp/last-run.log`, then how the run ended and its report. The next run replaces the file. When a run stops partway (exit 1, or the partway exit 2 above), its message ends with the path of that log, so you can see what happened. A run that cannot write its log names none.
 
 ## Search
 
