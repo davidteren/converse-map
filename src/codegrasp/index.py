@@ -22,7 +22,7 @@ MISSING = (
     "(it sends this repo's code to OpenRouter)"
 )
 INDEXING = "an index run is in progress; wait for it to finish"
-INCOMPLETE = "the last index run stopped early; run `codegrasp index` to finish it"
+INCOMPLETE = "an index run stopped early; run `codegrasp index` to finish it"
 
 
 def incomplete(cause: str | None, log: Path | None) -> str:
@@ -31,8 +31,7 @@ def incomplete(cause: str | None, log: Path | None) -> str:
     The log is the latest run's, which is not always the run whose cause is shown: a later run can stop before
     it clears that cause. The log's first line says which run it is.
     """
-    # "an index run": the latest run can stop before it clears the cause of an earlier one.
-    reason = f"an index run stopped early ({cause}); run `codegrasp index` to finish it" if cause else INCOMPLETE
+    reason =f"an index run stopped early ({cause}); run `codegrasp index` to finish it" if cause else INCOMPLETE
     return f"{reason}; the latest run log is at {log}" if log else reason
 
 
@@ -113,7 +112,8 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
             ended = store.write_log(log_file, _ending(f"stopped with exit {error.exit_code}: {error.message}", error.report))
             # The run did work, its log says how it ended, and the path still shows that log.
             if error.report is not None and ended and store.names_log(root, log_file):
-                error.message = f"{error.message}; the log of this run is at {store.log_path(root)}"
+                # Changed in place: a new error of the same type does not fit `KeyRejected`, which takes no exit code.
+                error.message =f"{error.message}; the log of this run is at {store.log_path(root)}"
                 error.args = (error.message,)
             raise
         except BaseException as error:  # Ctrl-C or a bug: the type only, since the text could hold anything
@@ -376,9 +376,10 @@ def _status(root: Path) -> dict:
                 result.update(state="indexing", reason=INDEXING)
             else:
                 log = store.log_path(root)  # status only looks: it never writes the log
-                result.update(
-                    state="incomplete", reason=incomplete(store.get_meta(conn, "stop_cause"), log if log.is_file() else None)
-                )
+                # A run never leaves a link there, so a link is no run's log. The link check comes first: it never follows.
+                if log.is_symlink() or not log.is_file():
+                    log = None
+                result.update(state="incomplete", reason=incomplete(store.get_meta(conn, "stop_cause"), log))
     except sqlite3.Error as error:
         problem = store.index_error(store.db_path(root), error)
         if not isinstance(problem, store.NeedsRebuild):

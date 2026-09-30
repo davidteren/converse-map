@@ -77,9 +77,8 @@ def log_path(root: Path) -> Path:
 def new_log(root: Path) -> Iterator[IO[str] | None]:
     """This index run's own log, held open for the run, or None when it cannot be made. Call it under the lock.
 
-    The old log goes first, so the run's own message never names another run's log. The new file is created, never
-    opened: a link, a pipe, or an old log at the path is removed, not followed, and the open file keeps
-    the run's lines even if the path changes during the run.
+    The new file is created, never opened: a link, a hard link, a pipe, or an old log at the path is removed, not
+    followed. `names_log` says whether the path still holds this file, so a message never names another run's log.
     """
     path = log_path(root)
     log = None
@@ -95,8 +94,8 @@ def new_log(root: Path) -> Iterator[IO[str] | None]:
 
 
 def names_log(root: Path, log: IO[str] | None) -> bool:
-    """True while the log path still is this open log, so a message may name the path. A log moved or
-    replaced during the run keeps its lines, but the path no longer shows them."""
+    """True while the log path still holds this open log, so a message may name the path. After a move or a
+    replace during the run, the path no longer shows this run's lines."""
     if log is None:
         return False
     with suppress(OSError):
@@ -133,7 +132,7 @@ def check_folder(root: Path) -> None:
     A repo can commit such links. Following them would read and write outside the repo.
     """
     path = folder(root)
-    # Not the run log: `new_log` removes whatever is at its path and never follows it.
+    # Not the run log: `new_log` removes a link, a hard link, or a pipe at its path, and never follows it.
     names = (".gitignore", LOCK_NAME, DB_NAME, f"{DB_NAME}-wal", f"{DB_NAME}-shm")
     if path.is_symlink() or (path.exists() and not path.is_dir()) or any(_linked(path / n) for n in names):
         raise CodegraspError(

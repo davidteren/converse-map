@@ -21,7 +21,7 @@ STOPWORDS = frozenset(
     "a an the is are was were be do does did where what which who whom whose why when how of in on to for".split()
 )
 PARTIAL = {
-    "incomplete": "the last index run stopped early; results may miss files",
+    "incomplete": "an index run stopped early; results may miss files",
     "indexing": "an index run is in progress; results may miss files it has not reached yet",
 }
 

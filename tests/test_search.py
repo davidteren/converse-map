@@ -167,9 +167,9 @@ def test_after_a_run_that_stopped_early_each_answered_lens_says_so(capsys, index
         conn.execute("UPDATE meta SET value = 'running' WHERE key = 'run_state'")
     result = search_json(capsys, indexed, "where is the invoice total")
     assert lens(result, "keyword")["note"] == (
-        "left out the question words: where, is, the; the last index run stopped early; results may miss files"
+        "left out the question words: where, is, the; an index run stopped early; results may miss files"
     )
-    assert lens(result, "vector")["note"] == "the last index run stopped early; results may miss files"
+    assert lens(result, "vector")["note"] == "an index run stopped early; results may miss files"
 
 
 def test_search_never_changes_the_index(capsys, indexed):

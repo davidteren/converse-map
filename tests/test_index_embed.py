@@ -226,6 +226,25 @@ def test_a_rebuild_checks_the_key_with_one_small_request_then_builds(capsys, sam
     assert run_log(sample_repo).splitlines()[0].endswith(f" codegrasp index --rebuild --repo {root}")
 
 
+def test_a_stopped_rebuild_resumes_with_a_plain_index_run(capsys, sample_repo, fake_openrouter, monkeypatch):
+    # The README says so: a second `--rebuild` would delete the part already paid for.
+    index_json(capsys, sample_repo)
+    monkeypatch.setattr(embed, "BATCH", 5)
+    fake_openrouter.requests.clear()
+    fake_openrouter.on[1] = fake_openrouter.on[2] = fake_openrouter.on[3] = lambda reply: reply  # the key check, two batches
+    fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
+    assert run_cli(capsys, "index", "--repo", str(sample_repo), "--rebuild")[0] == 1
+    finished = finished_files(sample_repo, fake_openrouter.requests[1:3])
+    assert finished and stored_paths(sample_repo) == finished
+    assert status_json(capsys, sample_repo)["state"] == "incomplete"
+    fake_openrouter.every = None
+    fake_openrouter.requests.clear()
+    assert index_json(capsys, sample_repo)["stopped_early"] is None
+    sent = {sent_path(text) for body in fake_openrouter.requests for text in body["input"]}
+    assert sent and not sent & finished  # the finished files were kept, not sent again
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
 def test_a_stop_before_embedding_says_that_no_changed_file_was_stored(capsys, sample_repo, fake_openrouter, monkeypatch):
     index_json(capsys, sample_repo)
     (sample_repo / "docs/guide.md").unlink()  # a removal for the walk phase
@@ -483,7 +502,7 @@ def test_a_pipe_at_the_log_path_never_blocks_a_run(capsys, sample_repo, fake_ope
 
 @pytest.mark.parametrize("planted", ["link", "dangling link", "hard link", "pipe"])
 def test_a_new_log_never_writes_into_what_was_at_its_path(tmp_path, planted):
-    # check_folder refuses a linked log first; this covers one that appears after that check.
+    # `new_log` is the only guard for the log path: check_folder never looks at it.
     store.folder(tmp_path).mkdir()
     target = tmp_path / "index.sqlite"
     target.write_text("keep")
@@ -511,6 +530,17 @@ def test_a_link_that_comes_back_before_the_create_is_never_followed(tmp_path, mo
     with store.new_log(tmp_path) as log:
         assert log is None and store.write_log(log, "a log line\n") is False
     assert target.read_text() == "keep"
+
+
+def test_the_log_path_is_named_only_while_it_holds_this_runs_log(tmp_path):
+    store.folder(tmp_path).mkdir()
+    with store.new_log(tmp_path) as log:
+        assert store.names_log(tmp_path, log)
+        other = tmp_path / "other.log"
+        other.write_text("")
+        other.replace(store.log_path(tmp_path))  # the path is there, but it holds another file
+        assert not store.names_log(tmp_path, log)
+    assert not store.names_log(tmp_path, None)
 
 
 def test_an_unexpected_error_goes_into_the_log_by_its_type_only(capsys, sample_repo, fake_openrouter, monkeypatch):
@@ -554,6 +584,17 @@ def test_status_names_the_latest_run_log_while_it_is_there(capsys, sample_repo, 
     log.mkdir()  # not a log: status names none
     reason = status_json(capsys, sample_repo)["reason"]
     assert "run log" not in reason and "HTTP 503 from OpenRouter" in reason  # the cause stays
+    log.rmdir()
+    log.symlink_to(sample_repo / "docs/guide.md")  # a repo can commit a link there, for example to its `.env`
+    assert "run log" not in status_json(capsys, sample_repo)["reason"]
+    log.unlink()
+    closed = sample_repo.parent / "closed"
+    closed.mkdir(mode=0)  # following a link into it fails, so status must not follow one
+    log.symlink_to(closed / "x")
+    try:
+        assert "run log" not in status_json(capsys, sample_repo)["reason"]
+    finally:
+        closed.chmod(0o755)
 
 
 def test_a_later_run_that_stops_before_it_clears_the_cause_has_the_latest_log(capsys, sample_repo, fake_openrouter, monkeypatch):
