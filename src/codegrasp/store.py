@@ -6,12 +6,13 @@ there are no migrations.
 """
 
 import fcntl
+import os
 import sqlite3
 import stat
 import struct
 import time
 from collections.abc import Iterable, Iterator, Sequence
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
 from pathlib import Path
 from typing import IO
 
@@ -69,6 +70,38 @@ def folder(root: Path) -> Path:
 
 def log_path(root: Path) -> Path:
     return folder(root) / LOG_NAME
+
+
+@contextmanager
+def new_log(root: Path) -> Iterator[IO[str] | None]:
+    """This index run's own log, held open for the run, or None when it cannot be made. Call it under the lock.
+
+    The old log goes first, so a message never names another run's log. The new file is created, never
+    opened: a link, a pipe, or an old log at the path is removed, not followed, and the open file keeps
+    the run's lines even if the path changes during the run.
+    """
+    path = log_path(root)
+    log = None
+    with suppress(OSError):
+        path.unlink(missing_ok=True)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+        log = open(fd, "w", encoding="utf-8", errors="backslashreplace", buffering=1)
+    try:
+        yield log
+    finally:
+        if log is not None:
+            with suppress(OSError):
+                log.close()
+
+
+def write_log(log: IO[str] | None, text: str) -> bool:
+    """Write to the run log, and say whether it worked. Best effort: a log never changes how a run ends."""
+    if log is None:
+        return False
+    with suppress(OSError):
+        log.write(text)
+        return True
+    return False
 
 
 def db_path(root: Path) -> Path:

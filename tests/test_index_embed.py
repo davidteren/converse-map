@@ -1,10 +1,12 @@
 import json
 import logging
 import os
+import shlex
 import signal
 import sqlite3
 import urllib.error
 from collections import Counter
+from pathlib import Path
 
 import pytest
 
@@ -174,7 +176,10 @@ def test_a_key_rejected_in_the_middle_of_a_run_keeps_the_finished_files(capsys, 
     assert finished and stored_paths(sample_repo) == finished
     report = status_json(capsys, sample_repo)
     assert report["state"] == "incomplete"
-    assert report["reason"] == f"the last index run stopped early ({cause}); run `codegrasp index` to finish it"
+    log = store.log_path(walk.repo_root(str(sample_repo)))
+    assert report["reason"] == (
+        f"the last index run stopped early ({cause}); run `codegrasp index` to finish it; the log of that run is at {log}"
+    )
     fake_openrouter.every = None
     index_json(capsys, sample_repo)  # a good key finishes the run
     assert status_json(capsys, sample_repo)["state"] == "ready"
@@ -215,7 +220,8 @@ def test_a_rebuild_checks_the_key_with_one_small_request_then_builds(capsys, sam
     first, *rest = fake_openrouter.requests
     assert len(first["input"]) == 1
     assert sum(len(body["input"]) for body in rest) == report["chunks_embedded"] == report["chunks"]["total"] > 0
-    assert run_log(sample_repo).splitlines()[0].endswith(f"codegrasp index --rebuild {walk.repo_root(str(sample_repo))}")
+    root = shlex.quote(str(walk.repo_root(str(sample_repo))))
+    assert run_log(sample_repo).splitlines()[0].endswith(f" codegrasp index --rebuild --repo {root}")
 
 
 def test_a_stop_before_embedding_says_that_no_changed_file_was_stored(capsys, sample_repo, fake_openrouter, monkeypatch):
@@ -394,7 +400,7 @@ def test_every_run_writes_its_log_and_a_finished_run_does_not_mention_it(capsys,
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
     text = run_log(sample_repo)
     assert code == 0 and "last-run.log" not in out + err
-    assert text.splitlines()[0].endswith(f"codegrasp index {walk.repo_root(str(sample_repo))}")
+    assert text.splitlines()[0].endswith(f" codegrasp index --repo {shlex.quote(str(walk.repo_root(str(sample_repo))))}")
     assert " finished\n" in text and logged_report(text) == json.loads(out)
     again = index_json(capsys, sample_repo)  # the next run replaces the log
     text = run_log(sample_repo)
@@ -450,6 +456,7 @@ def test_a_log_that_cannot_be_written_does_not_change_how_a_run_ends(capsys, sam
     path.write_text(path.read_text() + "\n# edited\n")
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 1 and "HTTP 503 from OpenRouter" in err.splitlines()[-1]  # the run's own error, not the log's
+    assert "the log of this run" not in err  # the run could not make its log, so it names none
 
 
 @pytest.mark.parametrize("with_reader", [False, True])
@@ -476,13 +483,35 @@ def test_a_pipe_at_the_log_path_never_blocks_a_run_or_gets_the_log(capsys, sampl
             os.close(reader)
 
 
-def test_the_log_writer_never_follows_a_link(tmp_path):
-    # check_folder refuses a linked log first; this covers a link that appears after that check.
+@pytest.mark.parametrize("planted", ["link", "dangling link", "hard link", "pipe"])
+def test_a_new_log_never_writes_into_what_was_at_its_path(tmp_path, planted):
+    # check_folder refuses a linked log first; this covers one that appears after that check.
+    store.folder(tmp_path).mkdir()
     target = tmp_path / "index.sqlite"
     target.write_text("keep")
-    link = tmp_path / "last-run.log"
-    link.symlink_to(target)
-    assert index._log(link, "a log line\n", replace=True) is False
+    path = store.log_path(tmp_path)
+    if planted == "link":
+        path.symlink_to(target)
+    elif planted == "dangling link":
+        path.symlink_to(tmp_path / "missing")
+    elif planted == "hard link":
+        os.link(target, path)
+    else:
+        os.mkfifo(path)
+    with store.new_log(tmp_path) as log:
+        assert store.write_log(log, "a log line\n")
+    assert target.read_text() == "keep" and path.read_text() == "a log line\n"
+    assert not (tmp_path / "missing").exists()
+
+
+def test_a_link_that_comes_back_before_the_create_is_never_followed(tmp_path, monkeypatch):
+    store.folder(tmp_path).mkdir()
+    target = tmp_path / "index.sqlite"
+    target.write_text("keep")
+    store.log_path(tmp_path).symlink_to(target)
+    monkeypatch.setattr(Path, "unlink", lambda self, missing_ok=False: None)  # the link is back at once
+    with store.new_log(tmp_path) as log:
+        assert log is None and store.write_log(log, "a log line\n") is False
     assert target.read_text() == "keep"
 
 
@@ -505,25 +534,34 @@ def test_search_and_status_never_write_the_log(capsys, sample_repo, fake_openrou
     assert not log.exists()
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root can write a read-only file")
-def test_a_run_that_cannot_replace_the_old_log_names_no_log(capsys, sample_repo, fake_openrouter):
+def test_a_read_only_old_log_gives_way_to_this_runs_own(capsys, sample_repo, fake_openrouter):
     index_json(capsys, sample_repo)
     log = store.log_path(walk.repo_root(str(sample_repo)))
-    before = log.read_text()
-    log.chmod(0o444)  # the old log stays, and it is not this run's
-    try:
-        fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
-        path = sample_repo / "app/models/invoice.rb"
-        path.write_text(path.read_text() + "\n# edited\n")
-        code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
-    finally:
-        log.chmod(0o644)
-    assert code == 1 and "the log of this run" not in err and log.read_text() == before
+    log.chmod(0o444)  # removing a file needs only the folder's write permission
+    fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
+    path = sample_repo / "app/models/invoice.rb"
+    path.write_text(path.read_text() + "\n# edited\n")
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 1 and err.splitlines()[-1].endswith(log_note(sample_repo))
+    assert "stopped with exit 1: stopped after 0 of 1 changed files" in log.read_text()
 
 
-def test_the_log_writer_never_writes_through_a_second_hard_link(tmp_path):
-    target = tmp_path / "index.sqlite"
-    target.write_text("keep")
-    os.link(target, tmp_path / "last-run.log")
-    assert index._log(tmp_path / "last-run.log", "a log line\n", replace=True) is False
-    assert target.read_text() == "keep"
+
+
+def test_status_names_the_log_of_a_run_that_stopped_early_while_the_log_is_there(capsys, sample_repo, fake_openrouter):
+    fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
+    run_cli(capsys, "index", "--repo", str(sample_repo))
+    log = store.log_path(walk.repo_root(str(sample_repo)))
+    report = status_json(capsys, sample_repo)
+    assert report["state"] == "incomplete" and report["reason"].endswith(f"; the log of that run is at {log}")
+    log.unlink()
+    assert "the log of that run" not in status_json(capsys, sample_repo)["reason"]
+
+
+def test_a_stop_whose_ending_cannot_be_logged_names_no_log(capsys, sample_repo, fake_openrouter, monkeypatch):
+    # The message names the log only when the log says how the run ended.
+    real = store.write_log
+    monkeypatch.setattr(store, "write_log", lambda log, text: " stopped with exit " not in text and real(log, text))
+    fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 1 and "the log of this run" not in err

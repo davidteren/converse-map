@@ -9,7 +9,6 @@ import json
 import os
 import shlex
 import sqlite3
-import stat
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -26,9 +25,10 @@ INDEXING = "an index run is in progress; wait for it to finish"
 INCOMPLETE = "the last index run stopped early; run `codegrasp index` to finish it"
 
 
-def incomplete(cause: str | None) -> str:
-    """The `incomplete` reason, with the cause the stopped run recorded when there is one."""
-    return f"the last index run stopped early ({cause}); run `codegrasp index` to finish it" if cause else INCOMPLETE
+def incomplete(cause: str | None, log: Path | None = None) -> str:
+    """The `incomplete` reason, with the cause the stopped run recorded, and its log, when there are ones."""
+    reason = f"the last index run stopped early ({cause}); run `codegrasp index` to finish it" if cause else INCOMPLETE
+    return f"{reason}; the log of that run is at {log}" if log else reason
 
 
 def chunk_rules(conn: sqlite3.Connection) -> str:
@@ -85,16 +85,14 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
         except (embed.KeyRejected, embed.CallFailed, embed.TimedOut) as error:
             raise CodegraspError(f"the rebuild stopped before it deleted anything: {error.message}") from None
     store.ensure_folder(root)
-    with store.run_lock(root):
-        log: Path | None = store.log_path(root)
-        # Replaced only under the lock, so a run that finds another run going leaves that run's log alone.
-        # An old log that this run cannot replace is not this run's log: then the run writes and names none.
-        if not _log(log, f"{_now()} codegrasp index{' --rebuild' if rebuild else ''} {root}\n", replace=True):
-            log = None
+    # The log is made only under the lock, so a run that finds another run going leaves that run's log alone.
+    with store.run_lock(root), store.new_log(root) as log:
+        command = f"codegrasp index{' --rebuild' if rebuild else ''} --repo {shlex.quote(str(root))}"
+        store.write_log(log, f"{_now()} {command}\n")
 
         def logged(line: str) -> None:
             progress(line)
-            _log(log, f"{_now()} {line}\n")
+            store.write_log(log, f"{_now()} {line}\n")
 
         try:
             # List again under the lock: a run that held it first may have indexed new files.
@@ -107,37 +105,16 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
             finally:
                 conn.close()
         except CodegraspError as error:
-            if error.report is not None and log is not None:  # the run did work, so its message points at its log
-                error.message = f"{error.message}; the log of this run is at {log}"
+            ended = store.write_log(log, _ending(f"stopped with exit {error.exit_code}: {error.message}", error.report))
+            if error.report is not None and ended:  # the run did work, and its log says how it ended
+                error.message = f"{error.message}; the log of this run is at {store.log_path(root)}"
                 error.args = (error.message,)
-            _log(log, _ending(f"stopped with exit {error.exit_code}: {error.message}", error.report))
             raise
         except BaseException as error:  # Ctrl-C or a bug: the type only, since the text could hold anything
-            _log(log, _ending(f"stopped: {type(error).__name__}", None))
+            store.write_log(log, _ending(f"stopped: {type(error).__name__}", None))
             raise
-        _log(log, _ending("finished", report))
+        store.write_log(log, _ending("finished", report))
         return report
-
-
-def _log(path: Path | None, text: str, replace: bool = False) -> bool:
-    """Write to the run log, and say whether it worked. Best effort: a log that cannot be written never
-    changes how a run ends.
-
-    It writes only to a plain file with one name: never through a link, a second hard link, or a pipe.
-    """
-    if path is None:
-        return False
-    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK
-    with contextlib.suppress(OSError):
-        with open(os.open(path, flags, 0o644), "a", encoding="utf-8", errors="backslashreplace") as log:
-            info = os.fstat(log.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                return False
-            if replace:
-                log.truncate(0)
-            log.write(text)
-        return True
-    return False
 
 
 def _ending(outcome: str, report: dict | None) -> str:
@@ -392,7 +369,10 @@ def _status(root: Path) -> dict:
             if store.lock_held(root):  # a run started after the first probe
                 result.update(state="indexing", reason=INDEXING)
             else:
-                result.update(state="incomplete", reason=incomplete(store.get_meta(conn, "stop_cause")))
+                cause = store.get_meta(conn, "stop_cause")
+                log = store.log_path(root)  # status only looks: it never writes the log
+                # A run that recorded why it stopped wrote its log first; a run that died without a word may not have.
+                result.update(state="incomplete", reason=incomplete(cause, log if cause and log.is_file() else None))
     except sqlite3.Error as error:
         problem = store.index_error(store.db_path(root), error)
         if not isinstance(problem, store.NeedsRebuild):
