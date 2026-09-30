@@ -347,7 +347,7 @@ def test_an_index_that_cannot_be_opened_is_bad_setup_not_a_rebuild(capsys, sampl
 
 
 @pytest.mark.parametrize(
-    "plant", ["folder", "index.sqlite", ".gitignore", "index.lock", "index.sqlite-wal", "index.sqlite-shm"]
+    "plant", ["folder", "index.sqlite", ".gitignore", "index.lock", "index.sqlite-wal", "index.sqlite-shm", "last-run.log"]
 )
 def test_a_linked_index_folder_is_refused_and_nothing_is_written_outside(capsys, sample_repo, tmp_path, plant):
     outside = tmp_path / "outside"

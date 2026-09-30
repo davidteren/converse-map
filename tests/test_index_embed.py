@@ -1,5 +1,7 @@
 import json
 import logging
+import os
+import signal
 import sqlite3
 import urllib.error
 from collections import Counter
@@ -446,3 +448,37 @@ def test_a_log_that_cannot_be_written_does_not_change_how_a_run_ends(capsys, sam
     path.write_text(path.read_text() + "\n# edited\n")
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 1 and "HTTP 503 from OpenRouter" in err.splitlines()[-1]  # the run's own error, not the log's
+
+
+@pytest.mark.parametrize("with_reader", [False, True])
+def test_a_pipe_at_the_log_path_never_blocks_a_run_or_gets_the_log(capsys, sample_repo, fake_openrouter, with_reader):
+    root = walk.repo_root(str(sample_repo))
+    store.ensure_folder(root)
+    os.mkfifo(store.log_path(root))  # opening a pipe to write waits for a reader, and the run holds the lock
+    # With a reader, the open succeeds, so only the plain-file check keeps the log out of the pipe.
+    reader = os.open(store.log_path(root), os.O_RDONLY | os.O_NONBLOCK) if with_reader else None
+
+    def blocked(signum, frame):
+        pytest.fail("the index run blocked on the pipe at the log path")
+
+    previous = signal.signal(signal.SIGALRM, blocked)
+    signal.alarm(20)
+    try:
+        assert index_json(capsys, sample_repo)["stopped_early"] is None
+        if reader is not None:
+            assert os.read(reader, 4096) == b""  # nothing was written into the pipe
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
+        if reader is not None:
+            os.close(reader)
+
+
+def test_the_log_writer_never_follows_a_link(tmp_path):
+    # check_folder refuses a linked log first; this covers a link that appears after that check.
+    target = tmp_path / "index.sqlite"
+    target.write_text("keep")
+    link = tmp_path / "last-run.log"
+    link.symlink_to(target)
+    index._log(link, "a log line\n", replace=True)
+    assert target.read_text() == "keep"

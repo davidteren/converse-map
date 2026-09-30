@@ -9,6 +9,7 @@ import json
 import os
 import shlex
 import sqlite3
+import stat
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -87,7 +88,7 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
     with store.run_lock(root):
         log = store.log_path(root)
         # Replaced only under the lock, so a run that finds another run going leaves that run's log alone.
-        _log(log, f"{_now()} codegrasp index{' --rebuild' if rebuild else ''} {root}\n", mode="w")
+        _log(log, f"{_now()} codegrasp index{' --rebuild' if rebuild else ''} {root}\n", replace=True)
 
         def logged(line: str) -> None:
             progress(line)
@@ -116,10 +117,19 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
         return report
 
 
-def _log(path: Path, text: str, mode: str = "a") -> None:
-    """Write to the run log. Best effort: a log that cannot be written never changes how a run ends."""
-    with contextlib.suppress(OSError), open(path, mode, encoding="utf-8", errors="backslashreplace") as log:
-        log.write(text)
+def _log(path: Path, text: str, replace: bool = False) -> None:
+    """Write to the run log. Best effort: a log that cannot be written never changes how a run ends.
+
+    It writes only to a plain file: it never follows a link, and never waits on a pipe.
+    """
+    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK
+    with contextlib.suppress(OSError):
+        with open(os.open(path, flags, 0o644), "a", encoding="utf-8", errors="backslashreplace") as log:
+            if not stat.S_ISREG(os.fstat(log.fileno()).st_mode):
+                return
+            if replace:
+                log.truncate(0)
+            log.write(text)
 
 
 def _ending(outcome: str, report: dict | None) -> str:
