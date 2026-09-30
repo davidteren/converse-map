@@ -1,7 +1,7 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** The missing-key message now suits a terminal and an agent, and a stopped index run names its log file (issues #18 and #20).
+**What we finished:** The missing-key message keeps the key in the environment for a terminal and an agent, and a stopped index run names its log (issues #18 and #20).
 **What you do next:** Say "open pr" for branch `fix/no-key-message-and-run-log`, then merge it before the agent connection (EP-05, F-11).
 
 ## Board
@@ -31,6 +31,10 @@ These replace the 2026-09-29 decisions on issues #18 and #20.
 
 - Issue #18: David asked for a recommendation. The missing-key message now suits both readers, and it keeps the key in the environment, never in a client's settings file: "export it in your shell and run the command again, or export it in the shell that starts the agent and restart the agent".
 - Issue #20: every index run writes `.codegrasp/last-run.log`. A run that stops after it did work names that log at the end of its message, so debugging can start there.
+
+## Note for the EP-05 branch
+
+After `feat/ep-05-mcp-server` merges `main`, its parity test `test_an_index_that_stops_early_says_how_far_it_got_and_that_it_resumes` fails once: a stopped run's message now ends with that repo's own log path. Map each repo's log path to one placeholder before the two messages are compared, and keep the check strict.
 
 ## Open questions for David
 
