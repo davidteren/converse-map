@@ -77,7 +77,7 @@ Search is only as good as the pieces it stores. The 2025 attempt embedded whole 
 - Given a repo with a tracked `.env`, when `codegrasp index` runs, then `.env` counts as denied in the `secret` category, its bytes are never opened, and its contents appear nowhere in the index or the output.
 - Given an index built by a different schema version, when `codegrasp index` runs without `--rebuild`, then it exits 2 and names `codegrasp index --rebuild`. `codegrasp status` exits 0 and reports `needs_rebuild` with that reason.
 - Given one `codegrasp index` run in progress, when a second run starts on the same repo, then the second run exits 2 with the message "an index run is still going in this repo (it may be an earlier call that timed out); call status to see when it ends". `codegrasp status` reports `indexing`.
-- Given a run that stopped early because a write failed, when `codegrasp status` runs, then it reports `incomplete` with the reason "the last index run stopped early; run `codegrasp index` to finish it". The next `codegrasp index` finishes the work and `status` reports `ready`.
+- Given a run that stopped early because a write failed, when `codegrasp status` runs, then it reports `incomplete` with the reason "an index run stopped early; run `codegrasp index` to finish it". The next `codegrasp index` finishes the work and `status` reports `ready`.
 - Given a folder that is not a git repo, when any command runs, then it exits 2, writes the reason to stderr, and leaves stdout empty.
 
 ### Scope Boundaries
@@ -211,7 +211,7 @@ erDiagram
 | The run lock is held | `indexing` | "an index run is in progress; wait for it to finish" |
 | No `index.sqlite` | `missing` | "no index yet: a person builds the first index in a terminal with `codegrasp index`" |
 | The file is not a readable index, or its version is not 1 | `needs_rebuild` | names the cause, then "run `codegrasp index --rebuild`" |
-| `run_state` is `running` | `incomplete` | "the last index run stopped early; run `codegrasp index` to finish it" |
+| `run_state` is `running` | `incomplete` | "an index run stopped early; run `codegrasp index` to finish it" |
 | Otherwise | `ready` | none |
 
 **Ruby chunk rules.**

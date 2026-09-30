@@ -224,6 +224,7 @@ def test_a_rebuild_checks_the_key_with_one_small_request_then_builds(capsys, sam
     assert sum(len(body["input"]) for body in rest) == report["chunks_embedded"] == report["chunks"]["total"] > 0
     root = shlex.quote(str(walk.repo_root(str(sample_repo))))
     assert run_log(sample_repo).splitlines()[0].endswith(f" codegrasp index --rebuild --repo {root}")
+    assert "checking the key" not in run_log(sample_repo)  # it prints before the lock, as the README says
 
 
 def test_a_stopped_rebuild_resumes_with_a_plain_index_run(capsys, sample_repo, fake_openrouter, monkeypatch):
@@ -240,7 +241,7 @@ def test_a_stopped_rebuild_resumes_with_a_plain_index_run(capsys, sample_repo, f
     fake_openrouter.every = None
     fake_openrouter.requests.clear()
     assert index_json(capsys, sample_repo)["stopped_early"] is None
-    sent = {sent_path(text) for body in fake_openrouter.requests for text in body["input"]}
+    sent = sent_paths(fake_openrouter.requests)
     assert sent and not sent & finished  # the finished files were kept, not sent again
     assert status_json(capsys, sample_repo)["state"] == "ready"
 
@@ -585,7 +586,7 @@ def test_status_names_the_latest_run_log_while_it_is_there(capsys, sample_repo, 
     reason = status_json(capsys, sample_repo)["reason"]
     assert "run log" not in reason and "HTTP 503 from OpenRouter" in reason  # the cause stays
     log.rmdir()
-    log.symlink_to(sample_repo / "docs/guide.md")  # a repo can commit a link there, for example to its `.env`
+    log.symlink_to(sample_repo / "docs/guide.md")  # a link left there, for example to the repo's `.env`, is no run's log
     assert "run log" not in status_json(capsys, sample_repo)["reason"]
     log.unlink()
     closed = sample_repo.parent / "closed"

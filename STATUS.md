@@ -30,7 +30,7 @@ Do not invent a second set of labels in chat.
 These replace the 2026-09-29 decisions on issues #18 and #20.
 
 - Issue #18: David asked for a recommendation. The missing-key message now suits both readers, and it keeps the key in the environment, never in a client's settings file: "export it in your shell and run the command again, or export it in the shell that starts the agent and restart the agent".
-- Issue #20: every index run writes `.codegrasp/last-run.log`. A run that stops after it did work names that log at the end of its message, while the path still holds that run's log, so debugging can start there. A linked copy of the log (for example one kept with `ln`) never locks the folder: each run removes a link, a hard link, or a pipe at the log path and never follows it.
+- Issue #20: every index run writes `.codegrasp/last-run.log`. A run that stops after it did work can name that log at the end of its message (the INDEX gives the exact rule), so debugging can start there. A linked copy of the log (for example one kept with `ln`) never locks the folder: each run removes a link, a hard link, or a pipe at the log path and never follows it.
 
 ## Note for the EP-05 branch
 

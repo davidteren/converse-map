@@ -22,7 +22,6 @@ MISSING = (
     "(it sends this repo's code to OpenRouter)"
 )
 INDEXING = "an index run is in progress; wait for it to finish"
-INCOMPLETE = "an index run stopped early; run `codegrasp index` to finish it"
 
 
 def incomplete(cause: str | None, log: Path | None) -> str:
@@ -31,8 +30,12 @@ def incomplete(cause: str | None, log: Path | None) -> str:
     The log is the latest run's, which is not always the run whose cause is shown: a later run can stop before
     it clears that cause. The log's first line says which run it is.
     """
-    reason =f"an index run stopped early ({cause}); run `codegrasp index` to finish it" if cause else INCOMPLETE
+    detail = f" ({cause})" if cause else ""
+    reason = f"an index run stopped early{detail}; run `codegrasp index` to finish it"
     return f"{reason}; the latest run log is at {log}" if log else reason
+
+
+INCOMPLETE = incomplete(None, None)
 
 
 def chunk_rules(conn: sqlite3.Connection) -> str:
@@ -113,7 +116,7 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
             # The run did work, its log says how it ended, and the path still shows that log.
             if error.report is not None and ended and store.names_log(root, log_file):
                 # Changed in place: a new error of the same type does not fit `KeyRejected`, which takes no exit code.
-                error.message =f"{error.message}; the log of this run is at {store.log_path(root)}"
+                error.message = f"{error.message}; the log of this run is at {store.log_path(root)}"
                 error.args = (error.message,)
             raise
         except BaseException as error:  # Ctrl-C or a bug: the type only, since the text could hold anything
