@@ -30,7 +30,7 @@ Do not invent a second set of labels in chat.
 These replace the 2026-09-29 decisions on issues #18 and #20.
 
 - Issue #18: David asked for a recommendation. The missing-key message now suits both readers, and it keeps the key in the environment, never in a client's settings file: "export it in your shell and run the command again, or export it in the shell that starts the agent and restart the agent".
-- Issue #20: every index run writes `.codegrasp/last-run.log`. A run that stops after it did work names that log at the end of its message, so debugging can start there.
+- Issue #20: every index run writes `.codegrasp/last-run.log`. A run that stops after it did work names that log at the end of its message, so debugging can start there. A linked copy of the log (for example one kept with `ln`) never locks the folder: each run removes whatever is at the log path and never follows it.
 
 ## Note for the EP-05 branch
 
@@ -38,7 +38,6 @@ After `feat/ep-05-mcp-server` merges `main`, its parity test `test_an_index_that
 
 ## Open questions for David
 
-- A hard-linked or symlinked `.codegrasp/last-run.log` still makes every command refuse the folder, and the message says to delete the folder, which loses a paid index. The new log writer removes whatever is at that path and never follows it, so the refusal no longer guards a write. Keep the one rule for every file in `.codegrasp/`, or let the log be the exception?
 
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
 - Issue #12 is still a design call.

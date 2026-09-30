@@ -600,3 +600,21 @@ def test_a_write_the_disk_refuses_is_swallowed():
             raise OSError(28, "No space left on device")
 
     assert store.write_log(Full(), "a log line\n") is False
+
+
+@pytest.mark.parametrize("planted", ["link", "hard link"])
+def test_a_linked_log_locks_nothing_out_and_its_target_stays(capsys, sample_repo, fake_openrouter, tmp_path, planted):
+    # A person may keep a copy of a log with `ln`; no command refuses the folder, and no run writes through it.
+    index_json(capsys, sample_repo)
+    kept = tmp_path / "kept.log"
+    kept.write_text("keep")
+    log = store.log_path(walk.repo_root(str(sample_repo)))
+    log.unlink()
+    if planted == "link":
+        log.symlink_to(kept)
+    else:
+        os.link(kept, log)
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+    assert run_cli(capsys, "search", "invoice total", "--repo", str(sample_repo))[0] == 0
+    assert index_json(capsys, sample_repo)["stopped_early"] is None
+    assert kept.read_text() == "keep" and not log.is_symlink() and " finished\n" in log.read_text()

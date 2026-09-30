@@ -31,7 +31,7 @@ Validation: 457 tests pass, and pyflakes is clean.
 
 ## Observations
 
-- A linked or hard-linked log still makes every command refuse the folder (cubic, and earlier lenses). David's call.
+- A linked or hard-linked log made every command refuse the folder (cubic, and earlier lenses). Resolved after this pass: cubic rated it a P2 regression on the final head, because the refusal guarded no write and its advice lost a paid index. The log is no longer on the `check_folder` list.
 - The log's file mode follows the umask, like the other files in `.codegrasp/`.
 - Two test simplifications were suggested (a one-line stub, and one duplicate pipe case). They carry forward to the post-open round.
 

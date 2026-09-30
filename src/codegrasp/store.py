@@ -122,7 +122,8 @@ def check_folder(root: Path) -> None:
     A repo can commit such links. Following them would read and write outside the repo.
     """
     path = folder(root)
-    names = (".gitignore", LOCK_NAME, DB_NAME, f"{DB_NAME}-wal", f"{DB_NAME}-shm", LOG_NAME)
+    # Not the run log: `new_log` removes whatever is at its path and never follows it.
+    names = (".gitignore", LOCK_NAME, DB_NAME, f"{DB_NAME}-wal", f"{DB_NAME}-shm")
     if path.is_symlink() or (path.exists() and not path.is_dir()) or any(_linked(path / n) for n in names):
         raise CodegraspError(
             f"{path} is a link, holds a link, or is not a folder, and CodeGrasp works only inside the repo; "
