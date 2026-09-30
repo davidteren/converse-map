@@ -1,0 +1,33 @@
+tests/test_index_embed.py
+  s_be14d56078e8d2::t_3a90d074e1b225 227
+  s_be14d56078e8d2::t_4519d5a5178514 244
+  s_be14d56078e8d2::t_8dc8630ad43b49 589
+README.md
+  s_be14d56078e8d2::t_d5d2f33bcae306 46
+STATUS.md
+  s_be14d56078e8d2::t_b8ddea0a7bd1ae 33
+src/codegrasp/index.py
+  s_be14d56078e8d2::t_1f26b4d4187c56 33-34,38
+  s_be14d56078e8d2::t_65fe4d9602dfde 119
+  s_be14d56078e8d2::t_e778bb60818237 39-40
+docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md
+  s_be14d56078e8d2::t_fa5a2e5bf1c98f 80,214
+docs/plans/2026-09-28-002-feat-ep-04-search-plan.md
+  s_be14d56078e8d2::t_02b935a37a24a1 135,575
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "99a0bc817c2fb6c80f6849099cc3c73f41d2c294",
+  "prompts": {},
+  "sessions": {
+    "s_be14d56078e8d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a017ee4-da61-4a96-9a80-843bb0f41e07",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
