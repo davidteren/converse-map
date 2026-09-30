@@ -1,0 +1,27 @@
+docs/plans/INDEX-phase-1.md
+  s_be14d56078e8d2::t_707be5eed6b5c3 159
+src/codegrasp/index.py
+  s_be14d56078e8d2::t_53b9f29d1c4775 12,91,120-132
+src/codegrasp/store.py
+  s_be14d56078e8d2::t_8c0f3d0e0a5b42 93
+tests/test_index.py
+  s_be14d56078e8d2::t_b798e563bada1e 350
+tests/test_index_embed.py
+  s_be14d56078e8d2::t_36b3dd9fce7753 3-4,451-484
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "dba8c1893dbd529fe93afdeec316123cdf03e8ad",
+  "prompts": {},
+  "sessions": {
+    "s_be14d56078e8d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a017ee4-da61-4a96-9a80-843bb0f41e07",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
