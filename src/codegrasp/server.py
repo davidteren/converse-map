@@ -5,6 +5,7 @@ Each tool calls the same core as its command and returns that JSON as one text b
 
 import json
 import os
+import sqlite3
 import sys
 
 from mcp.server.mcpserver import MCPServer
@@ -42,13 +43,18 @@ def _result(payload: dict, *, is_error: bool = False) -> CallToolResult:
 
 
 def _from_core(fn):
-    """Run a core call. Exit 1 and exit 2 become a tool error that keeps the core message."""
+    """Run a core call. Exit 1 and exit 2 become a tool error that keeps the core message.
+
+    OSError and sqlite3.Error are bad setup, the same as the command. The tool keeps that text.
+    """
     try:
         return fn()
     except CodegraspError as error:
         if error.exit_code in (1, 2):
             raise ToolError(error.message) from None
         raise
+    except (OSError, sqlite3.Error) as error:
+        raise ToolError(str(error)) from None
 
 
 def build_server(repo: str | None, unresolved: str | None = None) -> MCPServer:

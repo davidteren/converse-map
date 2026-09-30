@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -343,6 +344,22 @@ async def test_the_index_tool_names_a_rebuild_when_the_key_is_missing(capsys, sa
     message = tool_message(result, "index")
     assert "codegrasp index --rebuild" in message
     assert "OPENROUTER_API_KEY" not in message
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "error",
+    [PermissionError("read-only file system"), sqlite3.OperationalError("disk I/O error")],
+)
+async def test_a_setup_error_keeps_its_message(sample_repo, monkeypatch, error):
+    def fail(_repo):
+        raise error
+
+    monkeypatch.setattr(index, "status", fail)
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("status", {})
+    assert result.is_error is True
+    assert tool_message(result, "status") == str(error)
 
 
 @pytest.mark.anyio
