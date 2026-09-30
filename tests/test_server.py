@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 import shutil
-import sqlite3
 import subprocess
 import sys
 import threading
@@ -16,7 +15,7 @@ from mcp import Client, StdioServerParameters
 
 from codegrasp import CodegraspError, cli, embed, index, search, server, store, walk
 from conftest import failing, git, http_error
-from test_index import index_json, run_cli, status_json
+from test_index import db, index_json, run_cli, status_json
 
 HERE = Path(__file__).parent
 
@@ -250,6 +249,8 @@ async def test_the_tool_list_states_what_each_tool_does(sample_repo):
     assert search_tool.annotations.open_world_hint is True
     assert "repo" not in search_tool.input_schema["properties"]
     assert "defaults to 8" in search_tool.description and "1 to 50" in search_tool.description
+    assert "OpenRouter" in search_tool.description and "keyword hits still come back" in search_tool.description
+    assert "needs a rebuild" in index_tool.description and "indexing" in index_tool.description
     assert index_tool.annotations.read_only_hint is False
     assert index_tool.annotations.destructive_hint is False
     assert index_tool.annotations.idempotent_hint is True
@@ -329,6 +330,19 @@ async def test_the_index_tool_refuses_a_first_build(sample_repo, fake_openrouter
     assert result.is_error is True
     assert tool_message(result, "index") == index.MISSING
     assert not (sample_repo / ".codegrasp").exists()
+
+
+@pytest.mark.anyio
+async def test_the_index_tool_names_a_rebuild_when_the_key_is_missing(capsys, sample_repo, fake_openrouter, monkeypatch):
+    index_json(capsys, sample_repo)
+    plant_model(sample_repo)
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("index", {})
+    assert result.is_error is True
+    message = tool_message(result, "index")
+    assert "codegrasp index --rebuild" in message
+    assert "OPENROUTER_API_KEY" not in message
 
 
 @pytest.mark.anyio
@@ -440,10 +454,8 @@ async def test_search_against_another_model_names_the_rebuild(capsys, sample_rep
 
 
 def plant_model(repo):
-    conn = sqlite3.connect(repo / ".codegrasp/index.sqlite")
-    conn.execute("UPDATE meta SET value = 'openai/text-embedding-3-small' WHERE key = 'model'")
-    conn.commit()
-    conn.close()
+    with db(repo) as conn:
+        conn.execute("UPDATE meta SET value = 'openai/text-embedding-3-small' WHERE key = 'model'")
 
 
 def build_server(repo):

@@ -90,6 +90,8 @@ def build_server(repo: str | None, unresolved: str | None = None) -> MCPServer:
     @server.tool(
         description="Find the places that answer a question. Each hit has a path, a line range, and a snippet, "
         "and each lens has a status. It never updates the index. "
+        "The vector lens sends the question, and only the question, to OpenRouter, and needs OPENROUTER_API_KEY. "
+        "Without the key, or when the vector length does not match the index, keyword hits still come back. "
         f"The limit defaults to {search_core.LIMIT} and allows 1 to {search_core.MAX_LIMIT}.",
         annotations=_SEARCH,
     )
@@ -101,7 +103,10 @@ def build_server(repo: str | None, unresolved: str | None = None) -> MCPServer:
     @server.tool(
         description="Refresh an index that already exists. It sends changed chunks to the paid embedding API. "
         "It refuses a first build, and it has no rebuild switch: a person runs `codegrasp index` "
-        "or `codegrasp index --rebuild` in a terminal.",
+        "or `codegrasp index --rebuild` in a terminal. "
+        "When the index needs a rebuild, this tool says so and does not start, even if the key is missing. "
+        "A refresh can outlast the client's wait. Call status afterward. "
+        "Status says indexing while a run holds the lock.",
         annotations=_INDEX,
     )
     def index() -> CallToolResult:
@@ -109,6 +114,9 @@ def build_server(repo: str | None, unresolved: str | None = None) -> MCPServer:
         report = _from_core(lambda: index_core.status(root))
         if report["state"] == "missing":
             raise ToolError(index_core.MISSING)
+        # The tool cannot rebuild. Say so before the key check, which would hide this reason.
+        if report["state"] == "needs_rebuild":
+            raise ToolError(report["reason"])
         return _result(_from_core(lambda: index_core.run(root)))
 
     return server
