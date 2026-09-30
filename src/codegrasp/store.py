@@ -7,6 +7,7 @@ there are no migrations.
 """
 
 import fcntl
+import os
 import sqlite3
 import stat
 import struct
@@ -91,6 +92,16 @@ def new_log(root: Path) -> Iterator[IO[str] | None]:
         if log is not None:
             with suppress(OSError):
                 log.close()
+
+
+def names_log(root: Path, log: IO[str] | None) -> bool:
+    """True while the log path still is this open log, so a message may name the path. A log moved or
+    replaced during the run keeps its lines, but the path no longer shows them."""
+    if log is None:
+        return False
+    with suppress(OSError):
+        return os.path.samestat(os.fstat(log.fileno()), os.lstat(log_path(root)))
+    return False
 
 
 def write_log(log: IO[str] | None, text: str) -> bool:

@@ -2,7 +2,7 @@
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
 **What we finished:** The missing-key message keeps the key in the environment for a terminal and an agent, and a stopped index run names its log (issues #18 and #20).
-**What you do next:** Say "open pr" for branch `fix/no-key-message-and-run-log`, then merge it before the agent connection (EP-05, F-11).
+**What you do next:** Review pull request #21, answer issue #22, then merge #21 before the agent connection (EP-05, F-11).
 
 ## Board
 
@@ -38,7 +38,7 @@ After `feat/ep-05-mcp-server` merges `main`, its parity test `test_an_index_that
 
 ## Open questions for David
 
-- The run log keeps only the latest run. A run that is refused after it takes the lock (for example, the index needs a rebuild) replaces the log that the previous stop message named, so its progress detail is gone. Keep one earlier log too (for example `previous-run.log`), or make the log only once the run is accepted?
+- Issue #22: the run log keeps only the latest run, and a run replaces it as soon as it takes the lock. A retry that is refused after the lock (for example, the index needs a rebuild) replaces the log that the previous stop message named. Start the log only once the run is accepted, keep one earlier log, or keep it as it is?
 
 
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.

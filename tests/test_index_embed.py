@@ -618,3 +618,19 @@ def test_a_linked_log_locks_nothing_out_and_its_target_stays(capsys, sample_repo
     assert run_cli(capsys, "search", "invoice total", "--repo", str(sample_repo))[0] == 0
     assert index_json(capsys, sample_repo)["stopped_early"] is None
     assert kept.read_text() == "keep" and not log.is_symlink() and " finished\n" in log.read_text()
+
+
+def test_a_log_moved_during_the_run_is_not_named_at_its_old_path(capsys, sample_repo, fake_openrouter):
+    # The run keeps writing to its open file; the message names the path only while the path is that file.
+    log = store.log_path(walk.repo_root(str(sample_repo)))
+    saved = log.with_name("saved.log")
+
+    def move_then_fail(reply):
+        if not saved.exists():
+            log.rename(saved)
+        raise http_error(503, "No instances available")
+
+    fake_openrouter.every = move_then_fail
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 1 and "the log of this run" not in err
+    assert "stopped with exit 1: stopped after 0 of" in saved.read_text()  # the run's log went where it was moved

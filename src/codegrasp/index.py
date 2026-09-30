@@ -111,7 +111,8 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
                 conn.close()
         except CodegraspError as error:
             ended = store.write_log(log_file, _ending(f"stopped with exit {error.exit_code}: {error.message}", error.report))
-            if error.report is not None and ended:  # the run did work, and its log says how it ended
+            # The run did work, its log says how it ended, and the path still shows that log.
+            if error.report is not None and ended and store.names_log(root, log_file):
                 error.message = f"{error.message}; the log of this run is at {store.log_path(root)}"
                 error.args = (error.message,)
             raise
