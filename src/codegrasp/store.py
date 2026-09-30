@@ -23,6 +23,7 @@ SCHEMA_VERSION = 2
 FOLDER = ".codegrasp"
 DB_NAME = "index.sqlite"
 LOCK_NAME = "index.lock"
+LOG_NAME = "last-run.log"  # the log of the last index run; each run replaces it
 REBUILD = "run `codegrasp index --rebuild`"
 BUSY = (
     "an index run is still going in this repo (it may be an earlier call that timed out); "
@@ -64,6 +65,10 @@ NO_FTS5 = (
 
 def folder(root: Path) -> Path:
     return root / FOLDER
+
+
+def log_path(root: Path) -> Path:
+    return folder(root) / LOG_NAME
 
 
 def db_path(root: Path) -> Path:

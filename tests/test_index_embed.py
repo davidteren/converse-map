@@ -8,7 +8,7 @@ import pytest
 
 from codegrasp import chunk, embed, index, store, walk
 from conftest import failing, git, http_error
-from test_index import db, ids_by_path, index_json, run_cli, status_json
+from test_index import db, ids_by_path, index_json, log_note, run_cli, status_json
 
 
 def test_with_no_key_index_creates_nothing(capsys, sample_repo):
@@ -97,7 +97,7 @@ def test_a_failed_request_keeps_the_finished_files_and_the_next_run_resumes(caps
     finished = finished_files(sample_repo, fake_openrouter.requests[:2])
     assert stored_paths(sample_repo) == finished  # the rest keep no rows
     reason = f"stopped after {len(finished)} of {changed} changed files: HTTP 503 from OpenRouter after 5 attempts (No instances available)"
-    assert err.splitlines()[-1] == f"codegrasp: {reason}; run `codegrasp index` again to resume"
+    assert err.splitlines()[-1] == f"codegrasp: {reason}; run `codegrasp index` again to resume" + log_note(sample_repo)
     stopped = json.loads(out)
     assert stopped["stopped_early"] == reason
     # Two requests of 5 texts went through; the fake bills 10 tokens and 1e-6 dollars a text.
@@ -165,7 +165,7 @@ def test_a_key_rejected_in_the_middle_of_a_run_keeps_the_finished_files(capsys, 
         f"with 5 chunks embedded, 50 tokens, and a cost of $0.000005: {cause}"
     )
     assert code == 2
-    assert err.splitlines()[-1] == f"codegrasp: {detail}; then run `codegrasp index` again to resume"
+    assert err.splitlines()[-1] == f"codegrasp: {detail}; then run `codegrasp index` again to resume" + log_note(sample_repo)
     stopped = json.loads(out)  # this exit 2 already did work, so --json prints the partial summary
     assert stopped["stopped_early"] == detail
     assert (stopped["chunks_embedded"], stopped["tokens"]) == (5, 50) and stopped["cost_usd"] == pytest.approx(5e-6)
@@ -231,7 +231,7 @@ def test_a_stop_before_embedding_says_that_no_changed_file_was_stored(capsys, sa
     assert code == 1 and fake_openrouter.requests == []
     assert err.splitlines()[-1] == (
         f"codegrasp: index stopped: OperationalError: disk I/O error; {seen} of {seen} files checked, "
-        "and no file was embedded yet; run `codegrasp index` again to resume"
+        "and no file was embedded yet; run `codegrasp index` again to resume" + log_note(sample_repo)
     )
 
 
@@ -293,7 +293,7 @@ def test_a_model_that_starts_returning_another_vector_length_needs_a_rebuild(cap
     message = err.splitlines()[-1].removeprefix("codegrasp: ")
     assert code == 2 and message.startswith("the run stopped partway,")
     assert "vectors of length 32, and this index holds vectors of length 64" in message
-    assert json.loads(out)["stopped_early"] == message
+    assert json.loads(out)["stopped_early"] + log_note(sample_repo) == message  # the message also names the log
     report = status_json(capsys, sample_repo)
     assert report["state"] == "needs_rebuild" and not any(lens["available"] for lens in report["lenses"])
     assert report["reason"].startswith("the last index run found that the embedding model returned vectors of length 32, ")
@@ -363,3 +363,70 @@ def test_a_file_that_one_request_finished_is_stored_when_the_next_request_fails(
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     finished = finished_files(sample_repo, fake_openrouter.requests[:1])
     assert code == 1 and finished and stored_paths(sample_repo) == finished
+
+
+def run_log(repo) -> str:
+    return store.log_path(walk.repo_root(str(repo))).read_text()
+
+
+def logged_report(text: str) -> dict:
+    """The report at the end of a run log."""
+    return json.loads(text[text.index("\n{") + 1 :])
+
+
+def test_a_run_that_stops_after_it_did_work_names_its_log(capsys, sample_repo, fake_openrouter, monkeypatch):
+    monkeypatch.setenv(embed.KEY, "sk-or-sentinel-7777")
+    monkeypatch.setattr(embed, "BATCH", 5)
+    fake_openrouter.on[1] = lambda reply: reply
+    fake_openrouter.every = failing(lambda: http_error(401, "User not found"))
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
+    assert code == 2 and err.splitlines()[-1].endswith(log_note(sample_repo))
+    text = run_log(sample_repo)
+    assert "embedded 5 of" in text and "stopped with exit 2: the run stopped partway" in text
+    assert logged_report(text) == json.loads(out)  # the partial summary, spend included
+    assert "sk-or-sentinel-7777" not in text
+
+
+def test_every_run_writes_its_log_and_a_finished_run_does_not_mention_it(capsys, sample_repo, fake_openrouter):
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
+    text = run_log(sample_repo)
+    assert code == 0 and "last-run.log" not in out + err
+    assert text.splitlines()[0].endswith(f"codegrasp index {walk.repo_root(str(sample_repo))}")
+    assert " finished\n" in text and logged_report(text) == json.loads(out)
+
+
+def test_a_run_that_did_no_work_does_not_point_at_a_log(capsys, sample_repo, fake_openrouter, monkeypatch):
+    monkeypatch.setattr(embed, "BATCH", 5)
+    fake_openrouter.on[1] = lambda reply: reply
+    fake_openrouter.every = shorter
+    run_cli(capsys, "index", "--repo", str(sample_repo))  # a length change: the index needs a rebuild
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and "the log of this run" not in err  # refused before any work
+    assert "stopped with exit 2: the last index run found that" in run_log(sample_repo)
+
+
+def test_a_run_that_waits_for_the_lock_leaves_the_last_log_alone(capsys, sample_repo, fake_openrouter):
+    index_json(capsys, sample_repo)
+    before = run_log(sample_repo)
+    with store.run_lock(sample_repo):
+        code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 2 and run_log(sample_repo) == before
+
+
+def test_a_run_cut_short_by_ctrl_c_says_so_in_its_log(capsys, sample_repo, fake_openrouter, monkeypatch):
+    monkeypatch.setattr(embed, "BATCH", 5)
+    fake_openrouter.on[1] = lambda reply: reply
+    fake_openrouter.every = failing(KeyboardInterrupt)
+    with pytest.raises(KeyboardInterrupt):
+        run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert run_log(sample_repo).rstrip().endswith(" stopped: KeyboardInterrupt")
+
+
+def test_the_error_that_names_the_log_reads_the_same_as_text(sample_repo, fake_openrouter, monkeypatch):
+    # The command prints `message`; another caller may print the error itself.
+    monkeypatch.setattr(embed, "BATCH", 5)
+    fake_openrouter.on[1] = lambda reply: reply
+    fake_openrouter.every = failing(lambda: http_error(401, "User not found"))
+    with pytest.raises(embed.KeyRejected) as caught:
+        index.run(str(sample_repo))
+    assert str(caught.value) == caught.value.message and caught.value.message.endswith(log_note(sample_repo))

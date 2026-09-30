@@ -115,7 +115,7 @@ Every plan follows these. A plan may add detail. It may not contradict them with
   ],
   "lenses": [
     {"name": "keyword", "status": "answered"},
-    {"name": "vector", "status": "skipped", "reason": "OPENROUTER_API_KEY is not set in the environment that started CodeGrasp; set it in the shell that starts the client, then restart the client"}
+    {"name": "vector", "status": "skipped", "reason": "OPENROUTER_API_KEY is not set in the environment that started CodeGrasp; set it in your shell and run the command again, or set it in the agent's MCP server settings and restart the agent"}
   ]
 }
 ```
@@ -154,8 +154,9 @@ Every command prints plain text by default, with no color and no layout that dep
 | 2 | Bad use or bad setup. Nothing ran, or the only lens cannot run. An index run that already did work still uses this code when the key is rejected or the vector length changes. The message then says what that run spent. | Not a git repo. No index yet. A model mismatch. No key for `index`. No ripgrep for `exact`. No language server for `symbol`. A limit out of range. |
 
 - `status` exits 0 in every state. "No index yet" is a state it reports. Bad setup (a folder outside a git repo, a `.codegrasp` that is a link, an index file it cannot open) is not a state, and it exits 2 as for any command.
-- On exit 2 the message goes to stderr, and stdout stays empty. Two `index` stops are different, because the run has already done work: a key that OpenRouter rejects during the run, and a model that starts to return vectors of another length. The message then says the run stopped partway, and it names the changed files finished, the chunks embedded, the tokens, and the cost. With `--json`, stdout holds the partial summary. A parser still reads the last stderr line as the message.
-- On exit 1, a lens command still prints its result, so the failed lens and its reason are visible. `index` writes the reason and how far it got to stderr, and with `--json` it also prints the partial summary on stdout.
+- On exit 2 the message goes to stderr, and stdout stays empty. Two `index` stops are different, because the run has already done work: a key that OpenRouter rejects during the run, and a model that starts to return vectors of another length. The message then says the run stopped partway, and it names the changed files finished, the chunks embedded, the tokens, and the cost. It ends with `; the log of this run is at <path>`. With `--json`, stdout holds the partial summary. A parser still reads the last stderr line as the message.
+- On exit 1, a lens command still prints its result, so the failed lens and its reason are visible. `index` writes the reason and how far it got to stderr, and with `--json` it also prints the partial summary on stdout. The `index` message ends with `; the log of this run is at <path>`.
+- `index` writes `.codegrasp/last-run.log` once it holds the run lock: the command and the repo, each progress line with a UTC time, how the run ended, and the run's report as JSON. Each run replaces the file, and a run that finds another run going leaves it alone. It never holds the key: an unexpected error is logged by its type only. `search` and `status` never write it.
 - Messages name the next step for a person, because an agent often cannot act on them. For example: "no index yet: a person builds the first index in a terminal with `codegrasp index` (it sends this repo's code to OpenRouter)".
 - Over MCP, where the command would exit 2, the tool raises a tool error. Its text contains the command's message word for word. The SDK adds "Error executing tool <name>: " and the CLI adds "codegrasp: ", so tests compare the message without those prefixes.
 - Over MCP, where a lens command would exit 1, the tool returns the full result marked as an error (`isError` true), so the hits and the lens reasons stay visible.

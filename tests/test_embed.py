@@ -181,6 +181,7 @@ def test_no_key_is_bad_setup_with_the_shared_wording():
     with pytest.raises(CodegraspError) as error:
         embed.Client()
     assert error.value.exit_code == 2 and error.value.message == embed.NO_KEY
+    assert "your shell" in embed.NO_KEY and "MCP" in embed.NO_KEY  # a terminal user and an agent's server
 
 
 def test_without_the_fake_the_call_meets_the_network_guard(monkeypatch):

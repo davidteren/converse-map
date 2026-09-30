@@ -507,7 +507,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 - On exit 1, the reason and how far the run got go to stderr, for example "stopped after 40 of 120 changed files: HTTP 503 from OpenRouter after 5 attempts; run `codegrasp index` again to resume". The error type carries the counts, so EP-05 can reuse the same text. With `--json`, stdout also holds the partial summary. An exit-2 stop after work has started uses the same partial summary, and its message says the run stopped partway and what it spent.
 - The summary keeps EP-03's report fields and names, counts only, and adds `chunks_embedded`, `tokens`, and `cost_usd`. When the API reports no cost, the text says "unknown" and the JSON holds null. The same holds for tokens.
 - Before the first request, the command prints to stderr how many chunks it will embed. Progress also goes to stderr, one line per request. stdout holds only the summary.
-- The no-key message uses the INDEX wording: "OPENROUTER_API_KEY is not set in the environment that started CodeGrasp; set it in the shell that starts the client, then restart the client".
+- The no-key message uses the INDEX wording: "OPENROUTER_API_KEY is not set in the environment that started CodeGrasp; set it in your shell and run the command again, or set it in the agent's MCP server settings and restart the agent".
 - README, in this commit: "First index" says `index` needs the key, a first build of Miela costs cents, and the summary shows the real cost. "Commands and exit codes" says a model change needs `--rebuild`.
 
 **Test scenarios.** In `tests/test_index_embed.py`, with the `fake_openrouter` fixture unless a scenario has no key.

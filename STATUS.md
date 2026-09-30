@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** Search keeps keyword hits when the vector length changes, and a stopped index run says what it spent (issues #17 to #20).
-**What you do next:** Merge pull request #16, then start the agent connection (EP-05, F-11).
+**What we finished:** The missing-key message now suits a terminal and an agent, and a stopped index run names its log file (issues #18 and #20).
+**What you do next:** Say "open pr" for branch `fix/no-key-message-and-run-log`, then merge it before the agent connection (EP-05, F-11).
 
 ## Board
 
@@ -24,6 +24,13 @@ Do not invent a second set of labels in chat.
 - Issue #18: keep the missing-key message that says to restart the client. Refine the wording later if a terminal user needs it.
 - Issue #19: when search meets a new vector length first, only the vector lens fails. Keyword hits stay. `status` stays `ready` until an index run meets the change.
 - Issue #20: when an index run stops partway on exit 2, the message says so and names what the run spent. With `--json`, the partial summary prints.
+
+## Decisions on 2026-09-30
+
+These replace the 2026-09-29 decisions on issues #18 and #20.
+
+- Issue #18: David asked for a recommendation. The missing-key message now suits both readers: "set it in your shell and run the command again, or set it in the agent's MCP server settings and restart the agent".
+- Issue #20: every index run writes `.codegrasp/last-run.log`. A run that stops after it did work names that log at the end of its message, so debugging can start there.
 
 ## Open questions for David
 

@@ -16,6 +16,11 @@ def openrouter(fake_openrouter):
     return fake_openrouter
 
 
+def log_note(repo) -> str:
+    """How the message of a run that stopped after it did work ends: it names the run's log."""
+    return f"; the log of this run is at {store.log_path(walk.repo_root(str(repo)))}"
+
+
 def run_cli(capsys, *args):
     code = cli.main(list(args))
     captured = capsys.readouterr()
@@ -141,7 +146,7 @@ def test_a_run_that_stops_early_exits_1_leaves_incomplete_and_resumes(capsys, sa
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
     assert code == 1
     reason = f"stopped after 1 of {changed} changed files: OSError: [Errno 28] No space left on device"
-    assert err.splitlines()[-1] == f"codegrasp: {reason}; run `codegrasp index` again to resume"
+    assert err.splitlines()[-1] == f"codegrasp: {reason}; run `codegrasp index` again to resume" + log_note(sample_repo)
     report = json.loads(out)
     assert report["stopped_early"] == reason
     assert report["files"]["new"] == 1

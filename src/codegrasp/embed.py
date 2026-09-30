@@ -20,8 +20,8 @@ URL = "https://openrouter.ai/api/v1/embeddings"
 MODEL = "voyageai/voyage-code-4"
 KEY = "OPENROUTER_API_KEY"
 NO_KEY = (
-    f"{KEY} is not set in the environment that started CodeGrasp; "
-    "set it in the shell that starts the client, then restart the client"
+    f"{KEY} is not set in the environment that started CodeGrasp; set it in your shell and run the command "
+    "again, or set it in the agent's MCP server settings and restart the agent"
 )
 BAD_KEY = (
     f"{KEY} holds a space, a line break, or another character that a request header cannot carry; "

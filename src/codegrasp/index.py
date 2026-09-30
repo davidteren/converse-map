@@ -5,6 +5,7 @@ tools will return them as they are.
 """
 
 import contextlib
+import json
 import os
 import shlex
 import sqlite3
@@ -83,16 +84,42 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
         except (embed.KeyRejected, embed.CallFailed, embed.TimedOut) as error:
             raise CodegraspError(f"the rebuild stopped before it deleted anything: {error.message}") from None
     store.ensure_folder(root)
-    with store.run_lock(root):
-        # List again under the lock: a run that held it first may have indexed new files.
-        paths = walk.list_files(root)
-        if rebuild:
-            store.delete_index(root)
-        conn = store.connect(root)
+    # The log opens only under the lock, so a run that finds another run going leaves its log alone.
+    with store.run_lock(root), open(store.log_path(root), "w", encoding="utf-8") as log:
+
+        def logged(line: str) -> None:
+            progress(line)
+            print(_now(), line, file=log, flush=True)
+
+        print(_now(), f"codegrasp index{' --rebuild' if rebuild else ''}", root, file=log, flush=True)
         try:
-            return _Run(conn, root, client, progress, started).run(paths)
-        finally:
-            conn.close()
+            # List again under the lock: a run that held it first may have indexed new files.
+            paths = walk.list_files(root)
+            if rebuild:
+                store.delete_index(root)
+            conn = store.connect(root)
+            try:
+                report = _Run(conn, root, client, logged, started).run(paths)
+            finally:
+                conn.close()
+        except CodegraspError as error:
+            if error.report is not None:  # the run did work, so its message points at the log
+                error.message = f"{error.message}; the log of this run is at {store.log_path(root)}"
+                error.args = (error.message,)
+            _end_log(log, f"stopped with exit {error.exit_code}: {error.message}", error.report)
+            raise
+        except BaseException as error:  # Ctrl-C or a bug: the type only, since the text could hold anything
+            _end_log(log, f"stopped: {type(error).__name__}", None)
+            raise
+        _end_log(log, "finished", report)
+        return report
+
+
+def _end_log(log, outcome: str, report: dict | None) -> None:
+    """How the run ended, then its report."""
+    print(_now(), outcome, file=log)
+    if report is not None:
+        print(json.dumps(report, indent=2), file=log)
 
 
 class _Run:
