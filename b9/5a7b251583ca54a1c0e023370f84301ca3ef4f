@@ -1,0 +1,37 @@
+README.md
+  s_be14d56078e8d2::t_773f0b5b000729 46
+STATUS.md
+  s_b4f68847723ac1::t_ba3af91d84b94d 5,41
+docs/plans/INDEX-phase-1.md
+  s_be14d56078e8d2::t_d0e14f84bf0182 159
+src/codegrasp/index.py
+  s_be14d56078e8d2::t_77afa48bb9a59a 114-115
+src/codegrasp/store.py
+  s_be14d56078e8d2::t_85ed4d94862747 10,97-106
+tests/test_index_embed.py
+  s_be14d56078e8d2::t_3ea6fa38d444e5 621-636
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "b95a7b251583ca54a1c0e023370f84301ca3ef4f",
+  "prompts": {},
+  "sessions": {
+    "s_b4f68847723ac1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "61be7356-0108-4ad5-ad31-664d76f3a8c8",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    },
+    "s_be14d56078e8d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a017ee4-da61-4a96-9a80-843bb0f41e07",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
