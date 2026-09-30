@@ -178,7 +178,7 @@ def test_a_key_rejected_in_the_middle_of_a_run_keeps_the_finished_files(capsys, 
     assert report["state"] == "incomplete"
     log = store.log_path(walk.repo_root(str(sample_repo)))
     assert report["reason"] == (
-        f"the last index run stopped early ({cause}); run `codegrasp index` to finish it; the latest run log is at {log}"
+        f"an index run stopped early ({cause}); run `codegrasp index` to finish it; the latest run log is at {log}"
     )
     fake_openrouter.every = None
     index_json(capsys, sample_repo)  # a good key finishes the run
@@ -552,7 +552,8 @@ def test_status_names_the_latest_run_log_while_it_is_there(capsys, sample_repo, 
     assert report["state"] == "incomplete" and report["reason"].endswith(f"; the latest run log is at {log}")
     log.unlink()
     log.mkdir()  # not a log: status names none
-    assert "run log" not in status_json(capsys, sample_repo)["reason"]
+    reason = status_json(capsys, sample_repo)["reason"]
+    assert "run log" not in reason and "HTTP 503 from OpenRouter" in reason  # the cause stays
 
 
 def test_a_later_run_that_stops_before_it_clears_the_cause_has_the_latest_log(capsys, sample_repo, fake_openrouter, monkeypatch):

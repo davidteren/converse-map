@@ -31,7 +31,8 @@ def incomplete(cause: str | None, log: Path | None) -> str:
     The log is the latest run's, which is not always the run whose cause is shown: a later run can stop before
     it clears that cause. The log's first line says which run it is.
     """
-    reason = f"the last index run stopped early ({cause}); run `codegrasp index` to finish it" if cause else INCOMPLETE
+    # "an index run": the latest run can stop before it clears the cause of an earlier one.
+    reason = f"an index run stopped early ({cause}); run `codegrasp index` to finish it" if cause else INCOMPLETE
     return f"{reason}; the latest run log is at {log}" if log else reason
 
 

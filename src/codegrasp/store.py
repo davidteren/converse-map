@@ -1,7 +1,7 @@
 """The SQLite index under `.codegrasp/`: open it, lock it, and write one file at a time.
 
-This module does the SQLite work and owns every file in `.codegrasp/`: the index, the
-run lock, and the run log. `index.py` walks, reads, chunks, and calls it.
+This module does the SQLite work and owns every file in `.codegrasp/`: the index, its
+`.gitignore`, the run lock, and the run log. `index.py` walks, reads, chunks, and calls it.
 The index is a cache: a schema change needs `codegrasp index --rebuild`, and
 there are no migrations.
 """
@@ -24,7 +24,7 @@ SCHEMA_VERSION = 2
 FOLDER = ".codegrasp"
 DB_NAME = "index.sqlite"
 LOCK_NAME = "index.lock"
-LOG_NAME = "last-run.log"  # the log of the last index run; each run replaces it
+LOG_NAME = "last-run.log"  # the log of the latest index run; each run that takes the lock replaces it
 REBUILD = "run `codegrasp index --rebuild`"
 BUSY = (
     "an index run is still going in this repo (it may be an earlier call that timed out); "
