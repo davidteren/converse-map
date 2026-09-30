@@ -1,0 +1,21 @@
+README.md
+  s_be14d56078e8d2::t_0dae19a95bf3f0 46
+docs/intent-engineering/20260930-192625-review-fix-no-key-message-and-run-log.md
+  s_be14d56078e8d2::t_8728ec44c91931 1-64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "17d392ff76d7ccf2cb1aa802af061a13aef1dbb7",
+  "prompts": {},
+  "sessions": {
+    "s_be14d56078e8d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a017ee4-da61-4a96-9a80-843bb0f41e07",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
