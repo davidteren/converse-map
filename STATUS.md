@@ -38,6 +38,8 @@ After `feat/ep-05-mcp-server` merges `main`, its parity test `test_an_index_that
 
 ## Open questions for David
 
+- The run log keeps only the latest run. A run that is refused after it takes the lock (for example, the index needs a rebuild) replaces the log that the previous stop message named, so its progress detail is gone. Keep one earlier log too (for example `previous-run.log`), or make the log only once the run is accepted?
+
 
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
 - Issue #12 is still a design call.
