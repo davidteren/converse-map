@@ -1,0 +1,23 @@
+README.md
+  s_57bf3910bbe9fc::t_bc588637e6cfd8 78,80,102,108,110-114
+docs/plans/INDEX-phase-1.md
+  s_57bf3910bbe9fc::t_349996dc48bc42 23
+src/codegrasp/server.py
+  s_57bf3910bbe9fc::t_fe84522bc8413d 93-94,106-109,117-119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "d0d95240387be5d657daaf64bfd5aab5731a2ebe",
+  "prompts": {},
+  "sessions": {
+    "s_57bf3910bbe9fc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2791bbe5-eff2-4faf-8f00-083974298a94",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
