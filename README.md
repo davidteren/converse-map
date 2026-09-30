@@ -72,7 +72,7 @@ Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad u
 
 ## Use from an agent
 
-An agent calls CodeGrasp through the local MCP server. The server has three tools, `index`, `search`, and `status`. Each one returns the same JSON as its command.
+An agent calls CodeGrasp through the local MCP server. The server has three tools, `index`, `search`, and `status`. Each one returns the same JSON as its command when the command finishes. When `index` stops partway, the tool returns the command's error sentence. That sentence says how far the run got and that the next run resumes. With `--json`, the command also prints the partial summary. The tool does not print that summary again.
 
 1. Install the command, as in the Install section.
 2. Build the first index in a terminal with `codegrasp index`. The `index` tool will not do that first build, because a first build sends the repo's code to OpenRouter. When the index needs a rebuild, the `index` tool says so and does not start, even when the key is missing. A person runs `codegrasp index --rebuild` in a terminal.
