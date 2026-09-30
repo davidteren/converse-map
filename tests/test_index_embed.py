@@ -393,6 +393,9 @@ def test_every_run_writes_its_log_and_a_finished_run_does_not_mention_it(capsys,
     assert code == 0 and "last-run.log" not in out + err
     assert text.splitlines()[0].endswith(f"codegrasp index {walk.repo_root(str(sample_repo))}")
     assert " finished\n" in text and logged_report(text) == json.loads(out)
+    again = index_json(capsys, sample_repo)  # the next run replaces the log
+    text = run_log(sample_repo)
+    assert text.count(" codegrasp index ") == 1 and logged_report(text) == again
 
 
 def test_a_run_that_did_no_work_does_not_point_at_a_log(capsys, sample_repo, fake_openrouter, monkeypatch):
@@ -430,3 +433,16 @@ def test_the_error_that_names_the_log_reads_the_same_as_text(sample_repo, fake_o
     with pytest.raises(embed.KeyRejected) as caught:
         index.run(str(sample_repo))
     assert str(caught.value) == caught.value.message and caught.value.message.endswith(log_note(sample_repo))
+
+
+def test_a_log_that_cannot_be_written_does_not_change_how_a_run_ends(capsys, sample_repo, fake_openrouter, monkeypatch):
+    store.ensure_folder(walk.repo_root(str(sample_repo)))
+    store.log_path(walk.repo_root(str(sample_repo))).mkdir()  # the log path is taken by a folder
+    assert index_json(capsys, sample_repo)["stopped_early"] is None
+    monkeypatch.setattr(embed, "BATCH", 5)
+    fake_openrouter.on[len(fake_openrouter.requests) + 1] = lambda reply: reply
+    fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
+    path = sample_repo / "app/models/invoice.rb"
+    path.write_text(path.read_text() + "\n# edited\n")
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
+    assert code == 1 and "HTTP 503 from OpenRouter" in err.splitlines()[-1]  # the run's own error, not the log's

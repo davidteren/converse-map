@@ -84,14 +84,15 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
         except (embed.KeyRejected, embed.CallFailed, embed.TimedOut) as error:
             raise CodegraspError(f"the rebuild stopped before it deleted anything: {error.message}") from None
     store.ensure_folder(root)
-    # The log opens only under the lock, so a run that finds another run going leaves its log alone.
-    with store.run_lock(root), open(store.log_path(root), "w", encoding="utf-8") as log:
+    with store.run_lock(root):
+        log = store.log_path(root)
+        # Replaced only under the lock, so a run that finds another run going leaves that run's log alone.
+        _log(log, f"{_now()} codegrasp index{' --rebuild' if rebuild else ''} {root}\n", mode="w")
 
         def logged(line: str) -> None:
             progress(line)
-            print(_now(), line, file=log, flush=True)
+            _log(log, f"{_now()} {line}\n")
 
-        print(_now(), f"codegrasp index{' --rebuild' if rebuild else ''}", root, file=log, flush=True)
         try:
             # List again under the lock: a run that held it first may have indexed new files.
             paths = walk.list_files(root)
@@ -104,22 +105,26 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
                 conn.close()
         except CodegraspError as error:
             if error.report is not None:  # the run did work, so its message points at the log
-                error.message = f"{error.message}; the log of this run is at {store.log_path(root)}"
+                error.message = f"{error.message}; the log of this run is at {log}"
                 error.args = (error.message,)
-            _end_log(log, f"stopped with exit {error.exit_code}: {error.message}", error.report)
+            _log(log, _ending(f"stopped with exit {error.exit_code}: {error.message}", error.report))
             raise
         except BaseException as error:  # Ctrl-C or a bug: the type only, since the text could hold anything
-            _end_log(log, f"stopped: {type(error).__name__}", None)
+            _log(log, _ending(f"stopped: {type(error).__name__}", None))
             raise
-        _end_log(log, "finished", report)
+        _log(log, _ending("finished", report))
         return report
 
 
-def _end_log(log, outcome: str, report: dict | None) -> None:
+def _log(path: Path, text: str, mode: str = "a") -> None:
+    """Write to the run log. Best effort: a log that cannot be written never changes how a run ends."""
+    with contextlib.suppress(OSError), open(path, mode, encoding="utf-8", errors="backslashreplace") as log:
+        log.write(text)
+
+
+def _ending(outcome: str, report: dict | None) -> str:
     """How the run ended, then its report."""
-    print(_now(), outcome, file=log)
-    if report is not None:
-        print(json.dumps(report, indent=2), file=log)
+    return f"{_now()} {outcome}\n" + ("" if report is None else json.dumps(report, indent=2) + "\n")
 
 
 class _Run:
