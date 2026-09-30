@@ -1,12 +1,12 @@
 """The SQLite index under `.codegrasp/`: open it, lock it, and write one file at a time.
 
-This module does SQLite work only. `index.py` walks, reads, chunks, and calls it.
+This module does the SQLite work and owns every file in `.codegrasp/`: the index, the
+run lock, and the run log. `index.py` walks, reads, chunks, and calls it.
 The index is a cache: a schema change needs `codegrasp index --rebuild`, and
 there are no migrations.
 """
 
 import fcntl
-import os
 import sqlite3
 import stat
 import struct
@@ -76,7 +76,7 @@ def log_path(root: Path) -> Path:
 def new_log(root: Path) -> Iterator[IO[str] | None]:
     """This index run's own log, held open for the run, or None when it cannot be made. Call it under the lock.
 
-    The old log goes first, so a message never names another run's log. The new file is created, never
+    The old log goes first, so the run's own message never names another run's log. The new file is created, never
     opened: a link, a pipe, or an old log at the path is removed, not followed, and the open file keeps
     the run's lines even if the path changes during the run.
     """
@@ -84,8 +84,7 @@ def new_log(root: Path) -> Iterator[IO[str] | None]:
     log = None
     with suppress(OSError):
         path.unlink(missing_ok=True)
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
-        log = open(fd, "w", encoding="utf-8", errors="backslashreplace", buffering=1)
+        log = open(path, "x", encoding="utf-8", errors="backslashreplace", buffering=1)  # O_CREAT | O_EXCL
     try:
         yield log
     finally:

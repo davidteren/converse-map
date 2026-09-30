@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from codegrasp import chunk, embed, index, store, walk
-from conftest import failing, git, http_error
+from conftest import failing, git, http_error, make_repo
 from test_index import db, ids_by_path, index_json, log_note, run_cli, status_json
 
 
@@ -178,14 +178,15 @@ def test_a_key_rejected_in_the_middle_of_a_run_keeps_the_finished_files(capsys, 
     assert report["state"] == "incomplete"
     log = store.log_path(walk.repo_root(str(sample_repo)))
     assert report["reason"] == (
-        f"the last index run stopped early ({cause}); run `codegrasp index` to finish it; the log of that run is at {log}"
+        f"the last index run stopped early ({cause}); run `codegrasp index` to finish it; the latest run log is at {log}"
     )
     fake_openrouter.every = None
     index_json(capsys, sample_repo)  # a good key finishes the run
     assert status_json(capsys, sample_repo)["state"] == "ready"
     with db(sample_repo) as conn:  # a later run that dies without a word must not show the old cause
         conn.execute("UPDATE meta SET value = 'running' WHERE key = 'run_state'")
-    assert status_json(capsys, sample_repo)["reason"] == index.INCOMPLETE
+    latest = store.log_path(walk.repo_root(str(sample_repo)))
+    assert status_json(capsys, sample_repo)["reason"] == f"{index.INCOMPLETE}; the latest run log is at {latest}"
 
 
 @pytest.mark.parametrize(
@@ -209,6 +210,7 @@ def test_a_rebuild_whose_key_check_fails_deletes_nothing(capsys, sample_repo, fa
         err.splitlines()[-1],
     ] and err.splitlines()[-1].startswith("codegrasp: the rebuild stopped before it deleted anything: ")
     assert [len(body["input"]) for body in fake_openrouter.requests] == [1] * requests  # only the key check went out
+    assert " finished\n" in run_log(sample_repo)  # a run refused before the lock leaves the old log as it was
 
 
 def test_a_rebuild_checks_the_key_with_one_small_request_then_builds(capsys, sample_repo, fake_openrouter):
@@ -433,6 +435,8 @@ def test_a_run_cut_short_by_ctrl_c_says_so_in_its_log(capsys, sample_repo, fake_
     with pytest.raises(KeyboardInterrupt):
         run_cli(capsys, "index", "--repo", str(sample_repo))
     assert run_log(sample_repo).rstrip().endswith(" stopped: KeyboardInterrupt")
+    latest = store.log_path(walk.repo_root(str(sample_repo)))
+    assert status_json(capsys, sample_repo)["reason"] == f"{index.INCOMPLETE}; the latest run log is at {latest}"
 
 
 def test_the_error_that_names_the_log_reads_the_same_as_text(sample_repo, fake_openrouter, monkeypatch):
@@ -459,13 +463,11 @@ def test_a_log_that_cannot_be_written_does_not_change_how_a_run_ends(capsys, sam
     assert "the log of this run" not in err  # the run could not make its log, so it names none
 
 
-@pytest.mark.parametrize("with_reader", [False, True])
-def test_a_pipe_at_the_log_path_never_blocks_a_run_or_gets_the_log(capsys, sample_repo, fake_openrouter, with_reader):
+def test_a_pipe_at_the_log_path_never_blocks_a_run(capsys, sample_repo, fake_openrouter):
     root = walk.repo_root(str(sample_repo))
     store.ensure_folder(root)
-    os.mkfifo(store.log_path(root))  # opening a pipe to write waits for a reader, and the run holds the lock
-    # With a reader, the open succeeds, so only the plain-file check keeps the log out of the pipe.
-    reader = os.open(store.log_path(root), os.O_RDONLY | os.O_NONBLOCK) if with_reader else None
+    # Opening a pipe to write waits for a reader while the run holds the lock; the run removes it and makes its own file.
+    os.mkfifo(store.log_path(root))
 
     def blocked(signum, frame):
         pytest.fail("the index run blocked on the pipe at the log path")
@@ -474,13 +476,9 @@ def test_a_pipe_at_the_log_path_never_blocks_a_run_or_gets_the_log(capsys, sampl
     signal.alarm(20)
     try:
         assert index_json(capsys, sample_repo)["stopped_early"] is None
-        if reader is not None:
-            assert os.read(reader, 4096) == b""  # nothing was written into the pipe
     finally:
         signal.alarm(0)
         signal.signal(signal.SIGALRM, previous)
-        if reader is not None:
-            os.close(reader)
 
 
 @pytest.mark.parametrize("planted", ["link", "dangling link", "hard link", "pipe"])
@@ -546,16 +544,36 @@ def test_a_read_only_old_log_gives_way_to_this_runs_own(capsys, sample_repo, fak
     assert "stopped with exit 1: stopped after 0 of 1 changed files" in log.read_text()
 
 
-
-
-def test_status_names_the_log_of_a_run_that_stopped_early_while_the_log_is_there(capsys, sample_repo, fake_openrouter):
+def test_status_names_the_latest_run_log_while_it_is_there(capsys, sample_repo, fake_openrouter):
     fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
     run_cli(capsys, "index", "--repo", str(sample_repo))
     log = store.log_path(walk.repo_root(str(sample_repo)))
     report = status_json(capsys, sample_repo)
-    assert report["state"] == "incomplete" and report["reason"].endswith(f"; the log of that run is at {log}")
+    assert report["state"] == "incomplete" and report["reason"].endswith(f"; the latest run log is at {log}")
     log.unlink()
-    assert "the log of that run" not in status_json(capsys, sample_repo)["reason"]
+    log.mkdir()  # not a log: status names none
+    assert "run log" not in status_json(capsys, sample_repo)["reason"]
+
+
+def test_a_later_run_that_stops_before_it_clears_the_cause_has_the_latest_log(capsys, sample_repo, fake_openrouter, monkeypatch):
+    # The shown cause is the earlier run's, and the named log is the later run's: status says "latest", not "that run".
+    fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
+    run_cli(capsys, "index", "--repo", str(sample_repo))
+    listings = iter([walk.list_files(walk.repo_root(str(sample_repo)))])
+
+    def list_files(root):
+        try:
+            return next(listings)  # the listing before the lock
+        except StopIteration:
+            raise KeyboardInterrupt from None  # the listing under the lock, after the log is made
+
+    monkeypatch.setattr(walk, "list_files", list_files)
+    with pytest.raises(KeyboardInterrupt):
+        run_cli(capsys, "index", "--repo", str(sample_repo))
+    log = store.log_path(walk.repo_root(str(sample_repo)))
+    reason = status_json(capsys, sample_repo)["reason"]
+    assert "HTTP 503 from OpenRouter" in reason and reason.endswith(f"; the latest run log is at {log}")
+    assert log.read_text().rstrip().endswith(" stopped: KeyboardInterrupt")
 
 
 def test_a_stop_whose_ending_cannot_be_logged_names_no_log(capsys, sample_repo, fake_openrouter, monkeypatch):
@@ -565,3 +583,19 @@ def test_a_stop_whose_ending_cannot_be_logged_names_no_log(capsys, sample_repo, 
     fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 1 and "the log of this run" not in err
+
+
+def test_the_log_names_a_repo_path_with_a_space_as_one_word(capsys, tmp_path, fake_openrouter):
+    (tmp_path / "a folder").mkdir()
+    repo = make_repo(tmp_path / "a folder")
+    index_json(capsys, repo)
+    command = run_log(repo).splitlines()[0].split(" ", 1)[1]  # the time, then the command
+    assert shlex.split(command) == ["codegrasp", "index", "--repo", str(walk.repo_root(str(repo)))]
+
+
+def test_a_write_the_disk_refuses_is_swallowed():
+    class Full:
+        def write(self, text):
+            raise OSError(28, "No space left on device")
+
+    assert store.write_log(Full(), "a log line\n") is False

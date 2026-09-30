@@ -25,10 +25,14 @@ INDEXING = "an index run is in progress; wait for it to finish"
 INCOMPLETE = "the last index run stopped early; run `codegrasp index` to finish it"
 
 
-def incomplete(cause: str | None, log: Path | None = None) -> str:
-    """The `incomplete` reason, with the cause the stopped run recorded, and its log, when there are ones."""
+def incomplete(cause: str | None, log: Path | None) -> str:
+    """The `incomplete` reason, with the cause the stopped run recorded, and the latest run log, when there are ones.
+
+    The log is the latest run's, which is not always the run whose cause is shown: a later run can stop before
+    it clears that cause. The log's first line says which run it is.
+    """
     reason = f"the last index run stopped early ({cause}); run `codegrasp index` to finish it" if cause else INCOMPLETE
-    return f"{reason}; the log of that run is at {log}" if log else reason
+    return f"{reason}; the latest run log is at {log}" if log else reason
 
 
 def chunk_rules(conn: sqlite3.Connection) -> str:
@@ -86,13 +90,13 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
             raise CodegraspError(f"the rebuild stopped before it deleted anything: {error.message}") from None
     store.ensure_folder(root)
     # The log is made only under the lock, so a run that finds another run going leaves that run's log alone.
-    with store.run_lock(root), store.new_log(root) as log:
+    with store.run_lock(root), store.new_log(root) as log_file:
         command = f"codegrasp index{' --rebuild' if rebuild else ''} --repo {shlex.quote(str(root))}"
-        store.write_log(log, f"{_now()} {command}\n")
+        store.write_log(log_file, f"{_now()} {command}\n")
 
         def logged(line: str) -> None:
             progress(line)
-            store.write_log(log, f"{_now()} {line}\n")
+            store.write_log(log_file, f"{_now()} {line}\n")
 
         try:
             # List again under the lock: a run that held it first may have indexed new files.
@@ -105,15 +109,15 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
             finally:
                 conn.close()
         except CodegraspError as error:
-            ended = store.write_log(log, _ending(f"stopped with exit {error.exit_code}: {error.message}", error.report))
+            ended = store.write_log(log_file, _ending(f"stopped with exit {error.exit_code}: {error.message}", error.report))
             if error.report is not None and ended:  # the run did work, and its log says how it ended
                 error.message = f"{error.message}; the log of this run is at {store.log_path(root)}"
                 error.args = (error.message,)
             raise
         except BaseException as error:  # Ctrl-C or a bug: the type only, since the text could hold anything
-            store.write_log(log, _ending(f"stopped: {type(error).__name__}", None))
+            store.write_log(log_file, _ending(f"stopped: {type(error).__name__}", None))
             raise
-        store.write_log(log, _ending("finished", report))
+        store.write_log(log_file, _ending("finished", report))
         return report
 
 
@@ -369,10 +373,10 @@ def _status(root: Path) -> dict:
             if store.lock_held(root):  # a run started after the first probe
                 result.update(state="indexing", reason=INDEXING)
             else:
-                cause = store.get_meta(conn, "stop_cause")
                 log = store.log_path(root)  # status only looks: it never writes the log
-                # A run that recorded why it stopped wrote its log first; a run that died without a word may not have.
-                result.update(state="incomplete", reason=incomplete(cause, log if cause and log.is_file() else None))
+                result.update(
+                    state="incomplete", reason=incomplete(store.get_meta(conn, "stop_cause"), log if log.is_file() else None)
+                )
     except sqlite3.Error as error:
         problem = store.index_error(store.db_path(root), error)
         if not isinstance(problem, store.NeedsRebuild):
