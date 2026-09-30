@@ -1,0 +1,33 @@
+README.md
+  s_be14d56078e8d2::t_c0c2b0ec8ac76e 46
+STATUS.md
+  s_be14d56078e8d2::t_119c1912e7932d 32
+docs/plans/2026-09-28-002-feat-ep-04-search-plan.md
+  s_be14d56078e8d2::t_83a51380d0a115 510
+docs/plans/INDEX-phase-1.md
+  s_be14d56078e8d2::t_2afed123f1bd22 118,157-159,169
+src/codegrasp/embed.py
+  s_be14d56078e8d2::t_b960c5f409f0ff 22-23,25-26
+src/codegrasp/index.py
+  s_be14d56078e8d2::t_1adc03bb126c1e 89,91-93,110,122-124,126,128-129,133-135,139-140
+tests/test_embed.py
+  s_be14d56078e8d2::t_6e1c3776277501 184-185
+tests/test_index_embed.py
+  s_be14d56078e8d2::t_ab0e50cde4725f 153,218,401-402,485-528
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "7c8bbcd231d551ec0ac710f06eeaf9c4ec951a1c",
+  "prompts": {},
+  "sessions": {
+    "s_be14d56078e8d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a017ee4-da61-4a96-9a80-843bb0f41e07",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
