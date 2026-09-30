@@ -38,5 +38,7 @@ After `feat/ep-05-mcp-server` merges `main`, its parity test `test_an_index_that
 
 ## Open questions for David
 
+- A hard-linked or symlinked `.codegrasp/last-run.log` still makes every command refuse the folder, and the message says to delete the folder, which loses a paid index. The new log writer removes whatever is at that path and never follows it, so the refusal no longer guards a write. Keep the one rule for every file in `.codegrasp/`, or let the log be the exception?
+
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
 - Issue #12 is still a design call.
