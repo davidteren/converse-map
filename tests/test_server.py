@@ -14,7 +14,7 @@ import anyio
 import pytest
 from mcp import Client, StdioServerParameters
 
-from codegrasp import cli, embed, index, search, server, store, walk
+from codegrasp import CodegraspError, cli, embed, index, search, server, store, walk
 from conftest import failing, git, http_error
 from test_index import index_json, run_cli, status_json
 
@@ -177,7 +177,61 @@ async def test_a_server_started_outside_a_repo_names_the_folder(tmp_path):
         async with Client(child_server(cwd=tmp_path)) as client:
             result = await client.call_tool("status", {})
     assert result.is_error is True
-    assert folder in tool_message(result, "status")
+    assert tool_message(result, "status") == server._outside(folder)
+
+
+def test_a_server_started_outside_a_repo_prints_the_startup_line(tmp_path):
+    folder = os.path.realpath(tmp_path)
+    proc = subprocess.run(
+        [sys.executable, "-m", "codegrasp", "serve"],
+        input=b"",
+        capture_output=True,
+        timeout=30,
+        cwd=tmp_path,
+        check=False,
+    )
+    assert proc.returncode == 0
+    assert proc.stdout == b""
+    assert proc.stderr.splitlines() == [f"not a git repository: {folder}; the tools will return an error".encode()]
+
+
+@pytest.mark.anyio
+async def test_serve_from_a_subfolder_binds_the_git_root(sample_repo):
+    root = str(walk.repo_root(sample_repo))
+    sub = sample_repo / "app" / "models"
+    with anyio.fail_after(30):
+        async with Client(child_server(cwd=sub)) as client:
+            result = await client.call_tool("status", {})
+    assert result.is_error is False
+    parsed = json.loads(tool_text(result))
+    assert parsed["repo"] == root
+    assert parsed["state"] == "missing"
+
+
+@pytest.mark.anyio
+async def test_a_failed_resolution_keeps_its_own_message(monkeypatch):
+    message = (
+        "/Users/example is your home folder, and CodeGrasp does not index it, because it holds private "
+        "files that no deny list can name; use --repo with a folder that is its own git repo"
+    )
+    captured = {}
+
+    def fail(_path):
+        raise CodegraspError(message)
+
+    def capture(built):
+        captured["server"] = built
+
+    monkeypatch.setattr(walk, "repo_root", fail)
+    monkeypatch.setattr(server, "run_stdio", capture)
+    assert cli.main(["serve"]) == 0
+    built = captured["server"]
+    assert message in built._codegrasp_line
+    assert "not a git repository" not in built._codegrasp_line
+    async with Client(built) as client:
+        result = await client.call_tool("status", {})
+    assert result.is_error is True
+    assert tool_message(result, "status") == message
 
 
 @pytest.mark.anyio
@@ -270,6 +324,15 @@ async def test_search_is_an_error_when_no_lens_answered(capsys, sample_repo, fak
 
 @pytest.mark.anyio
 async def test_the_index_tool_refuses_a_first_build(sample_repo, fake_openrouter):
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("index", {})
+    assert result.is_error is True
+    assert tool_message(result, "index") == index.MISSING
+    assert not (sample_repo / ".codegrasp").exists()
+
+
+@pytest.mark.anyio
+async def test_the_index_tool_refuses_a_first_build_with_no_key(sample_repo):
     async with Client(build_server(str(sample_repo))) as client:
         result = await client.call_tool("index", {})
     assert result.is_error is True

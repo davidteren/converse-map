@@ -51,12 +51,22 @@ def _from_core(fn):
         raise
 
 
-def build_server(repo: str | None) -> MCPServer:
-    """A server whose tools are bound to one repo. `None` means serve started outside a git repo."""
+def build_server(repo: str | None, unresolved: str | None = None) -> MCPServer:
+    """A server whose tools are bound to one repo.
+
+    `repo` is None when serve could not resolve one. Only the plain
+    "not a git repository" failure gets the longer hint. Any other failure
+    keeps `unresolved` word for word. Callers that pass no message still get the hint.
+    """
     if repo is None:
         folder = os.path.realpath(os.getcwd())
-        problem = _outside(folder)
-        line = f"not a git repository: {folder}; the tools will return an error"
+        plain = f"not a git repository: {folder}"
+        if unresolved is None or unresolved == plain:
+            problem = _outside(folder)
+            line = f"{plain}; the tools will return an error"
+        else:
+            problem = unresolved
+            line = f"{unresolved}; the tools will return an error"
     else:
         problem = None
         line = f"serving {repo}"

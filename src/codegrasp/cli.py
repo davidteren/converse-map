@@ -125,17 +125,19 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
-    """Start the MCP server. A bad `--repo` exits 2. No `--repo` outside a git repo still starts."""
+    """Start the MCP server. A bad `--repo` exits 2. No `--repo` keeps a failed resolution and still starts."""
     from codegrasp.server import build_server, run_stdio
 
+    unresolved = None
     if args.repo is None:
         try:
             repo = str(walk.repo_root("."))
-        except CodegraspError:
+        except CodegraspError as error:
             repo = None
+            unresolved = error.message
     else:
         repo = str(walk.repo_root(args.repo))
-    run_stdio(build_server(repo))
+    run_stdio(build_server(repo, unresolved))
     return 0
 
 
@@ -199,8 +201,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="run the local MCP server for one repo",
         description="Run a local MCP server over standard input and output. "
         "Its index, search, and status tools return the same JSON as the commands. "
-        "With --repo, a folder that is not a git repo exits 2. Without --repo, outside a git repo, "
-        "the server still starts and every tool returns an error that names the folder.",
+        "With --repo, a bad folder exits 2. Without --repo, the server still starts. "
+        "A folder that is not a git repo makes every tool name that folder. "
+        "Any other failure to resolve the current folder is returned as its own message.",
         epilog="Stdout carries only the protocol. The process exits 0 when the client closes the input, "
         "and 2 when --repo is bad use.",
     )
