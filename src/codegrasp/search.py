@@ -15,7 +15,7 @@ from codegrasp import CodegraspError, chunk, embed, index, store, walk
 LIMIT, MAX_LIMIT = 8, 50  # hits cost tokens, and tokens are part of the F-21 bar
 DEPTH = 50  # candidates each lens hands to the fusion
 FUSION_K = 60  # reciprocal rank fusion (Cormack, Clarke, and Buettcher, SIGIR 2009)
-# A Markdown or test chunk keeps this share of its fused score, so code wins a close call and a
+# A Markdown or test chunk (see secondary) keeps this share of its fused score, so code wins a close call and a
 # much better note still wins. Measured on 43 questions: 0.95 lifted code answers to first place
 # without losing a note answer; 0.9 and below began to push notes out of the top 5.
 SECONDARY_WEIGHT = 0.95
@@ -168,7 +168,9 @@ def _failed(name: str, error: sqlite3.Error) -> dict:
 
 
 def secondary(path: str) -> bool:
-    """A Markdown note or a test file: the kinds that crowded the right code file out of the top hits."""
+    """A Markdown note, a Ruby or Python test file, or any file under a top-level test, tests, or
+    spec folder: the kinds that crowded the right code file out of the top hits. Other languages'
+    test names (such as a .test.ts suffix) are not covered; they were not in the benchmark."""
     parts = path.split("/")
     name = parts[-1].lower()  # as chunk.chunk_file reads it, so NOTES.MD counts as Markdown
     return (
