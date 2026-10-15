@@ -55,7 +55,7 @@ codegrasp search where are invoices totalled --limit 3 --json
 - `keyword` finds chunks that share words with the question, through SQLite's full-text index. It leaves out question words such as "where", "is", and "the", and its note names the words it left out. A question of only such words leaves it nothing to search, so it is `skipped`.
 - `vector` finds chunks whose meaning is close to the question. It sends the question, and only the question, to OpenRouter.
 
-When a code file and a Markdown note or test file match about equally well, the code file ranks first. A note or test that matches clearly better still wins.
+When a code file and a Markdown note or test file match about equally well, the code file ranks first. A note or test that matches clearly better still wins. A test file here is a Ruby or Python test (`_test.rb`, `_spec.rb`, `_test.py`, `test_*.py`) or any file under a top-level `test`, `tests`, or `spec` folder. Test files in other languages, such as `foo.test.ts`, keep their full score.
 
 A file on the deny list never comes back as a hit. This holds even when the deny list grew after the last index run. Quote the question, or put `--` before it, when a word in it starts with `-`.
 
