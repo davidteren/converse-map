@@ -1,0 +1,108 @@
+{
+  "questions": [
+    "Where are API key values kept out of error messages?",
+    "How is Ruby source split into pieces along class and method boundaries?",
+    "Which files are refused because they might hold passwords or credentials?",
+    "Where is a request retried after a rate limit, and how long does it wait?",
+    "How are keyword hits and meaning hits merged into one ranked list?",
+    "Where are vectors packed into the sqlite file and read back?",
+    "What decides that the whole index must be built again from scratch?",
+    "Where are the terminal arguments parsed and the exit code chosen?",
+    "How does a run tell which files changed since the last build?",
+    "Where is a file opened so a symbolic link cannot escape the repo folder?",
+    "How are long Markdown documents split under their headings?",
+    "Where is the report built that says the index is ready, missing, or out of date?"
+  ],
+  "rules": {
+    "none": {
+      "hits": 12,
+      "mrr": 0.958,
+      "ranks": [
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "code_first": {
+      "hits": 12,
+      "mrr": 1.0,
+      "ranks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "penalty_0.02": {
+      "hits": 12,
+      "mrr": 0.958,
+      "ranks": [
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "penalty_0.05": {
+      "hits": 12,
+      "mrr": 0.958,
+      "ranks": [
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "penalty_0.1": {
+      "hits": 12,
+      "mrr": 1.0,
+      "ranks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  }
+}

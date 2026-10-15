@@ -27,6 +27,20 @@ import numpy as np
 from codegrasp import chunk, embed, walk
 
 TOP_FILES = 20  # files ranked per question; the score uses the set's hit_depth
+PENALTIES = (0.02, 0.05, 0.1)  # subtracted from a Markdown or test chunk's cosine score
+TEST_DIRS = ("test", "tests", "spec")
+
+
+def demoted(path: str) -> bool:
+    """Markdown notes and test files: the kinds that crowded real code out of the top 5."""
+    parts = Path(path).parts
+    name = parts[-1]
+    return (
+        name.endswith(chunk.MARKDOWN_SUFFIXES)
+        or parts[0] in TEST_DIRS
+        or name.endswith(("_test.rb", "_spec.rb", "_test.py"))
+        or (name.startswith("test_") and name.endswith(".py"))
+    )
 
 
 def load_chunks(repo: str) -> list[chunk.Chunk]:
@@ -88,6 +102,19 @@ def ranked_files(scores: np.ndarray, chunks: list[chunk.Chunk]) -> list[str]:
     return files
 
 
+def variants(scores: np.ndarray, chunks: list[chunk.Chunk], low: np.ndarray) -> dict[str, list[str]]:
+    """The same vector scores ranked by each rule. `low` marks the demoted chunks."""
+    plain = ranked_files(scores, chunks)
+    ranked = {
+        "none": plain,
+        # ponytail: a stable partition of the plain top files, so a doc only ranks if code runs out
+        "code_first": [f for f in plain if not demoted(f)] + [f for f in plain if demoted(f)],
+    }
+    for p in PENALTIES:
+        ranked[f"penalty_{p}"] = ranked_files(scores - p * low, chunks)
+    return ranked
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", required=True)
@@ -112,21 +139,51 @@ def main() -> None:
     print(f"{len(chunks)} chunks from {len(files)} files, {sum(map(len, texts)):,} characters", file=sys.stderr)
 
     model = Voyage() if args.model == "voyage" else Gemma(args.batch)
-    started = time.perf_counter()
-    vectors, usage = model.documents(texts)
-    embed_seconds = round(time.perf_counter() - started, 2)
-    print(f"embedded in {embed_seconds} s", file=sys.stderr)
+    cache = Path(__file__).parent / "vectors" / f"{Path(args.repo).name}-{commit}-{args.model}.npy"
+    cached = cache.exists()
+    if cached:
+        vectors = np.load(cache)
+        if len(vectors) != len(chunks):
+            sys.exit(f"{cache} has {len(vectors)} vectors for {len(chunks)} chunks; delete it and embed again")
+        print(f"loaded {len(vectors)} vectors from {cache}", file=sys.stderr)
+    else:
+        started = time.perf_counter()
+        vectors, usage = model.documents(texts)
+        embed_seconds = round(time.perf_counter() - started, 2)
+        print(f"embedded in {embed_seconds} s", file=sys.stderr)
+        cache.parent.mkdir(exist_ok=True)
+        np.save(cache, vectors)
 
+    low = np.array([demoted(c.path) for c in chunks], dtype=np.float32)
     model.query("warm up")  # untimed: the first local call pays for kernel setup
     rows = []
+    by_rule: dict[str, list[int | None]] = {}
     for q in qset["q"]:
         started = time.perf_counter()
         vector = model.query(q["text"])
         query_ms = round((time.perf_counter() - started) * 1000, 1)
-        top = ranked_files(vectors @ vector, chunks)
+        ranked = variants(vectors @ vector, chunks, low)
+        for rule, top in ranked.items():
+            by_rule.setdefault(rule, []).append(next((n for n, f in enumerate(top, 1) if f in q["expect"]), None))
+        top = ranked["none"]
         rank = next((n for n, f in enumerate(top, 1) if f in q["expect"]), None)
         rows.append({"question": q["text"], "expect": q["expect"], "top5": top[:depth], "rank": rank,
                      "hit": rank is not None and rank <= depth, "query_ms": query_ms})
+
+    rules = {
+        rule: {
+            "hits": sum(r is not None and r <= depth for r in ranks),
+            "mrr": round(sum(1 / r for r in ranks if r) / len(ranks), 3),
+            "ranks": ranks,
+        }
+        for rule, ranks in by_rule.items()
+    }
+    ranking = Path(args.out) / f"{Path(args.repo).name}-{args.model}-ranking.json"
+    ranking.write_text(json.dumps({"questions": [q["text"] for q in qset["q"]], "rules": rules}, indent=2) + "\n")
+    for rule, r in rules.items():
+        print(f"{rule:14} hits {r['hits']}/{len(rows)}  mrr {r['mrr']}")
+    if cached:
+        return  # no embed was timed, so keep the result file from the run that embedded
 
     hits = sum(r["hit"] for r in rows)
     result = {
