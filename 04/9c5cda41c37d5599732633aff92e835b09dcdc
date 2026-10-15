@@ -1,0 +1,23 @@
+bench/results/scoreboard.csv
+  s_eb94a982e589be::t_dadf3831f3535b 33-37
+bench/results/miela-gemma-ranking.json
+  s_eb94a982e589be::t_2091d2ee11d292 1-120
+bench/results/miela-gemma.json
+  s_eb94a982e589be::t_ff25959ad40c18 5,12-14,17,22,38,54,70,86,102,118,134,151,168,184,200,216,232,248
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "049c5cda41c37d5599732633aff92e835b09dcdc",
+  "prompts": {},
+  "sessions": {
+    "s_eb94a982e589be": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c361fd-4d13-4655-bbc7-e80908467f8d",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
