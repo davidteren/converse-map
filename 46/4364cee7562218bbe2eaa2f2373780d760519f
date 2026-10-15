@@ -1,0 +1,19 @@
+bench/results/experiments.csv
+  s_eb94a982e589be::t_6c31d32f048faa 2-4,6-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "464364cee7562218bbe2eaa2f2373780d760519f",
+  "prompts": {},
+  "sessions": {
+    "s_eb94a982e589be": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c361fd-4d13-4655-bbc7-e80908467f8d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
