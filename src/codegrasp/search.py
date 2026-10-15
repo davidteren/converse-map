@@ -173,7 +173,7 @@ def secondary(path: str) -> bool:
     name = parts[-1].lower()  # as chunk.chunk_file reads it, so NOTES.MD counts as Markdown
     return (
         name.endswith(chunk.MARKDOWN_SUFFIXES)
-        or parts[0] in TEST_DIRS
+        or parts[0].lower() in TEST_DIRS
         or name.endswith(("_test.rb", "_spec.rb", "_test.py"))
         or (name.startswith("test_") and name.endswith(".py"))
     )
