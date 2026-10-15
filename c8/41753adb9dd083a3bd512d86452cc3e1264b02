@@ -1,0 +1,21 @@
+bench/questions/code_grasp.toml
+  s_33ff4006c23916::t_4769773584e158 1-52
+bench/questions/miela.toml
+  s_33ff4006c23916::t_56a46868cc58a4 1-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c841753adb9dd083a3bd512d86452cc3e1264b02",
+  "prompts": {},
+  "sessions": {
+    "s_33ff4006c23916": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c5bbbe6e-6170-4cf8-9fca-f3febb6bd1f0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
