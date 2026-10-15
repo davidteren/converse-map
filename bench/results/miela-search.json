@@ -190,6 +190,951 @@
         }
       ]
     },
+    "weight_0.95": {
+      "hits": 11,
+      "in_default": 11,
+      "mrr": 0.73,
+      "rows": [
+        {
+          "question": "Where do we stop exported cell values from running as formulas when someone opens the sheet?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/controllers/admin/backstage_controller.rb",
+            "app/lib/spreadsheet_sanitizer.rb",
+            "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.md",
+            "docs/plans/2026-07-10-010-feat-prd-10-va-master-export-cutover-plan.md",
+            "app/interactors/va_master/build_export_rows.rb"
+          ]
+        },
+        {
+          "question": "How is the short-lived signed token for calling the invoice generation service built?",
+          "rank": 9,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "docs/other/invoice_service.md",
+            "app/interactors/invoice_service/generate_invoice.rb",
+            "docs/plans/2026-02-08-feat-va-time-tracking-billing-platform-plan.md",
+            "app/interactors/invoice_service/generate_va_submission_bundle.rb"
+          ]
+        },
+        {
+          "question": "Where do we find two active codes that claim the same client and code pair on different keys?",
+          "rank": 16,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/models/billing_code.rb",
+            "test/lib/billing_codes/collision_detector_test.rb",
+            "docs/meetings/20260819-johan-simon/fathom_transcript.md",
+            "app/interactors/approvals/approve_billing_code_request.rb",
+            "docs/meetings/20260819-johan-simon/zoom_transcript.md"
+          ]
+        },
+        {
+          "question": "Where are scanner requests with an empty form-data body turned away before params are parsed?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/middleware/reject_empty_multipart.rb",
+            "test/integration/empty_multipart_home_test.rb",
+            "test/middleware/reject_empty_multipart_test.rb",
+            "app/controllers/manage/invoice_key_change_requests_controller.rb",
+            "app/middleware/canonical_host_redirect.rb"
+          ]
+        },
+        {
+          "question": "Where is the extra client IP header dropped when the request already came through the docker proxy hop?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/middleware/strip_client_ip_from_trusted_proxy.rb",
+            "docs/other/runbook.md",
+            "docs/plans/2026-06-21-004-feat-trust-cloudflare-proxy-ips-plan.md",
+            "config/initializers/cloudflare_proxies.rb",
+            "test/integration/ip_spoof_trusted_proxy_test.rb"
+          ]
+        },
+        {
+          "question": "How do we stop two syncs for the same person and month from writing at the same time?",
+          "rank": 25,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "app/interactors/toggl/replace_time_entries.rb",
+            "docs/prds/20260917-client-page/validation/claude-20260921.md",
+            "docs/meetings/20260819-johan-simon/zoom_transcript.md",
+            "docs/meetings/20260819-johan-simon/fathom_transcript.md"
+          ]
+        },
+        {
+          "question": "Which code fires the automatic time tracking sync for each scheduled window, checked every minute?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/jobs/toggl_sync_dispatcher_job.rb",
+            "docs/plans/2026-06-14-001-feat-automatic-toggl-sync-windows-plan.md",
+            "docs/other/runbook.md",
+            "app/models/sync_window.rb",
+            "app/queries/toggl/sync_schedule.rb"
+          ]
+        },
+        {
+          "question": "How are raw entries from the time tracker mapped to a client code and an invoice key?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/interactors/toggl/transform_entries.rb",
+            "app/lib/va_sync/orphan_cleanup.rb",
+            "app/interactors/toggl/import_json.rb",
+            "test/interactors/toggl/transform_entries_test.rb",
+            "docs/plans/2026-03-21-007-investigate-zip-bundle-structure-validation-plan.md"
+          ]
+        },
+        {
+          "question": "Who gets the email when a new key request is created, and how is that one person chosen?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/interactors/approvals/notify_approvers.rb",
+            "docs/meetings/2026-07-20-johan-roles-business-units-notifications-transcript.md",
+            "test/interactors/approvals/notify_approvers_test.rb",
+            "test/integration/manage/invoice_key_change_requests_test.rb",
+            "docs/plans/2026-08-08-006-feat-request-new-user-flow-plan.md"
+          ]
+        },
+        {
+          "question": "How is the six character sign-in code generated without letters that look alike?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/models/magic_link/code.rb",
+            "test/models/magic_link_test.rb",
+            "docs/meetings/2026-07-08-simon-johan-continued-transcript.md",
+            "test/integration/magic_link_auth_test.rb",
+            "app/views/magic_link_mailer/login_code.html.erb"
+          ]
+        },
+        {
+          "question": "How are download names for timesheets and zip bundles put together and read back?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/lib/invoice_filename.rb",
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "docs/other/download_filenames.md",
+            "docs/plans/2026-04-15-003-fix-align-miela-download-filenames-plan.md",
+            "docs/plans/2026-04-15-001-feat-bulk-invoice-export-zip-plan.md"
+          ]
+        },
+        {
+          "question": "Where is the shared password door in front of the test deployment?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/controllers/admin/base_controller.rb",
+            "app/middleware/staging_access_gate.rb",
+            "docs/plans/2026-06-21-003-feat-staging-access-gate-plan.md",
+            "test/integration/admin_lockdown_test.rb",
+            "docs/meetings/20260819-johan-simon/fathom_transcript.md"
+          ]
+        },
+        {
+          "question": "Which columns are thrown away, and which fields are required, when reading rows from the master sheet?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/interactors/va_master/validate_rows.rb",
+            "app/interactors/va_master/fetch_rows.rb",
+            "test/interactors/va_master/build_export_rows_test.rb",
+            "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.md",
+            "app/interactors/va_master/build_export_rows.rb"
+          ]
+        },
+        {
+          "question": "How are a day's hours estimated from commit times and session pings?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "lib/work_proof/estimator.rb",
+            "lib/work_proof/event.rb",
+            "test/lib/work_proof/estimator_test.rb",
+            "lib/work_proof/report.rb",
+            "lib/work_proof/sources/claude_sessions.rb"
+          ]
+        }
+      ]
+    },
+    "weight_0.9": {
+      "hits": 11,
+      "in_default": 11,
+      "mrr": 0.73,
+      "rows": [
+        {
+          "question": "Where do we stop exported cell values from running as formulas when someone opens the sheet?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/controllers/admin/backstage_controller.rb",
+            "app/lib/spreadsheet_sanitizer.rb",
+            "app/interactors/va_master/build_export_rows.rb",
+            "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.md",
+            "docs/plans/2026-07-10-010-feat-prd-10-va-master-export-cutover-plan.md"
+          ]
+        },
+        {
+          "question": "How is the short-lived signed token for calling the invoice generation service built?",
+          "rank": 9,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "app/interactors/invoice_service/generate_invoice.rb",
+            "docs/other/invoice_service.md",
+            "docs/plans/2026-02-08-feat-va-time-tracking-billing-platform-plan.md",
+            "app/interactors/invoice_service/generate_va_submission_bundle.rb"
+          ]
+        },
+        {
+          "question": "Where do we find two active codes that claim the same client and code pair on different keys?",
+          "rank": 16,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/models/billing_code.rb",
+            "app/interactors/approvals/approve_billing_code_request.rb",
+            "test/lib/billing_codes/collision_detector_test.rb",
+            "app/models/billing_code_request.rb",
+            "docs/meetings/20260819-johan-simon/fathom_transcript.md"
+          ]
+        },
+        {
+          "question": "Where are scanner requests with an empty form-data body turned away before params are parsed?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/middleware/reject_empty_multipart.rb",
+            "test/integration/empty_multipart_home_test.rb",
+            "test/middleware/reject_empty_multipart_test.rb",
+            "app/controllers/manage/invoice_key_change_requests_controller.rb",
+            "app/middleware/canonical_host_redirect.rb"
+          ]
+        },
+        {
+          "question": "Where is the extra client IP header dropped when the request already came through the docker proxy hop?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/middleware/strip_client_ip_from_trusted_proxy.rb",
+            "config/initializers/cloudflare_proxies.rb",
+            "docs/other/runbook.md",
+            "docs/plans/2026-06-21-004-feat-trust-cloudflare-proxy-ips-plan.md",
+            "test/integration/ip_spoof_trusted_proxy_test.rb"
+          ]
+        },
+        {
+          "question": "How do we stop two syncs for the same person and month from writing at the same time?",
+          "rank": 22,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "app/interactors/toggl/replace_time_entries.rb",
+            "docs/prds/20260917-client-page/validation/claude-20260921.md",
+            "docs/meetings/20260819-johan-simon/zoom_transcript.md",
+            "app/controllers/time_entries_controller.rb"
+          ]
+        },
+        {
+          "question": "Which code fires the automatic time tracking sync for each scheduled window, checked every minute?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/jobs/toggl_sync_dispatcher_job.rb",
+            "docs/plans/2026-06-14-001-feat-automatic-toggl-sync-windows-plan.md",
+            "docs/other/runbook.md",
+            "app/models/sync_window.rb",
+            "app/queries/toggl/sync_schedule.rb"
+          ]
+        },
+        {
+          "question": "How are raw entries from the time tracker mapped to a client code and an invoice key?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/interactors/toggl/transform_entries.rb",
+            "app/lib/va_sync/orphan_cleanup.rb",
+            "app/interactors/toggl/import_json.rb",
+            "test/interactors/toggl/transform_entries_test.rb",
+            "app/controllers/manager/invoice_keys_controller.rb"
+          ]
+        },
+        {
+          "question": "Who gets the email when a new key request is created, and how is that one person chosen?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/interactors/approvals/notify_approvers.rb",
+            "docs/meetings/2026-07-20-johan-roles-business-units-notifications-transcript.md",
+            "test/interactors/approvals/notify_approvers_test.rb",
+            "test/integration/manage/invoice_key_change_requests_test.rb",
+            "docs/plans/2026-08-08-006-feat-request-new-user-flow-plan.md"
+          ]
+        },
+        {
+          "question": "How is the six character sign-in code generated without letters that look alike?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/models/magic_link/code.rb",
+            "test/models/magic_link_test.rb",
+            "docs/meetings/2026-07-08-simon-johan-continued-transcript.md",
+            "test/integration/magic_link_auth_test.rb",
+            "app/views/magic_link_mailer/login_code.html.erb"
+          ]
+        },
+        {
+          "question": "How are download names for timesheets and zip bundles put together and read back?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/lib/invoice_filename.rb",
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "docs/other/download_filenames.md",
+            "docs/plans/2026-04-15-003-fix-align-miela-download-filenames-plan.md",
+            "docs/plans/2026-04-15-001-feat-bulk-invoice-export-zip-plan.md"
+          ]
+        },
+        {
+          "question": "Where is the shared password door in front of the test deployment?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/controllers/admin/base_controller.rb",
+            "app/middleware/staging_access_gate.rb",
+            "docs/plans/2026-06-21-003-feat-staging-access-gate-plan.md",
+            "test/integration/admin_lockdown_test.rb",
+            "config/application.rb"
+          ]
+        },
+        {
+          "question": "Which columns are thrown away, and which fields are required, when reading rows from the master sheet?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/interactors/va_master/validate_rows.rb",
+            "app/interactors/va_master/fetch_rows.rb",
+            "app/interactors/va_master/build_export_rows.rb",
+            "test/interactors/va_master/build_export_rows_test.rb",
+            "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.md"
+          ]
+        },
+        {
+          "question": "How are a day's hours estimated from commit times and session pings?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "lib/work_proof/estimator.rb",
+            "lib/work_proof/event.rb",
+            "test/lib/work_proof/estimator_test.rb",
+            "lib/work_proof/report.rb",
+            "lib/work_proof/sources/claude_sessions.rb"
+          ]
+        }
+      ]
+    },
+    "weight_0.85": {
+      "hits": 11,
+      "in_default": 11,
+      "mrr": 0.73,
+      "rows": [
+        {
+          "question": "Where do we stop exported cell values from running as formulas when someone opens the sheet?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/controllers/admin/backstage_controller.rb",
+            "app/lib/spreadsheet_sanitizer.rb",
+            "app/interactors/va_master/build_export_rows.rb",
+            "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.md",
+            "docs/plans/2026-07-10-010-feat-prd-10-va-master-export-cutover-plan.md"
+          ]
+        },
+        {
+          "question": "How is the short-lived signed token for calling the invoice generation service built?",
+          "rank": 9,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "app/interactors/invoice_service/generate_invoice.rb",
+            "docs/other/invoice_service.md",
+            "app/interactors/invoice_service/generate_va_submission_bundle.rb",
+            "docs/plans/2026-02-08-feat-va-time-tracking-billing-platform-plan.md"
+          ]
+        },
+        {
+          "question": "Where do we find two active codes that claim the same client and code pair on different keys?",
+          "rank": 16,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/models/billing_code.rb",
+            "app/interactors/approvals/approve_billing_code_request.rb",
+            "app/models/billing_code_request.rb",
+            "app/lib/toggl/classifier.rb",
+            "test/lib/billing_codes/collision_detector_test.rb"
+          ]
+        },
+        {
+          "question": "Where are scanner requests with an empty form-data body turned away before params are parsed?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/middleware/reject_empty_multipart.rb",
+            "test/integration/empty_multipart_home_test.rb",
+            "test/middleware/reject_empty_multipart_test.rb",
+            "app/controllers/manage/invoice_key_change_requests_controller.rb",
+            "app/middleware/canonical_host_redirect.rb"
+          ]
+        },
+        {
+          "question": "Where is the extra client IP header dropped when the request already came through the docker proxy hop?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/middleware/strip_client_ip_from_trusted_proxy.rb",
+            "config/initializers/cloudflare_proxies.rb",
+            "docs/other/runbook.md",
+            "docs/plans/2026-06-21-004-feat-trust-cloudflare-proxy-ips-plan.md",
+            "test/integration/ip_spoof_trusted_proxy_test.rb"
+          ]
+        },
+        {
+          "question": "How do we stop two syncs for the same person and month from writing at the same time?",
+          "rank": 20,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "app/interactors/toggl/replace_time_entries.rb",
+            "docs/prds/20260917-client-page/validation/claude-20260921.md",
+            "app/controllers/time_entries_controller.rb",
+            "docs/meetings/20260819-johan-simon/zoom_transcript.md"
+          ]
+        },
+        {
+          "question": "Which code fires the automatic time tracking sync for each scheduled window, checked every minute?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/jobs/toggl_sync_dispatcher_job.rb",
+            "docs/plans/2026-06-14-001-feat-automatic-toggl-sync-windows-plan.md",
+            "app/models/sync_window.rb",
+            "app/queries/toggl/sync_schedule.rb",
+            "docs/other/runbook.md"
+          ]
+        },
+        {
+          "question": "How are raw entries from the time tracker mapped to a client code and an invoice key?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/interactors/toggl/transform_entries.rb",
+            "app/lib/va_sync/orphan_cleanup.rb",
+            "app/interactors/toggl/import_json.rb",
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "app/clients/toggl/api_client.rb"
+          ]
+        },
+        {
+          "question": "Who gets the email when a new key request is created, and how is that one person chosen?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/interactors/approvals/notify_approvers.rb",
+            "docs/meetings/2026-07-20-johan-roles-business-units-notifications-transcript.md",
+            "test/interactors/approvals/notify_approvers_test.rb",
+            "test/integration/manage/invoice_key_change_requests_test.rb",
+            "docs/plans/2026-08-08-006-feat-request-new-user-flow-plan.md"
+          ]
+        },
+        {
+          "question": "How is the six character sign-in code generated without letters that look alike?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/models/magic_link/code.rb",
+            "test/models/magic_link_test.rb",
+            "app/views/magic_link_mailer/login_code.html.erb",
+            "docs/meetings/2026-07-08-simon-johan-continued-transcript.md",
+            "test/integration/magic_link_auth_test.rb"
+          ]
+        },
+        {
+          "question": "How are download names for timesheets and zip bundles put together and read back?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/lib/invoice_filename.rb",
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "docs/other/download_filenames.md",
+            "app/jobs/va_submission_bundle_job.rb",
+            "docs/plans/2026-04-15-003-fix-align-miela-download-filenames-plan.md"
+          ]
+        },
+        {
+          "question": "Where is the shared password door in front of the test deployment?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/controllers/admin/base_controller.rb",
+            "app/middleware/staging_access_gate.rb",
+            "docs/plans/2026-06-21-003-feat-staging-access-gate-plan.md",
+            "test/integration/admin_lockdown_test.rb",
+            "config/application.rb"
+          ]
+        },
+        {
+          "question": "Which columns are thrown away, and which fields are required, when reading rows from the master sheet?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/interactors/va_master/validate_rows.rb",
+            "app/interactors/va_master/fetch_rows.rb",
+            "app/interactors/va_master/build_export_rows.rb",
+            "test/interactors/va_master/build_export_rows_test.rb",
+            "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.md"
+          ]
+        },
+        {
+          "question": "How are a day's hours estimated from commit times and session pings?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "lib/work_proof/estimator.rb",
+            "lib/work_proof/event.rb",
+            "lib/work_proof/report.rb",
+            "test/lib/work_proof/estimator_test.rb",
+            "lib/work_proof/sources/claude_sessions.rb"
+          ]
+        }
+      ]
+    },
+    "weight_0.8": {
+      "hits": 11,
+      "in_default": 11,
+      "mrr": 0.731,
+      "rows": [
+        {
+          "question": "Where do we stop exported cell values from running as formulas when someone opens the sheet?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/controllers/admin/backstage_controller.rb",
+            "app/lib/spreadsheet_sanitizer.rb",
+            "app/interactors/va_master/build_export_rows.rb",
+            "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.md",
+            "docs/plans/2026-07-10-010-feat-prd-10-va-master-export-cutover-plan.md"
+          ]
+        },
+        {
+          "question": "How is the short-lived signed token for calling the invoice generation service built?",
+          "rank": 9,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "app/interactors/invoice_service/generate_invoice.rb",
+            "app/interactors/invoice_service/generate_va_submission_bundle.rb",
+            "docs/other/invoice_service.md",
+            "script/staging/mint_session.rb"
+          ]
+        },
+        {
+          "question": "Where do we find two active codes that claim the same client and code pair on different keys?",
+          "rank": 15,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/models/billing_code.rb",
+            "app/interactors/approvals/approve_billing_code_request.rb",
+            "app/models/billing_code_request.rb",
+            "app/lib/toggl/classifier.rb",
+            "test/lib/billing_codes/collision_detector_test.rb"
+          ]
+        },
+        {
+          "question": "Where are scanner requests with an empty form-data body turned away before params are parsed?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/middleware/reject_empty_multipart.rb",
+            "test/integration/empty_multipart_home_test.rb",
+            "test/middleware/reject_empty_multipart_test.rb",
+            "app/controllers/manage/invoice_key_change_requests_controller.rb",
+            "app/middleware/canonical_host_redirect.rb"
+          ]
+        },
+        {
+          "question": "Where is the extra client IP header dropped when the request already came through the docker proxy hop?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/middleware/strip_client_ip_from_trusted_proxy.rb",
+            "config/initializers/cloudflare_proxies.rb",
+            "docs/other/runbook.md",
+            "docs/plans/2026-06-21-004-feat-trust-cloudflare-proxy-ips-plan.md",
+            "config/cloudflare_ips.yml"
+          ]
+        },
+        {
+          "question": "How do we stop two syncs for the same person and month from writing at the same time?",
+          "rank": 18,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "app/interactors/toggl/replace_time_entries.rb",
+            "app/controllers/time_entries_controller.rb",
+            "docs/prds/20260917-client-page/validation/claude-20260921.md",
+            "docs/meetings/20260819-johan-simon/zoom_transcript.md"
+          ]
+        },
+        {
+          "question": "Which code fires the automatic time tracking sync for each scheduled window, checked every minute?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/jobs/toggl_sync_dispatcher_job.rb",
+            "app/models/sync_window.rb",
+            "docs/plans/2026-06-14-001-feat-automatic-toggl-sync-windows-plan.md",
+            "app/queries/toggl/sync_schedule.rb",
+            "docs/other/runbook.md"
+          ]
+        },
+        {
+          "question": "How are raw entries from the time tracker mapped to a client code and an invoice key?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/interactors/toggl/transform_entries.rb",
+            "app/lib/va_sync/orphan_cleanup.rb",
+            "app/interactors/toggl/import_json.rb",
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "app/clients/toggl/api_client.rb"
+          ]
+        },
+        {
+          "question": "Who gets the email when a new key request is created, and how is that one person chosen?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/interactors/approvals/notify_approvers.rb",
+            "docs/meetings/2026-07-20-johan-roles-business-units-notifications-transcript.md",
+            "test/interactors/approvals/notify_approvers_test.rb",
+            "test/integration/manage/invoice_key_change_requests_test.rb",
+            "docs/plans/2026-08-08-006-feat-request-new-user-flow-plan.md"
+          ]
+        },
+        {
+          "question": "How is the six character sign-in code generated without letters that look alike?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/models/magic_link/code.rb",
+            "test/models/magic_link_test.rb",
+            "app/views/magic_link_mailer/login_code.html.erb",
+            "docs/meetings/2026-07-08-simon-johan-continued-transcript.md",
+            "test/integration/magic_link_auth_test.rb"
+          ]
+        },
+        {
+          "question": "How are download names for timesheets and zip bundles put together and read back?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/lib/invoice_filename.rb",
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "app/jobs/va_submission_bundle_job.rb",
+            "docs/other/download_filenames.md",
+            "e2e/specs/manager-bulk-export.spec.ts"
+          ]
+        },
+        {
+          "question": "Where is the shared password door in front of the test deployment?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/controllers/admin/base_controller.rb",
+            "app/middleware/staging_access_gate.rb",
+            "docs/plans/2026-06-21-003-feat-staging-access-gate-plan.md",
+            "test/integration/admin_lockdown_test.rb",
+            "config/application.rb"
+          ]
+        },
+        {
+          "question": "Which columns are thrown away, and which fields are required, when reading rows from the master sheet?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/interactors/va_master/validate_rows.rb",
+            "app/interactors/va_master/fetch_rows.rb",
+            "app/interactors/va_master/build_export_rows.rb",
+            "app/queries/va_master/snapshot_comparison.rb",
+            "test/interactors/va_master/build_export_rows_test.rb"
+          ]
+        },
+        {
+          "question": "How are a day's hours estimated from commit times and session pings?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "lib/work_proof/estimator.rb",
+            "lib/work_proof/event.rb",
+            "lib/work_proof/report.rb",
+            "lib/work_proof/sources/claude_sessions.rb",
+            "test/lib/work_proof/estimator_test.rb"
+          ]
+        }
+      ]
+    },
+    "weight_0.7": {
+      "hits": 11,
+      "in_default": 11,
+      "mrr": 0.734,
+      "rows": [
+        {
+          "question": "Where do we stop exported cell values from running as formulas when someone opens the sheet?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/controllers/admin/backstage_controller.rb",
+            "app/lib/spreadsheet_sanitizer.rb",
+            "app/interactors/va_master/build_export_rows.rb",
+            "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.md",
+            "docs/plans/2026-07-10-010-feat-prd-10-va-master-export-cutover-plan.md"
+          ]
+        },
+        {
+          "question": "How is the short-lived signed token for calling the invoice generation service built?",
+          "rank": 8,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "app/interactors/invoice_service/generate_invoice.rb",
+            "app/interactors/invoice_service/generate_va_submission_bundle.rb",
+            "script/staging/mint_session.rb",
+            "docs/other/invoice_service.md"
+          ]
+        },
+        {
+          "question": "Where do we find two active codes that claim the same client and code pair on different keys?",
+          "rank": 14,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/models/billing_code.rb",
+            "app/interactors/approvals/approve_billing_code_request.rb",
+            "app/models/billing_code_request.rb",
+            "app/lib/toggl/classifier.rb",
+            "app/interactors/va_master/import_baseline.rb"
+          ]
+        },
+        {
+          "question": "Where are scanner requests with an empty form-data body turned away before params are parsed?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/middleware/reject_empty_multipart.rb",
+            "test/integration/empty_multipart_home_test.rb",
+            "test/middleware/reject_empty_multipart_test.rb",
+            "app/controllers/manage/invoice_key_change_requests_controller.rb",
+            "app/middleware/canonical_host_redirect.rb"
+          ]
+        },
+        {
+          "question": "Where is the extra client IP header dropped when the request already came through the docker proxy hop?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/middleware/strip_client_ip_from_trusted_proxy.rb",
+            "config/initializers/cloudflare_proxies.rb",
+            "config/cloudflare_ips.yml",
+            "config/application.rb",
+            "docs/other/runbook.md"
+          ]
+        },
+        {
+          "question": "How do we stop two syncs for the same person and month from writing at the same time?",
+          "rank": 12,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "app/interactors/toggl/replace_time_entries.rb",
+            "app/controllers/time_entries_controller.rb",
+            "docs/prds/20260917-client-page/validation/claude-20260921.md",
+            "docs/meetings/20260819-johan-simon/zoom_transcript.md"
+          ]
+        },
+        {
+          "question": "Which code fires the automatic time tracking sync for each scheduled window, checked every minute?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/jobs/toggl_sync_dispatcher_job.rb",
+            "app/models/sync_window.rb",
+            "app/queries/toggl/sync_schedule.rb",
+            "docs/plans/2026-06-14-001-feat-automatic-toggl-sync-windows-plan.md",
+            "config/recurring.yml"
+          ]
+        },
+        {
+          "question": "How are raw entries from the time tracker mapped to a client code and an invoice key?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/interactors/toggl/transform_entries.rb",
+            "app/lib/va_sync/orphan_cleanup.rb",
+            "app/interactors/toggl/import_json.rb",
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "app/clients/toggl/api_client.rb"
+          ]
+        },
+        {
+          "question": "Who gets the email when a new key request is created, and how is that one person chosen?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/interactors/approvals/notify_approvers.rb",
+            "docs/meetings/2026-07-20-johan-roles-business-units-notifications-transcript.md",
+            "test/interactors/approvals/notify_approvers_test.rb",
+            "test/integration/manage/invoice_key_change_requests_test.rb",
+            "docs/plans/2026-08-08-006-feat-request-new-user-flow-plan.md"
+          ]
+        },
+        {
+          "question": "How is the six character sign-in code generated without letters that look alike?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/models/magic_link/code.rb",
+            "test/models/magic_link_test.rb",
+            "app/views/magic_link_mailer/login_code.html.erb",
+            "docs/meetings/2026-07-08-simon-johan-continued-transcript.md",
+            "test/integration/magic_link_auth_test.rb"
+          ]
+        },
+        {
+          "question": "How are download names for timesheets and zip bundles put together and read back?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/lib/invoice_filename.rb",
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "app/jobs/va_submission_bundle_job.rb",
+            "e2e/specs/manager-bulk-export.spec.ts",
+            "docs/other/download_filenames.md"
+          ]
+        },
+        {
+          "question": "Where is the shared password door in front of the test deployment?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/controllers/admin/base_controller.rb",
+            "app/middleware/staging_access_gate.rb",
+            "docs/plans/2026-06-21-003-feat-staging-access-gate-plan.md",
+            "test/integration/admin_lockdown_test.rb",
+            "config/application.rb"
+          ]
+        },
+        {
+          "question": "Which columns are thrown away, and which fields are required, when reading rows from the master sheet?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/interactors/va_master/validate_rows.rb",
+            "app/interactors/va_master/fetch_rows.rb",
+            "app/interactors/va_master/build_export_rows.rb",
+            "app/queries/va_master/snapshot_comparison.rb",
+            "test/interactors/va_master/build_export_rows_test.rb"
+          ]
+        },
+        {
+          "question": "How are a day's hours estimated from commit times and session pings?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "lib/work_proof/estimator.rb",
+            "lib/work_proof/event.rb",
+            "lib/work_proof/report.rb",
+            "lib/work_proof/sources/claude_sessions.rb",
+            "lib/work_proof/configuration.rb"
+          ]
+        }
+      ]
+    },
     "code_first": {
       "hits": 12,
       "in_default": 12,

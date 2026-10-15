@@ -1,0 +1,19 @@
+{
+  "tool": "augment codebase-retrieval",
+  "repo": "code_grasp",
+  "repo_commit": "6a9cd48",
+  "rows": [
+    {"question": "Where are API key values kept out of error messages?", "files": ["src/codegrasp/embed.py", "scripts/openrouter_live_check.py", "tests/test_live_check.py", "tests/test_embed.py", "src/codegrasp/cli.py", "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md", "tests/test_search.py", "docs/plans/INDEX-phase-1.md"]},
+    {"question": "How is Ruby source split into pieces along class and method boundaries?", "files": ["src/codegrasp/chunk.py", "tests/test_chunk_ruby.py"]},
+    {"question": "Which files are refused because they might hold passwords or credentials?", "files": ["src/codegrasp/walk.py", "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md", "README.md", "tests/test_walk.py", "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md"]},
+    {"question": "Where is a request retried after a rate limit, and how long does it wait?", "files": ["tests/test_embed.py", "src/codegrasp/embed.py", "tests/test_search.py", "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md", "docs/reviews/deep-review-ep-04-2026-09-29.md"]},
+    {"question": "How are keyword hits and meaning hits merged into one ranked list?", "files": ["src/codegrasp/search.py", "src/codegrasp/store.py", "tests/test_search.py", "src/codegrasp/chunk.py", "README.md", "docs/reviews/deep-review-ep-04-2026-09-29.md", "src/codegrasp/embed.py"]},
+    {"question": "Where are vectors packed into the sqlite file and read back?", "files": ["src/codegrasp/store.py", "tests/test_store.py", "src/codegrasp/search.py", "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md", "docs/PRD.md"]},
+    {"question": "What decides that the whole index must be built again from scratch?", "files": ["src/codegrasp/index.py", "README.md", "src/codegrasp/store.py", "tests/test_index.py", "src/codegrasp/chunk.py", "src/codegrasp/walk.py"]},
+    {"question": "Where are the terminal arguments parsed and the exit code chosen?", "files": ["src/codegrasp/cli.py", "tests/test_cli.py", "src/codegrasp/walk.py", "src/codegrasp/index.py", "src/codegrasp/__init__.py", "src/codegrasp/search.py", "src/codegrasp/__main__.py"]},
+    {"question": "How does a run tell which files changed since the last build?", "files": ["src/codegrasp/index.py", "README.md", "docs/plans/2026-09-28-006-feat-f-21-augment-comparison-plan.md", "src/codegrasp/store.py", "src/codegrasp/walk.py"]},
+    {"question": "Where is a file opened so a symbolic link cannot escape the repo folder?", "files": ["tests/test_index.py", "tests/test_walk.py", "tests/test_store.py", "tests/test_search.py", "src/codegrasp/store.py", "src/codegrasp/walk.py"]},
+    {"question": "How are long Markdown documents split under their headings?", "files": ["src/codegrasp/chunk.py", "tests/test_chunk.py"]},
+    {"question": "Where is the report built that says the index is ready, missing, or out of date?", "files": ["src/codegrasp/index.py", "tests/test_index.py", "src/codegrasp/cli.py"]}
+  ]
+}

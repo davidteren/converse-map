@@ -39,6 +39,23 @@ def run(repo: str, questions: list[dict], depth: int) -> dict:
     }
 
 
+WEIGHTS = (0.95, 0.9, 0.85, 0.8, 0.7)  # share of the fused score a Markdown or test chunk keeps
+
+
+def weighted_fuse(weight: float):
+    """search.fuse with each Markdown or test chunk's reciprocal rank scaled by `weight`."""
+    def fuse(ranked, place):
+        scores, found = {}, {}
+        for lens, ids in ranked.items():
+            for rank, chunk_id in enumerate(ids, 1):
+                share = weight if search.secondary(place(chunk_id)[0]) else 1.0
+                scores[chunk_id] = scores.get(chunk_id, 0.0) + share / (search.FUSION_K + rank)
+                found.setdefault(chunk_id, []).append(lens)
+        order = sorted(scores, key=lambda chunk_id: (-scores[chunk_id], place(chunk_id)))
+        return [(chunk_id, found[chunk_id]) for chunk_id in order]
+    return fuse
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", required=True)
@@ -46,21 +63,26 @@ def main() -> None:
     args = parser.parse_args()
     qset = tomllib.loads(Path(args.questions).read_text())
 
-    search._ask = functools.cache(search._ask)  # one question vector, shared by both rules
-    real = search.code_first
+    search._ask = functools.cache(search._ask)  # one question vector, shared by every rule
+    real_first, real_fuse = search.code_first, search.fuse
+    rules = {}
     search.code_first = lambda fused, path: fused
-    plain = run(args.repo, qset["q"], qset["hit_depth"])
-    search.code_first = real
-    first = run(args.repo, qset["q"], qset["hit_depth"])
+    rules["plain"] = run(args.repo, qset["q"], qset["hit_depth"])
+    for weight in WEIGHTS:
+        search.fuse = weighted_fuse(weight)
+        rules[f"weight_{weight}"] = run(args.repo, qset["q"], qset["hit_depth"])
+    search.fuse, search.code_first = real_fuse, real_first
+    rules["code_first"] = run(args.repo, qset["q"], qset["hit_depth"])
+    plain, first = rules["plain"], rules["code_first"]
 
     n = len(qset["q"])
-    result = {"repo": Path(args.repo).name, "rules": {"plain": plain, "code_first": first}}
+    result = {"repo": Path(args.repo).name, "rules": rules}
     out = Path(__file__).parent / "results" / f"{Path(args.questions).stem}-search.json"
     out.write_text(json.dumps(result, indent=2) + "\n")
     for rule, r in result["rules"].items():
-        print(f"{rule:11} hits {r['hits']}/{n}  in default 8: {r['in_default']}/{n}  mrr {r['mrr']}")
-    for a, b in zip(plain["rows"], first["rows"]):
-        print(f"  {a['rank']} -> {b['rank']}  {a['question'][:70]}")
+        print(f"{rule:12} hits {r['hits']}/{n}  in default 8: {r['in_default']}/{n}  mrr {r['mrr']}")
+    for i, q in enumerate(qset["q"]):
+        print("  " + " ".join(f"{str(r['rows'][i]['rank']):>4}" for r in rules.values()), " ", q["text"][:60])
 
 
 if __name__ == "__main__":

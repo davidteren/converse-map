@@ -1,0 +1,691 @@
+{
+  "repo": "code_grasp",
+  "rules": {
+    "plain": {
+      "hits": 6,
+      "in_default": 7,
+      "mrr": 0.702,
+      "rows": [
+        {
+          "question": "What is the plan for comparing CodeGrasp against Augment on Miela questions?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-006-feat-f-21-augment-comparison-plan.md",
+            "docs/PRD.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md"
+          ]
+        },
+        {
+          "question": "In what order are the phase 1 epics delivered?",
+          "rank": 4,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/intent-engineering/20260928-144936-recheck-phase-1.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md",
+            "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md"
+          ]
+        },
+        {
+          "question": "What problems did the deep review of the local index epic find?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/reviews/deep-review-ep-03-2026-09-28.md",
+            "docs/reviews/deep-review-ep-04-2026-09-29.md",
+            "docs/intent-engineering/20260928-235842-review-feat-ep-03-local-index.md",
+            "docs/intent-engineering/20260929-171534-review-feat-ep-04-search.md",
+            "docs/intent-engineering/20260929-025659-review-feat-ep-03-local-index.md"
+          ]
+        },
+        {
+          "question": "How do I install CodeGrasp and connect it to my coding agent?",
+          "rank": 6,
+          "hit": false,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-003-feat-ep-05-mcp-server-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md"
+          ]
+        },
+        {
+          "question": "What hard rules must every agent follow when working in this repo?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "AGENTS.md",
+            "docs/plans/2026-09-28-003-feat-ep-05-mcp-server-plan.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md"
+          ]
+        },
+        {
+          "question": "Which product risks are listed, such as the ban on heavy machine learning libraries?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/PRD.md",
+            "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md"
+          ]
+        },
+        {
+          "question": "How was the lookup of a symbol by its name planned?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/PRD.md"
+          ]
+        }
+      ]
+    },
+    "weight_0.95": {
+      "hits": 6,
+      "in_default": 7,
+      "mrr": 0.702,
+      "rows": [
+        {
+          "question": "What is the plan for comparing CodeGrasp against Augment on Miela questions?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-006-feat-f-21-augment-comparison-plan.md",
+            "docs/PRD.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md"
+          ]
+        },
+        {
+          "question": "In what order are the phase 1 epics delivered?",
+          "rank": 4,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/intent-engineering/20260928-144936-recheck-phase-1.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md",
+            "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md"
+          ]
+        },
+        {
+          "question": "What problems did the deep review of the local index epic find?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/reviews/deep-review-ep-03-2026-09-28.md",
+            "docs/reviews/deep-review-ep-04-2026-09-29.md",
+            "docs/intent-engineering/20260928-235842-review-feat-ep-03-local-index.md",
+            "docs/intent-engineering/20260929-171534-review-feat-ep-04-search.md",
+            "docs/intent-engineering/20260929-025659-review-feat-ep-03-local-index.md"
+          ]
+        },
+        {
+          "question": "How do I install CodeGrasp and connect it to my coding agent?",
+          "rank": 6,
+          "hit": false,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-003-feat-ep-05-mcp-server-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md"
+          ]
+        },
+        {
+          "question": "What hard rules must every agent follow when working in this repo?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "AGENTS.md",
+            "docs/plans/2026-09-28-003-feat-ep-05-mcp-server-plan.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md"
+          ]
+        },
+        {
+          "question": "Which product risks are listed, such as the ban on heavy machine learning libraries?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/PRD.md",
+            "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md"
+          ]
+        },
+        {
+          "question": "How was the lookup of a symbol by its name planned?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/PRD.md"
+          ]
+        }
+      ]
+    },
+    "weight_0.9": {
+      "hits": 6,
+      "in_default": 7,
+      "mrr": 0.702,
+      "rows": [
+        {
+          "question": "What is the plan for comparing CodeGrasp against Augment on Miela questions?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-006-feat-f-21-augment-comparison-plan.md",
+            "docs/PRD.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md"
+          ]
+        },
+        {
+          "question": "In what order are the phase 1 epics delivered?",
+          "rank": 4,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/intent-engineering/20260928-144936-recheck-phase-1.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md",
+            "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md"
+          ]
+        },
+        {
+          "question": "What problems did the deep review of the local index epic find?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/reviews/deep-review-ep-03-2026-09-28.md",
+            "docs/reviews/deep-review-ep-04-2026-09-29.md",
+            "docs/intent-engineering/20260928-235842-review-feat-ep-03-local-index.md",
+            "docs/intent-engineering/20260929-171534-review-feat-ep-04-search.md",
+            "docs/intent-engineering/20260929-025659-review-feat-ep-03-local-index.md"
+          ]
+        },
+        {
+          "question": "How do I install CodeGrasp and connect it to my coding agent?",
+          "rank": 6,
+          "hit": false,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-003-feat-ep-05-mcp-server-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md"
+          ]
+        },
+        {
+          "question": "What hard rules must every agent follow when working in this repo?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "AGENTS.md",
+            "docs/plans/2026-09-28-003-feat-ep-05-mcp-server-plan.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md"
+          ]
+        },
+        {
+          "question": "Which product risks are listed, such as the ban on heavy machine learning libraries?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/PRD.md",
+            "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md"
+          ]
+        },
+        {
+          "question": "How was the lookup of a symbol by its name planned?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/PRD.md"
+          ]
+        }
+      ]
+    },
+    "weight_0.85": {
+      "hits": 6,
+      "in_default": 6,
+      "mrr": 0.699,
+      "rows": [
+        {
+          "question": "What is the plan for comparing CodeGrasp against Augment on Miela questions?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-006-feat-f-21-augment-comparison-plan.md",
+            "docs/PRD.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md"
+          ]
+        },
+        {
+          "question": "In what order are the phase 1 epics delivered?",
+          "rank": 4,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/intent-engineering/20260928-144936-recheck-phase-1.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md",
+            "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md"
+          ]
+        },
+        {
+          "question": "What problems did the deep review of the local index epic find?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/reviews/deep-review-ep-03-2026-09-28.md",
+            "docs/reviews/deep-review-ep-04-2026-09-29.md",
+            "docs/intent-engineering/20260928-235842-review-feat-ep-03-local-index.md",
+            "docs/intent-engineering/20260929-171534-review-feat-ep-04-search.md",
+            "docs/intent-engineering/20260929-025659-review-feat-ep-03-local-index.md"
+          ]
+        },
+        {
+          "question": "How do I install CodeGrasp and connect it to my coding agent?",
+          "rank": 7,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "docs/plans/2026-09-28-003-feat-ep-05-mcp-server-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md"
+          ]
+        },
+        {
+          "question": "What hard rules must every agent follow when working in this repo?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "AGENTS.md",
+            "docs/plans/2026-09-28-003-feat-ep-05-mcp-server-plan.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md"
+          ]
+        },
+        {
+          "question": "Which product risks are listed, such as the ban on heavy machine learning libraries?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/PRD.md",
+            "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md"
+          ]
+        },
+        {
+          "question": "How was the lookup of a symbol by its name planned?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/PRD.md"
+          ]
+        }
+      ]
+    },
+    "weight_0.8": {
+      "hits": 6,
+      "in_default": 6,
+      "mrr": 0.694,
+      "rows": [
+        {
+          "question": "What is the plan for comparing CodeGrasp against Augment on Miela questions?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-006-feat-f-21-augment-comparison-plan.md",
+            "docs/PRD.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md"
+          ]
+        },
+        {
+          "question": "In what order are the phase 1 epics delivered?",
+          "rank": 4,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/intent-engineering/20260928-144936-recheck-phase-1.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md",
+            "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md"
+          ]
+        },
+        {
+          "question": "What problems did the deep review of the local index epic find?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/reviews/deep-review-ep-03-2026-09-28.md",
+            "docs/reviews/deep-review-ep-04-2026-09-29.md",
+            "docs/intent-engineering/20260928-235842-review-feat-ep-03-local-index.md",
+            "docs/intent-engineering/20260929-171534-review-feat-ep-04-search.md",
+            "docs/intent-engineering/20260929-025659-review-feat-ep-03-local-index.md"
+          ]
+        },
+        {
+          "question": "How do I install CodeGrasp and connect it to my coding agent?",
+          "rank": 9,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "docs/plans/2026-09-28-003-feat-ep-05-mcp-server-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md"
+          ]
+        },
+        {
+          "question": "What hard rules must every agent follow when working in this repo?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "AGENTS.md",
+            "docs/plans/2026-09-28-003-feat-ep-05-mcp-server-plan.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "src/codegrasp/store.py"
+          ]
+        },
+        {
+          "question": "Which product risks are listed, such as the ban on heavy machine learning libraries?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/PRD.md",
+            "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md"
+          ]
+        },
+        {
+          "question": "How was the lookup of a symbol by its name planned?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/PRD.md"
+          ]
+        }
+      ]
+    },
+    "weight_0.7": {
+      "hits": 6,
+      "in_default": 6,
+      "mrr": 0.693,
+      "rows": [
+        {
+          "question": "What is the plan for comparing CodeGrasp against Augment on Miela questions?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-006-feat-f-21-augment-comparison-plan.md",
+            "docs/PRD.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md"
+          ]
+        },
+        {
+          "question": "In what order are the phase 1 epics delivered?",
+          "rank": 4,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/intent-engineering/20260928-144936-recheck-phase-1.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md",
+            "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md"
+          ]
+        },
+        {
+          "question": "What problems did the deep review of the local index epic find?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/reviews/deep-review-ep-03-2026-09-28.md",
+            "docs/reviews/deep-review-ep-04-2026-09-29.md",
+            "docs/intent-engineering/20260928-235842-review-feat-ep-03-local-index.md",
+            "docs/intent-engineering/20260929-171534-review-feat-ep-04-search.md",
+            "docs/intent-engineering/20260929-025659-review-feat-ep-03-local-index.md"
+          ]
+        },
+        {
+          "question": "How do I install CodeGrasp and connect it to my coding agent?",
+          "rank": 10,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "docs/plans/2026-09-28-003-feat-ep-05-mcp-server-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "src/codegrasp/__init__.py"
+          ]
+        },
+        {
+          "question": "What hard rules must every agent follow when working in this repo?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "AGENTS.md",
+            "docs/plans/2026-09-28-003-feat-ep-05-mcp-server-plan.md",
+            "src/codegrasp/store.py",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md"
+          ]
+        },
+        {
+          "question": "Which product risks are listed, such as the ban on heavy machine learning libraries?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/PRD.md",
+            "src/codegrasp/embed.py",
+            "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md"
+          ]
+        },
+        {
+          "question": "How was the lookup of a symbol by its name planned?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/PRD.md"
+          ]
+        }
+      ]
+    },
+    "code_first": {
+      "hits": 5,
+      "in_default": 4,
+      "mrr": 0.354,
+      "rows": [
+        {
+          "question": "What is the plan for comparing CodeGrasp against Augment on Miela questions?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/plans/2026-09-28-006-feat-f-21-augment-comparison-plan.md",
+            "docs/PRD.md",
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md"
+          ]
+        },
+        {
+          "question": "In what order are the phase 1 epics delivered?",
+          "rank": 4,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+            "docs/intent-engineering/20260928-144936-recheck-phase-1.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md",
+            "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md"
+          ]
+        },
+        {
+          "question": "What problems did the deep review of the local index epic find?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "src/codegrasp/index.py",
+            "docs/reviews/deep-review-ep-03-2026-09-28.md",
+            "docs/reviews/deep-review-ep-04-2026-09-29.md",
+            "docs/intent-engineering/20260928-235842-review-feat-ep-03-local-index.md",
+            "docs/intent-engineering/20260929-171534-review-feat-ep-04-search.md"
+          ]
+        },
+        {
+          "question": "How do I install CodeGrasp and connect it to my coding agent?",
+          "rank": 15,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "src/codegrasp/__init__.py",
+            "src/codegrasp/cli.py",
+            "src/codegrasp/embed.py",
+            "src/codegrasp/store.py",
+            "src/codegrasp/index.py"
+          ]
+        },
+        {
+          "question": "What hard rules must every agent follow when working in this repo?",
+          "rank": 8,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "src/codegrasp/store.py",
+            "src/codegrasp/walk.py",
+            "src/codegrasp/embed.py",
+            "src/codegrasp/chunk.py",
+            "src/codegrasp/index.py"
+          ]
+        },
+        {
+          "question": "Which product risks are listed, such as the ban on heavy machine learning libraries?",
+          "rank": 5,
+          "hit": true,
+          "in_default": false,
+          "top5": [
+            "src/codegrasp/embed.py",
+            "src/codegrasp/walk.py",
+            "pyproject.toml",
+            "src/codegrasp/index.py",
+            "docs/PRD.md"
+          ]
+        },
+        {
+          "question": "How was the lookup of a symbol by its name planned?",
+          "rank": 3,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "src/codegrasp/search.py",
+            "src/codegrasp/walk.py",
+            "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+            "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+            "docs/plans/INDEX-phase-1.md"
+          ]
+        }
+      ]
+    }
+  }
+}

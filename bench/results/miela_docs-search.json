@@ -1,0 +1,964 @@
+{
+  "repo": "miela",
+  "rules": {
+    "plain": {
+      "hits": 9,
+      "in_default": 9,
+      "mrr": 0.828,
+      "rows": [
+        {
+          "question": "How do I roll back a bad production deploy?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/runbook.md",
+            "docs/plans/2026-08-23-001-refactor-remove-global-manager-tier-plan.md",
+            "docs/plans/2026-04-23-002-fix-bulk-export-production-freeze-plan.md",
+            "docs/other/va-master-independence.md",
+            "docs/meetings/20260807-johan-simon/fathom_transcript.md"
+          ]
+        },
+        {
+          "question": "What are the steps to get the dev container running on my laptop?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/local-setup.md",
+            "docs/meetings/20260819-johan-simon/fathom_transcript.md",
+            "docs/other/prod-sim.md",
+            "docs/meetings/2026-07-08-simon-johan-continued-transcript.md",
+            "bin/db-pull-prod"
+          ]
+        },
+        {
+          "question": "Which surviving mutants are known to be equivalent, and why are they accepted?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/mutation-testing.md",
+            ".mutineer.yml",
+            "docs/prds/20260917-client-page/validation/claude-20260921.md",
+            "docs/prds/20260917-client-page/prd_19_va_master_independence.md",
+            "docs/plans/2026-03-23-001-refactor-toggl-service-to-interactor-pattern-plan.md"
+          ]
+        },
+        {
+          "question": "How do I run the app, the invoice service, and the database in containers to mimic production on my machine?",
+          "rank": 13,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "docs/plans/2026-04-21-003-chore-local-prod-sim-plan.md",
+            "docs/other/runbook.md",
+            "docs/plans/2026-06-01-003-feat-staging-environment-plan.md",
+            "docker/prod-sim/compose.yml",
+            "docs/meetings/20260819-johan-simon/zoom_transcript.md"
+          ]
+        },
+        {
+          "question": "What does the brand logomark look like, and which colours does the brand use?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/design-system.md",
+            "docs/plans/2026-02-28-feat-brand-kit-design-system-foundation-plan.md",
+            "docs/plans/2026-02-28-feat-brand-kit-view-migration-plan.md",
+            "app/views/shared/_logo.html.erb",
+            "app/views/shared/_wordmark.html.erb"
+          ]
+        },
+        {
+          "question": "What are the steps to rehearse moving reference data ownership off the old master system, and how is it rolled back?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/va-master-independence.md",
+            "docs/prds/20260917-client-page/prd_19_va_master_independence.md",
+            "STATUS.md",
+            "docs/plans/2026-09-21-001-refactor-va-master-independence-plan.md",
+            "docs/prds/20260917-client-page/validation/independence-20260921.md"
+          ]
+        },
+        {
+          "question": "What fields does the invoice rendering microservice expect in a request, and how are its errors mapped?",
+          "rank": 5,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "test/clients/miela_invoice_client_test.rb",
+            "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.md",
+            "docs/plans/2026-07-10-003-feat-prd-03-invoice-key-request-form-plan.md",
+            "test/integration/invoice_key_requests_test.rb",
+            "docs/other/invoice_service.md"
+          ]
+        },
+        {
+          "question": "Which refusals are expected by design after permission enforcement was switched on?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/currentscope-expected-denials.md",
+            "test/integration/current_scope_enforce_readiness_test.rb",
+            "docs/plans/2026-08-25-001-fix-current-scope-enforce-blockers-plan.md",
+            "test/integration/current_scope_denial_ux_test.rb",
+            "docs/plans/2026-08-07-001-feat-currentscope-u5-enforce-flip-plan.md"
+          ]
+        },
+        {
+          "question": "What are the requirements for admins editing the list of entities, workstreams, and leads?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/prds/phase_6/prd_02_reference_tables.md",
+            "docs/plans/2026-07-10-002-feat-prd-02-reference-tables-workstream-leads-plan.md",
+            "docs/plans/2026-03-21-008-feat-admin-crud-surface-audit-requirements-plan.md",
+            "app/controllers/manage/workstreams_controller.rb",
+            "db/seeds/current_scope_roles.rb"
+          ]
+        },
+        {
+          "question": "What are the requirements for uploading and downloading files on a client's page?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/prds/20260917-client-page/prd_14_client_documents.md",
+            "docs/plans/2026-03-21-005-feat-time-entries-page-uiux-requirements-plan.md",
+            "docs/prds/20260917-client-page/README.md",
+            "docs/prds/20260917-client-page/VALIDATE.md",
+            "docs/prds/20260917-client-page/prd_16_client_change_notices_and_blockers.md"
+          ]
+        }
+      ]
+    },
+    "weight_0.95": {
+      "hits": 9,
+      "in_default": 9,
+      "mrr": 0.827,
+      "rows": [
+        {
+          "question": "How do I roll back a bad production deploy?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/runbook.md",
+            "docs/plans/2026-08-23-001-refactor-remove-global-manager-tier-plan.md",
+            "docs/plans/2026-04-23-002-fix-bulk-export-production-freeze-plan.md",
+            "docs/other/va-master-independence.md",
+            "docs/meetings/20260807-johan-simon/fathom_transcript.md"
+          ]
+        },
+        {
+          "question": "What are the steps to get the dev container running on my laptop?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/local-setup.md",
+            "bin/db-pull-prod",
+            "docs/meetings/20260819-johan-simon/fathom_transcript.md",
+            "docs/other/prod-sim.md",
+            "docs/meetings/2026-07-08-simon-johan-continued-transcript.md"
+          ]
+        },
+        {
+          "question": "Which surviving mutants are known to be equivalent, and why are they accepted?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/mutation-testing.md",
+            ".mutineer.yml",
+            "docs/prds/20260917-client-page/validation/claude-20260921.md",
+            "docs/prds/20260917-client-page/prd_19_va_master_independence.md",
+            "docs/plans/2026-03-23-001-refactor-toggl-service-to-interactor-pattern-plan.md"
+          ]
+        },
+        {
+          "question": "How do I run the app, the invoice service, and the database in containers to mimic production on my machine?",
+          "rank": 14,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "docs/plans/2026-04-21-003-chore-local-prod-sim-plan.md",
+            "docs/other/runbook.md",
+            "docs/plans/2026-06-01-003-feat-staging-environment-plan.md",
+            "docker/prod-sim/compose.yml",
+            "docs/meetings/20260819-johan-simon/zoom_transcript.md"
+          ]
+        },
+        {
+          "question": "What does the brand logomark look like, and which colours does the brand use?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/design-system.md",
+            "docs/plans/2026-02-28-feat-brand-kit-design-system-foundation-plan.md",
+            "app/views/shared/_logo.html.erb",
+            "app/views/shared/_wordmark.html.erb",
+            "docs/plans/2026-02-28-feat-brand-kit-view-migration-plan.md"
+          ]
+        },
+        {
+          "question": "What are the steps to rehearse moving reference data ownership off the old master system, and how is it rolled back?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/va-master-independence.md",
+            "docs/prds/20260917-client-page/prd_19_va_master_independence.md",
+            "STATUS.md",
+            "docs/plans/2026-09-21-001-refactor-va-master-independence-plan.md",
+            "docs/prds/20260917-client-page/validation/independence-20260921.md"
+          ]
+        },
+        {
+          "question": "What fields does the invoice rendering microservice expect in a request, and how are its errors mapped?",
+          "rank": 5,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "test/clients/miela_invoice_client_test.rb",
+            "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.md",
+            "docs/plans/2026-07-10-003-feat-prd-03-invoice-key-request-form-plan.md",
+            "test/integration/invoice_key_requests_test.rb",
+            "docs/other/invoice_service.md"
+          ]
+        },
+        {
+          "question": "Which refusals are expected by design after permission enforcement was switched on?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/currentscope-expected-denials.md",
+            "test/integration/current_scope_enforce_readiness_test.rb",
+            "docs/plans/2026-08-25-001-fix-current-scope-enforce-blockers-plan.md",
+            "test/integration/current_scope_denial_ux_test.rb",
+            "docs/plans/2026-08-07-001-feat-currentscope-u5-enforce-flip-plan.md"
+          ]
+        },
+        {
+          "question": "What are the requirements for admins editing the list of entities, workstreams, and leads?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/prds/phase_6/prd_02_reference_tables.md",
+            "app/controllers/manage/workstreams_controller.rb",
+            "docs/plans/2026-07-10-002-feat-prd-02-reference-tables-workstream-leads-plan.md",
+            "docs/plans/2026-03-21-008-feat-admin-crud-surface-audit-requirements-plan.md",
+            "db/seeds/current_scope_roles.rb"
+          ]
+        },
+        {
+          "question": "What are the requirements for uploading and downloading files on a client's page?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/prds/20260917-client-page/prd_14_client_documents.md",
+            "docs/plans/2026-03-21-005-feat-time-entries-page-uiux-requirements-plan.md",
+            "docs/prds/20260917-client-page/README.md",
+            "docs/prds/20260917-client-page/VALIDATE.md",
+            "docs/prds/20260917-client-page/prd_16_client_change_notices_and_blockers.md"
+          ]
+        }
+      ]
+    },
+    "weight_0.9": {
+      "hits": 9,
+      "in_default": 9,
+      "mrr": 0.727,
+      "rows": [
+        {
+          "question": "How do I roll back a bad production deploy?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/runbook.md",
+            "docs/plans/2026-08-23-001-refactor-remove-global-manager-tier-plan.md",
+            "docs/plans/2026-04-23-002-fix-bulk-export-production-freeze-plan.md",
+            "docs/other/va-master-independence.md",
+            "docs/meetings/20260807-johan-simon/fathom_transcript.md"
+          ]
+        },
+        {
+          "question": "What are the steps to get the dev container running on my laptop?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/local-setup.md",
+            "bin/db-pull-prod",
+            ".github/workflows/ci.yml",
+            "docs/meetings/20260819-johan-simon/fathom_transcript.md",
+            "docs/other/prod-sim.md"
+          ]
+        },
+        {
+          "question": "Which surviving mutants are known to be equivalent, and why are they accepted?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            ".mutineer.yml",
+            "docs/other/mutation-testing.md",
+            "docs/prds/20260917-client-page/validation/claude-20260921.md",
+            "docs/prds/20260917-client-page/prd_19_va_master_independence.md",
+            "docs/plans/2026-03-23-001-refactor-toggl-service-to-interactor-pattern-plan.md"
+          ]
+        },
+        {
+          "question": "How do I run the app, the invoice service, and the database in containers to mimic production on my machine?",
+          "rank": 14,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "docs/plans/2026-04-21-003-chore-local-prod-sim-plan.md",
+            "docs/other/runbook.md",
+            "docker/prod-sim/compose.yml",
+            "docs/plans/2026-06-01-003-feat-staging-environment-plan.md",
+            "docs/meetings/20260819-johan-simon/zoom_transcript.md"
+          ]
+        },
+        {
+          "question": "What does the brand logomark look like, and which colours does the brand use?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/design-system.md",
+            "app/views/shared/_logo.html.erb",
+            "app/views/shared/_wordmark.html.erb",
+            "docs/plans/2026-02-28-feat-brand-kit-design-system-foundation-plan.md",
+            "docs/plans/2026-02-28-feat-brand-kit-view-migration-plan.md"
+          ]
+        },
+        {
+          "question": "What are the steps to rehearse moving reference data ownership off the old master system, and how is it rolled back?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/va-master-independence.md",
+            "docs/prds/20260917-client-page/prd_19_va_master_independence.md",
+            "STATUS.md",
+            "docs/plans/2026-09-21-001-refactor-va-master-independence-plan.md",
+            "script/va_master_replay.rb"
+          ]
+        },
+        {
+          "question": "What fields does the invoice rendering microservice expect in a request, and how are its errors mapped?",
+          "rank": 5,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "test/clients/miela_invoice_client_test.rb",
+            "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.md",
+            "docs/plans/2026-07-10-003-feat-prd-03-invoice-key-request-form-plan.md",
+            "test/integration/invoice_key_requests_test.rb",
+            "docs/other/invoice_service.md"
+          ]
+        },
+        {
+          "question": "Which refusals are expected by design after permission enforcement was switched on?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/currentscope-expected-denials.md",
+            "test/integration/current_scope_enforce_readiness_test.rb",
+            "docs/plans/2026-08-25-001-fix-current-scope-enforce-blockers-plan.md",
+            "test/integration/current_scope_denial_ux_test.rb",
+            "config/initializers/current_scope.rb"
+          ]
+        },
+        {
+          "question": "What are the requirements for admins editing the list of entities, workstreams, and leads?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/controllers/manage/workstreams_controller.rb",
+            "docs/prds/phase_6/prd_02_reference_tables.md",
+            "docs/plans/2026-07-10-002-feat-prd-02-reference-tables-workstream-leads-plan.md",
+            "docs/plans/2026-03-21-008-feat-admin-crud-surface-audit-requirements-plan.md",
+            "db/seeds/current_scope_roles.rb"
+          ]
+        },
+        {
+          "question": "What are the requirements for uploading and downloading files on a client's page?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/prds/20260917-client-page/prd_14_client_documents.md",
+            "docs/plans/2026-03-21-005-feat-time-entries-page-uiux-requirements-plan.md",
+            "docs/prds/20260917-client-page/README.md",
+            "docs/prds/20260917-client-page/VALIDATE.md",
+            "docs/prds/20260917-client-page/prd_16_client_change_notices_and_blockers.md"
+          ]
+        }
+      ]
+    },
+    "weight_0.85": {
+      "hits": 8,
+      "in_default": 9,
+      "mrr": 0.656,
+      "rows": [
+        {
+          "question": "How do I roll back a bad production deploy?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/runbook.md",
+            "docs/plans/2026-08-23-001-refactor-remove-global-manager-tier-plan.md",
+            "docs/plans/2026-04-23-002-fix-bulk-export-production-freeze-plan.md",
+            "docs/other/va-master-independence.md",
+            "docs/meetings/20260807-johan-simon/fathom_transcript.md"
+          ]
+        },
+        {
+          "question": "What are the steps to get the dev container running on my laptop?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/local-setup.md",
+            "bin/db-pull-prod",
+            ".github/workflows/ci.yml",
+            "script/staging/u5_walkthrough.js",
+            "Dockerfile"
+          ]
+        },
+        {
+          "question": "Which surviving mutants are known to be equivalent, and why are they accepted?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            ".mutineer.yml",
+            "docs/other/mutation-testing.md",
+            "docs/prds/20260917-client-page/validation/claude-20260921.md",
+            "docs/prds/20260917-client-page/prd_19_va_master_independence.md",
+            "docs/plans/2026-03-23-001-refactor-toggl-service-to-interactor-pattern-plan.md"
+          ]
+        },
+        {
+          "question": "How do I run the app, the invoice service, and the database in containers to mimic production on my machine?",
+          "rank": 16,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "docs/plans/2026-04-21-003-chore-local-prod-sim-plan.md",
+            "docs/other/runbook.md",
+            "docker/prod-sim/compose.yml",
+            "docs/plans/2026-06-01-003-feat-staging-environment-plan.md",
+            "docs/meetings/20260819-johan-simon/zoom_transcript.md"
+          ]
+        },
+        {
+          "question": "What does the brand logomark look like, and which colours does the brand use?",
+          "rank": 3,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/views/shared/_logo.html.erb",
+            "app/views/shared/_wordmark.html.erb",
+            "docs/other/design-system.md",
+            "docs/plans/2026-02-28-feat-brand-kit-design-system-foundation-plan.md",
+            "docs/plans/2026-02-28-feat-brand-kit-view-migration-plan.md"
+          ]
+        },
+        {
+          "question": "What are the steps to rehearse moving reference data ownership off the old master system, and how is it rolled back?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/va-master-independence.md",
+            "docs/prds/20260917-client-page/prd_19_va_master_independence.md",
+            "script/va_master_replay.rb",
+            "STATUS.md",
+            "docs/plans/2026-09-21-001-refactor-va-master-independence-plan.md"
+          ]
+        },
+        {
+          "question": "What fields does the invoice rendering microservice expect in a request, and how are its errors mapped?",
+          "rank": 6,
+          "hit": false,
+          "in_default": true,
+          "top5": [
+            "test/clients/miela_invoice_client_test.rb",
+            "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.md",
+            "docs/plans/2026-07-10-003-feat-prd-03-invoice-key-request-form-plan.md",
+            "app/interactors/invoice_service/generate_va_submission_bundle.rb",
+            "test/integration/invoice_key_requests_test.rb"
+          ]
+        },
+        {
+          "question": "Which refusals are expected by design after permission enforcement was switched on?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/currentscope-expected-denials.md",
+            "test/integration/current_scope_enforce_readiness_test.rb",
+            "docs/plans/2026-08-25-001-fix-current-scope-enforce-blockers-plan.md",
+            "test/integration/current_scope_denial_ux_test.rb",
+            "config/initializers/current_scope.rb"
+          ]
+        },
+        {
+          "question": "What are the requirements for admins editing the list of entities, workstreams, and leads?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/controllers/manage/workstreams_controller.rb",
+            "docs/prds/phase_6/prd_02_reference_tables.md",
+            "docs/plans/2026-07-10-002-feat-prd-02-reference-tables-workstream-leads-plan.md",
+            "docs/plans/2026-03-21-008-feat-admin-crud-surface-audit-requirements-plan.md",
+            "db/seeds/current_scope_roles.rb"
+          ]
+        },
+        {
+          "question": "What are the requirements for uploading and downloading files on a client's page?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/prds/20260917-client-page/prd_14_client_documents.md",
+            "docs/plans/2026-03-21-005-feat-time-entries-page-uiux-requirements-plan.md",
+            "docs/prds/20260917-client-page/README.md",
+            "docs/prds/20260917-client-page/VALIDATE.md",
+            "docs/prds/20260917-client-page/prd_16_client_change_notices_and_blockers.md"
+          ]
+        }
+      ]
+    },
+    "weight_0.8": {
+      "hits": 8,
+      "in_default": 9,
+      "mrr": 0.656,
+      "rows": [
+        {
+          "question": "How do I roll back a bad production deploy?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/runbook.md",
+            "docs/plans/2026-08-23-001-refactor-remove-global-manager-tier-plan.md",
+            "docs/plans/2026-04-23-002-fix-bulk-export-production-freeze-plan.md",
+            "docs/other/va-master-independence.md",
+            "docs/meetings/20260807-johan-simon/fathom_transcript.md"
+          ]
+        },
+        {
+          "question": "What are the steps to get the dev container running on my laptop?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/local-setup.md",
+            "bin/db-pull-prod",
+            ".github/workflows/ci.yml",
+            "script/staging/u5_walkthrough.js",
+            "Dockerfile"
+          ]
+        },
+        {
+          "question": "Which surviving mutants are known to be equivalent, and why are they accepted?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            ".mutineer.yml",
+            "docs/other/mutation-testing.md",
+            "docs/prds/20260917-client-page/validation/claude-20260921.md",
+            "docs/prds/20260917-client-page/prd_19_va_master_independence.md",
+            "docs/plans/2026-03-23-001-refactor-toggl-service-to-interactor-pattern-plan.md"
+          ]
+        },
+        {
+          "question": "How do I run the app, the invoice service, and the database in containers to mimic production on my machine?",
+          "rank": 16,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "docs/plans/2026-04-21-003-chore-local-prod-sim-plan.md",
+            "docs/other/runbook.md",
+            "docker/prod-sim/compose.yml",
+            "docs/plans/2026-06-01-003-feat-staging-environment-plan.md",
+            "docs/meetings/20260819-johan-simon/zoom_transcript.md"
+          ]
+        },
+        {
+          "question": "What does the brand logomark look like, and which colours does the brand use?",
+          "rank": 3,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/views/shared/_logo.html.erb",
+            "app/views/shared/_wordmark.html.erb",
+            "docs/other/design-system.md",
+            "docs/plans/2026-02-28-feat-brand-kit-design-system-foundation-plan.md",
+            "docs/plans/2026-02-28-feat-brand-kit-view-migration-plan.md"
+          ]
+        },
+        {
+          "question": "What are the steps to rehearse moving reference data ownership off the old master system, and how is it rolled back?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/va-master-independence.md",
+            "script/va_master_replay.rb",
+            "docs/prds/20260917-client-page/prd_19_va_master_independence.md",
+            "STATUS.md",
+            "docs/plans/2026-09-21-001-refactor-va-master-independence-plan.md"
+          ]
+        },
+        {
+          "question": "What fields does the invoice rendering microservice expect in a request, and how are its errors mapped?",
+          "rank": 6,
+          "hit": false,
+          "in_default": true,
+          "top5": [
+            "test/clients/miela_invoice_client_test.rb",
+            "app/interactors/invoice_service/generate_va_submission_bundle.rb",
+            "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.md",
+            "docs/plans/2026-07-10-003-feat-prd-03-invoice-key-request-form-plan.md",
+            "test/integration/invoice_key_requests_test.rb"
+          ]
+        },
+        {
+          "question": "Which refusals are expected by design after permission enforcement was switched on?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/currentscope-expected-denials.md",
+            "test/integration/current_scope_enforce_readiness_test.rb",
+            "docs/plans/2026-08-25-001-fix-current-scope-enforce-blockers-plan.md",
+            "config/initializers/current_scope.rb",
+            "test/integration/current_scope_denial_ux_test.rb"
+          ]
+        },
+        {
+          "question": "What are the requirements for admins editing the list of entities, workstreams, and leads?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/controllers/manage/workstreams_controller.rb",
+            "docs/prds/phase_6/prd_02_reference_tables.md",
+            "docs/plans/2026-07-10-002-feat-prd-02-reference-tables-workstream-leads-plan.md",
+            "db/seeds/current_scope_roles.rb",
+            "docs/plans/2026-03-21-008-feat-admin-crud-surface-audit-requirements-plan.md"
+          ]
+        },
+        {
+          "question": "What are the requirements for uploading and downloading files on a client's page?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/prds/20260917-client-page/prd_14_client_documents.md",
+            "docs/plans/2026-03-21-005-feat-time-entries-page-uiux-requirements-plan.md",
+            "docs/prds/20260917-client-page/README.md",
+            "docs/prds/20260917-client-page/VALIDATE.md",
+            "docs/prds/20260917-client-page/prd_16_client_change_notices_and_blockers.md"
+          ]
+        }
+      ]
+    },
+    "weight_0.7": {
+      "hits": 8,
+      "in_default": 9,
+      "mrr": 0.538,
+      "rows": [
+        {
+          "question": "How do I roll back a bad production deploy?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/runbook.md",
+            "docs/plans/2026-08-23-001-refactor-remove-global-manager-tier-plan.md",
+            "docs/plans/2026-04-23-002-fix-bulk-export-production-freeze-plan.md",
+            "docs/other/va-master-independence.md",
+            "docs/meetings/20260807-johan-simon/fathom_transcript.md"
+          ]
+        },
+        {
+          "question": "What are the steps to get the dev container running on my laptop?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/other/local-setup.md",
+            "bin/db-pull-prod",
+            ".github/workflows/ci.yml",
+            "script/staging/u5_walkthrough.js",
+            "Dockerfile"
+          ]
+        },
+        {
+          "question": "Which surviving mutants are known to be equivalent, and why are they accepted?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            ".mutineer.yml",
+            "docs/other/mutation-testing.md",
+            "docs/prds/20260917-client-page/validation/claude-20260921.md",
+            "docs/prds/20260917-client-page/prd_19_va_master_independence.md",
+            "docs/plans/2026-03-23-001-refactor-toggl-service-to-interactor-pattern-plan.md"
+          ]
+        },
+        {
+          "question": "How do I run the app, the invoice service, and the database in containers to mimic production on my machine?",
+          "rank": 20,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "docker/prod-sim/compose.yml",
+            "docs/plans/2026-04-21-003-chore-local-prod-sim-plan.md",
+            "docs/other/runbook.md",
+            "docs/plans/2026-06-01-003-feat-staging-environment-plan.md",
+            "docs/meetings/20260819-johan-simon/zoom_transcript.md"
+          ]
+        },
+        {
+          "question": "What does the brand logomark look like, and which colours does the brand use?",
+          "rank": 3,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/views/shared/_logo.html.erb",
+            "app/views/shared/_wordmark.html.erb",
+            "docs/other/design-system.md",
+            "app/views/admin/styleguide/show.html.erb",
+            "docs/plans/2026-02-28-feat-brand-kit-design-system-foundation-plan.md"
+          ]
+        },
+        {
+          "question": "What are the steps to rehearse moving reference data ownership off the old master system, and how is it rolled back?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "script/va_master_replay.rb",
+            "docs/other/va-master-independence.md",
+            "lib/tasks/import_va_master.rake",
+            "docs/prds/20260917-client-page/prd_19_va_master_independence.md",
+            "STATUS.md"
+          ]
+        },
+        {
+          "question": "What fields does the invoice rendering microservice expect in a request, and how are its errors mapped?",
+          "rank": 6,
+          "hit": false,
+          "in_default": true,
+          "top5": [
+            "app/interactors/invoice_service/generate_va_submission_bundle.rb",
+            "test/clients/miela_invoice_client_test.rb",
+            "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.md",
+            "docs/plans/2026-07-10-003-feat-prd-03-invoice-key-request-form-plan.md",
+            "test/integration/invoice_key_requests_test.rb"
+          ]
+        },
+        {
+          "question": "Which refusals are expected by design after permission enforcement was switched on?",
+          "rank": 2,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "config/initializers/current_scope.rb",
+            "docs/other/currentscope-expected-denials.md",
+            "test/integration/current_scope_enforce_readiness_test.rb",
+            "docs/plans/2026-08-25-001-fix-current-scope-enforce-blockers-plan.md",
+            "test/integration/current_scope_denial_ux_test.rb"
+          ]
+        },
+        {
+          "question": "What are the requirements for admins editing the list of entities, workstreams, and leads?",
+          "rank": 3,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "app/controllers/manage/workstreams_controller.rb",
+            "db/seeds/current_scope_roles.rb",
+            "docs/prds/phase_6/prd_02_reference_tables.md",
+            "docs/plans/2026-07-10-002-feat-prd-02-reference-tables-workstream-leads-plan.md",
+            "docs/plans/2026-03-21-008-feat-admin-crud-surface-audit-requirements-plan.md"
+          ]
+        },
+        {
+          "question": "What are the requirements for uploading and downloading files on a client's page?",
+          "rank": 1,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            "docs/prds/20260917-client-page/prd_14_client_documents.md",
+            "docs/plans/2026-03-21-005-feat-time-entries-page-uiux-requirements-plan.md",
+            "e2e/specs/manager-invoice-keys.spec.ts",
+            "docs/prds/20260917-client-page/README.md",
+            "docs/prds/20260917-client-page/VALIDATE.md"
+          ]
+        }
+      ]
+    },
+    "code_first": {
+      "hits": 1,
+      "in_default": 2,
+      "mrr": 0.103,
+      "rows": [
+        {
+          "question": "How do I roll back a bad production deploy?",
+          "rank": 14,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/controllers/application_controller.rb",
+            "app/jobs/sync_all_users_job.rb",
+            "docs/breakdown_of_next_phases/visualizers/prd_03.html",
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "app/interactors/time_entries/backfill_orphaned_entries.rb"
+          ]
+        },
+        {
+          "question": "What are the steps to get the dev container running on my laptop?",
+          "rank": 15,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "bin/db-pull-prod",
+            ".github/workflows/ci.yml",
+            "script/staging/u5_walkthrough.js",
+            "Dockerfile",
+            "Procfile.dev"
+          ]
+        },
+        {
+          "question": "Which surviving mutants are known to be equivalent, and why are they accepted?",
+          "rank": 5,
+          "hit": true,
+          "in_default": true,
+          "top5": [
+            ".mutineer.yml",
+            "app/models/billing_code_request.rb",
+            "lib/tasks/toggl_parity.rake",
+            "app/queries/va_master/snapshot_comparison.rb",
+            "docs/other/mutation-testing.md"
+          ]
+        },
+        {
+          "question": "How do I run the app, the invoice service, and the database in containers to mimic production on my machine?",
+          "rank": 20,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "docker/prod-sim/compose.yml",
+            "script/remediation/run_orphan_cleanup.sh",
+            "bin/db-pull-prod",
+            ".devcontainer/compose.yaml",
+            "bin/prod-sim"
+          ]
+        },
+        {
+          "question": "What does the brand logomark look like, and which colours does the brand use?",
+          "rank": 9,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/views/shared/_logo.html.erb",
+            "app/views/shared/_wordmark.html.erb",
+            "app/views/admin/styleguide/show.html.erb",
+            "app/views/layouts/admin.html.erb",
+            "app/assets/tailwind/application.css"
+          ]
+        },
+        {
+          "question": "What are the steps to rehearse moving reference data ownership off the old master system, and how is it rolled back?",
+          "rank": 9,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "script/va_master_replay.rb",
+            "lib/tasks/import_va_master.rake",
+            "app/interactors/va_master/switch_to_miela.rb",
+            "app/interactors/va_master/persist_data.rb",
+            "app/models/app_config.rb"
+          ]
+        },
+        {
+          "question": "What fields does the invoice rendering microservice expect in a request, and how are its errors mapped?",
+          "rank": 29,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/interactors/invoice_service/generate_va_submission_bundle.rb",
+            "app/interactors/invoice_service/generate_invoice.rb",
+            "app/views/manage/invoice_key_change_requests/new.html.erb",
+            "app/views/manage/invoice_keys/_form.html.erb",
+            "app/views/manage/billing_code_requests/new.html.erb"
+          ]
+        },
+        {
+          "question": "Which refusals are expected by design after permission enforcement was switched on?",
+          "rank": 6,
+          "hit": false,
+          "in_default": true,
+          "top5": [
+            "config/initializers/current_scope.rb",
+            "app/controllers/application_controller.rb",
+            "e2e/specs/va-entities.spec.ts",
+            "db/migrate/20260830090000_grant_manage_requests_show_to_seeded_roles.rb",
+            "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.html"
+          ]
+        },
+        {
+          "question": "What are the requirements for admins editing the list of entities, workstreams, and leads?",
+          "rank": 11,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "app/controllers/manage/workstreams_controller.rb",
+            "db/seeds/current_scope_roles.rb",
+            "app/controllers/admin/users_controller.rb",
+            "docs/breakdown_of_next_phases/visualizers/prd_02.html",
+            "e2e/specs/admin-user-edit.spec.ts"
+          ]
+        },
+        {
+          "question": "What are the requirements for uploading and downloading files on a client's page?",
+          "rank": 8,
+          "hit": false,
+          "in_default": false,
+          "top5": [
+            "e2e/specs/manager-invoice-keys.spec.ts",
+            "app/controllers/manager/invoice_keys_controller.rb",
+            "config/routes.rb",
+            "app/controllers/admin/backstage_controller.rb",
+            "e2e/helpers/upload.ts"
+          ]
+        }
+      ]
+    }
+  }
+}

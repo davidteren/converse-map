@@ -1,0 +1,48 @@
+method,family,engine,rule,question_set,repo,answer_kind,hits,questions,hit_rate,mrr,embed_seconds,cost_usd,query_ms,verdict,source
+"Vector only, Voyage code 4, plain",vector,Voyage code 4,plain,code_grasp,CodeGrasp,code,12,12,1.0,0.958,27.41,0.030410400000000004,860.95,,bench/results/code_grasp-voyage-ranking.json
+"Vector only, Voyage code 4, code first",vector,Voyage code 4,code first,code_grasp,CodeGrasp,code,12,12,1.0,1.0,27.41,0.030410400000000004,860.95,,bench/results/code_grasp-voyage-ranking.json
+"Vector only, Voyage code 4, score penalty 0.02",vector,Voyage code 4,score penalty 0.02,code_grasp,CodeGrasp,code,12,12,1.0,0.958,27.41,0.030410400000000004,860.95,,bench/results/code_grasp-voyage-ranking.json
+"Vector only, Voyage code 4, score penalty 0.05",vector,Voyage code 4,score penalty 0.05,code_grasp,CodeGrasp,code,12,12,1.0,0.958,27.41,0.030410400000000004,860.95,,bench/results/code_grasp-voyage-ranking.json
+"Vector only, Voyage code 4, score penalty 0.1",vector,Voyage code 4,score penalty 0.1,code_grasp,CodeGrasp,code,12,12,1.0,1.0,27.41,0.030410400000000004,860.95,,bench/results/code_grasp-voyage-ranking.json
+"Vector only, EmbeddingGemma 2, plain",vector,EmbeddingGemma 2,plain,code_grasp,CodeGrasp,code,12,12,1.0,0.882,220.86,0.0,50.8,"Not now: about 60 times slower to index on this Mac, needs Torch",bench/results/code_grasp-gemma-ranking.json
+"Vector only, EmbeddingGemma 2, code first",vector,EmbeddingGemma 2,code first,code_grasp,CodeGrasp,code,12,12,1.0,0.958,220.86,0.0,50.8,"Not now: about 60 times slower to index on this Mac, needs Torch",bench/results/code_grasp-gemma-ranking.json
+"Vector only, EmbeddingGemma 2, score penalty 0.02",vector,EmbeddingGemma 2,score penalty 0.02,code_grasp,CodeGrasp,code,12,12,1.0,0.917,220.86,0.0,50.8,"Not now: about 60 times slower to index on this Mac, needs Torch",bench/results/code_grasp-gemma-ranking.json
+"Vector only, EmbeddingGemma 2, score penalty 0.05",vector,EmbeddingGemma 2,score penalty 0.05,code_grasp,CodeGrasp,code,12,12,1.0,0.958,220.86,0.0,50.8,"Not now: about 60 times slower to index on this Mac, needs Torch",bench/results/code_grasp-gemma-ranking.json
+"Vector only, EmbeddingGemma 2, score penalty 0.1",vector,EmbeddingGemma 2,score penalty 0.1,code_grasp,CodeGrasp,code,12,12,1.0,0.958,220.86,0.0,50.8,"Not now: about 60 times slower to index on this Mac, needs Torch",bench/results/code_grasp-gemma-ranking.json
+"CodeGrasp search, plain",search,Voyage code 4,plain,code_grasp,CodeGrasp,code,12,12,1.0,0.771,,,,Baseline: CodeGrasp today,bench/results/code_grasp-search.json
+"CodeGrasp search, soft weight 0.95",search,Voyage code 4,soft weight 0.95,code_grasp,CodeGrasp,code,12,12,1.0,0.917,,,,"Best so far: code answers rise, docs unchanged",bench/results/code_grasp-search.json
+"CodeGrasp search, soft weight 0.9",search,Voyage code 4,soft weight 0.9,code_grasp,CodeGrasp,code,12,12,1.0,0.917,,,,,bench/results/code_grasp-search.json
+"CodeGrasp search, soft weight 0.85",search,Voyage code 4,soft weight 0.85,code_grasp,CodeGrasp,code,12,12,1.0,0.917,,,,,bench/results/code_grasp-search.json
+"CodeGrasp search, soft weight 0.8",search,Voyage code 4,soft weight 0.8,code_grasp,CodeGrasp,code,12,12,1.0,0.917,,,,,bench/results/code_grasp-search.json
+"CodeGrasp search, soft weight 0.7",search,Voyage code 4,soft weight 0.7,code_grasp,CodeGrasp,code,12,12,1.0,0.917,,,,,bench/results/code_grasp-search.json
+"CodeGrasp search, code first",search,Voyage code 4,code first,code_grasp,CodeGrasp,code,12,12,1.0,0.917,,,,Rejected: doc questions collapse,bench/results/code_grasp-search.json
+Augment context engine,augment,Augment,,code_grasp,CodeGrasp,code,11,12,0.917,0.889,,,,Reference: the tool to beat (F-21),bench/results/augment-code_grasp.json
+"CodeGrasp search, plain",search,Voyage code 4,plain,code_grasp_docs,CodeGrasp,docs,6,7,0.857,0.702,,,,Baseline: CodeGrasp today,bench/results/code_grasp_docs-search.json
+"CodeGrasp search, soft weight 0.95",search,Voyage code 4,soft weight 0.95,code_grasp_docs,CodeGrasp,docs,6,7,0.857,0.702,,,,"Best so far: code answers rise, docs unchanged",bench/results/code_grasp_docs-search.json
+"CodeGrasp search, soft weight 0.9",search,Voyage code 4,soft weight 0.9,code_grasp_docs,CodeGrasp,docs,6,7,0.857,0.702,,,,,bench/results/code_grasp_docs-search.json
+"CodeGrasp search, soft weight 0.85",search,Voyage code 4,soft weight 0.85,code_grasp_docs,CodeGrasp,docs,6,7,0.857,0.699,,,,,bench/results/code_grasp_docs-search.json
+"CodeGrasp search, soft weight 0.8",search,Voyage code 4,soft weight 0.8,code_grasp_docs,CodeGrasp,docs,6,7,0.857,0.694,,,,,bench/results/code_grasp_docs-search.json
+"CodeGrasp search, soft weight 0.7",search,Voyage code 4,soft weight 0.7,code_grasp_docs,CodeGrasp,docs,6,7,0.857,0.693,,,,,bench/results/code_grasp_docs-search.json
+"CodeGrasp search, code first",search,Voyage code 4,code first,code_grasp_docs,CodeGrasp,docs,5,7,0.714,0.354,,,,Rejected: doc questions collapse,bench/results/code_grasp_docs-search.json
+Augment context engine,augment,Augment,,code_grasp_docs,CodeGrasp,docs,7,7,1.0,0.75,,,,Reference: the tool to beat (F-21),bench/results/augment-code_grasp_docs.json
+"Vector only, Voyage code 4, plain",vector,Voyage code 4,plain,miela,Miela,code,10,14,0.714,0.501,200.61,0.2860884000000001,1064.35,,bench/results/miela-voyage-ranking.json
+"Vector only, Voyage code 4, code first",vector,Voyage code 4,code first,miela,Miela,code,13,14,0.929,0.693,200.61,0.2860884000000001,1064.35,,bench/results/miela-voyage-ranking.json
+"Vector only, Voyage code 4, score penalty 0.02",vector,Voyage code 4,score penalty 0.02,miela,Miela,code,12,14,0.857,0.591,200.61,0.2860884000000001,1064.35,,bench/results/miela-voyage-ranking.json
+"Vector only, Voyage code 4, score penalty 0.05",vector,Voyage code 4,score penalty 0.05,miela,Miela,code,13,14,0.929,0.661,200.61,0.2860884000000001,1064.35,,bench/results/miela-voyage-ranking.json
+"Vector only, Voyage code 4, score penalty 0.1",vector,Voyage code 4,score penalty 0.1,miela,Miela,code,13,14,0.929,0.693,200.61,0.2860884000000001,1064.35,,bench/results/miela-voyage-ranking.json
+"CodeGrasp search, plain",search,Voyage code 4,plain,miela,Miela,code,11,14,0.786,0.64,,,,Baseline: CodeGrasp today,bench/results/miela-search.json
+"CodeGrasp search, soft weight 0.95",search,Voyage code 4,soft weight 0.95,miela,Miela,code,11,14,0.786,0.73,,,,"Best so far: code answers rise, docs unchanged",bench/results/miela-search.json
+"CodeGrasp search, soft weight 0.9",search,Voyage code 4,soft weight 0.9,miela,Miela,code,11,14,0.786,0.73,,,,,bench/results/miela-search.json
+"CodeGrasp search, soft weight 0.85",search,Voyage code 4,soft weight 0.85,miela,Miela,code,11,14,0.786,0.73,,,,,bench/results/miela-search.json
+"CodeGrasp search, soft weight 0.8",search,Voyage code 4,soft weight 0.8,miela,Miela,code,11,14,0.786,0.731,,,,,bench/results/miela-search.json
+"CodeGrasp search, soft weight 0.7",search,Voyage code 4,soft weight 0.7,miela,Miela,code,11,14,0.786,0.734,,,,,bench/results/miela-search.json
+"CodeGrasp search, code first",search,Voyage code 4,code first,miela,Miela,code,12,14,0.857,0.748,,,,Rejected: doc questions collapse,bench/results/miela-search.json
+Augment context engine,augment,Augment,,miela,Miela,code,11,14,0.786,0.665,,,,Reference: the tool to beat (F-21),bench/results/augment-miela.json
+"CodeGrasp search, plain",search,Voyage code 4,plain,miela_docs,Miela,docs,9,10,0.9,0.828,,,,Baseline: CodeGrasp today,bench/results/miela_docs-search.json
+"CodeGrasp search, soft weight 0.95",search,Voyage code 4,soft weight 0.95,miela_docs,Miela,docs,9,10,0.9,0.827,,,,"Best so far: code answers rise, docs unchanged",bench/results/miela_docs-search.json
+"CodeGrasp search, soft weight 0.9",search,Voyage code 4,soft weight 0.9,miela_docs,Miela,docs,9,10,0.9,0.727,,,,,bench/results/miela_docs-search.json
+"CodeGrasp search, soft weight 0.85",search,Voyage code 4,soft weight 0.85,miela_docs,Miela,docs,8,10,0.8,0.656,,,,,bench/results/miela_docs-search.json
+"CodeGrasp search, soft weight 0.8",search,Voyage code 4,soft weight 0.8,miela_docs,Miela,docs,8,10,0.8,0.656,,,,,bench/results/miela_docs-search.json
+"CodeGrasp search, soft weight 0.7",search,Voyage code 4,soft weight 0.7,miela_docs,Miela,docs,8,10,0.8,0.538,,,,,bench/results/miela_docs-search.json
+"CodeGrasp search, code first",search,Voyage code 4,code first,miela_docs,Miela,docs,1,10,0.1,0.103,,,,Rejected: doc questions collapse,bench/results/miela_docs-search.json
+Augment context engine,augment,Augment,,miela_docs,Miela,docs,7,10,0.7,0.385,,,,Reference: the tool to beat (F-21),bench/results/augment-miela_docs.json
