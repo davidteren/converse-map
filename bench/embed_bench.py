@@ -25,24 +25,10 @@ from pathlib import Path
 import numpy as np
 
 from codegrasp import chunk, embed, walk
+from codegrasp.search import secondary as demoted
 
 TOP_FILES = 20  # files ranked per question; the score uses the set's hit_depth
 PENALTIES = (0.02, 0.05, 0.1)  # subtracted from a Markdown or test chunk's cosine score
-TEST_DIRS = ("test", "tests", "spec")
-
-
-def demoted(path: str) -> bool:
-    """Markdown notes and test files: the kinds that crowded real code out of the top 5."""
-    parts = Path(path).parts
-    name = parts[-1]
-    return (
-        name.endswith(chunk.MARKDOWN_SUFFIXES)
-        or parts[0] in TEST_DIRS
-        or name.endswith(("_test.rb", "_spec.rb", "_test.py"))
-        or (name.startswith("test_") and name.endswith(".py"))
-    )
-
-
 def load_chunks(repo: str) -> list[chunk.Chunk]:
     root = walk.repo_root(repo)
     chunks = []

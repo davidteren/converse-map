@@ -68,6 +68,34 @@ def test_the_fusion_order_worked_out_by_hand():
     assert [chunk_id for chunk_id, _ in search.fuse({"keyword": [1, 2], "vector": [3, 2]}, places.__getitem__)] == [2, 1, 3]
 
 
+def test_code_ranks_before_notes_and_tests_that_match_more_words(capsys, tmp_path, fake_openrouter, monkeypatch):
+    repo = small_repo(tmp_path, {
+        "docs/plan.md": "# Refund ledger\n\nThe refund ledger keeps every refund in the ledger.\n",
+        "test/refund_test.rb": "def test_refund_ledger\n  refund ledger refund ledger\nend\n",
+        "app/refund.rb": "def refund\n  ledger\nend\n",
+    })
+    index_json(capsys, repo)
+    monkeypatch.delenv(embed.KEY)  # keyword only, so word counts alone set the fused order
+    paths = [hit["path"] for hit in search_json(capsys, repo, "refund ledger")["hits"]]
+    assert paths[0] == "app/refund.rb" and set(paths[1:]) == {"docs/plan.md", "test/refund_test.rb"}
+
+
+def test_only_notes_and_tests_still_answer_when_no_code_matches(capsys, tmp_path, fake_openrouter, monkeypatch):
+    repo = small_repo(tmp_path, {"docs/plan.md": "# Refund ledger\n", "app/other.rb": "def other\n  1\nend\n"})
+    index_json(capsys, repo)
+    monkeypatch.delenv(embed.KEY)
+    assert [hit["path"] for hit in search_json(capsys, repo, "refund ledger")["hits"]] == ["docs/plan.md"]
+
+
+@pytest.mark.parametrize("path, second", [
+    ("app/models/invoice.rb", False), ("app/test_helpers.rb", False), ("src/codegrasp/search.py", False),
+    ("README.md", True), ("docs/x.markdown", True), ("test/lib/a_test.rb", True), ("spec/a_spec.rb", True),
+    ("tests/test_search.py", True), ("lib/foo_test.rb", True),
+])
+def test_secondary_marks_markdown_and_test_files(path, second):
+    assert search.secondary(path) is second
+
+
 def test_with_no_key_the_vector_lens_is_skipped_and_keyword_hits_remain(capsys, indexed, monkeypatch):
     monkeypatch.delenv(embed.KEY)
     result = search_json(capsys, indexed, "invoice total")

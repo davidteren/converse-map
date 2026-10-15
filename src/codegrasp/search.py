@@ -20,6 +20,7 @@ SNIPPET_LINES, SNIPPET_CHARS = 30, 2000
 STOPWORDS = frozenset(
     "a an the is are was were be do does did where what which who whom whose why when how of in on to for".split()
 )
+TEST_DIRS = ("test", "tests", "spec")
 PARTIAL = {
     "incomplete": "the last index run stopped early; results may miss files",
     "indexing": "an index run is in progress; results may miss files it has not reached yet",
@@ -177,6 +178,25 @@ def fuse(ranked: dict[str, list[int]], place: Callable[[int], tuple[str, int]]) 
     return [(chunk_id, found[chunk_id]) for chunk_id in order]
 
 
+def secondary(path: str) -> bool:
+    """A Markdown note or a test file. These rank after code: in the embedding bench they crowded
+    the real code file out of the top 5 (bench/RESULTS.md)."""
+    parts = path.split("/")
+    name = parts[-1]
+    return (
+        name.endswith(chunk.MARKDOWN_SUFFIXES)
+        or parts[0] in TEST_DIRS
+        or name.endswith(("_test.rb", "_spec.rb", "_test.py"))
+        or (name.startswith("test_") and name.endswith(".py"))
+    )
+
+
+def code_first(fused: list[tuple[int, list[str]]], path: Callable[[int], str]) -> list[tuple[int, list[str]]]:
+    """The fused order with every code chunk before every Markdown or test chunk, each group in its
+    fused order. A question that only notes or tests answer still gets them, after any code hit."""
+    return sorted(fused, key=lambda found: secondary(path(found[0])))  # sorted is stable
+
+
 def cut_snippet(text: str) -> tuple[str, bool]:
     """At most SNIPPET_LINES lines and SNIPPET_CHARS characters, and whether anything was cut."""
     snippet = "\n".join(text.split("\n")[:SNIPPET_LINES])[:SNIPPET_CHARS]
@@ -186,7 +206,8 @@ def cut_snippet(text: str) -> tuple[str, bool]:
 def _hits(conn: sqlite3.Connection, ranked: dict[str, list[int]], limit: int) -> list[dict]:
     chunks = store.chunks_by_id(conn, {chunk_id for found in ranked.values() for chunk_id in found})
     hits = []
-    for chunk_id, found_by in fuse(ranked, lambda chunk_id: (chunks[chunk_id].path, chunks[chunk_id].start_line))[:limit]:
+    fused = fuse(ranked, lambda chunk_id: (chunks[chunk_id].path, chunks[chunk_id].start_line))
+    for chunk_id, found_by in code_first(fused, lambda chunk_id: chunks[chunk_id].path)[:limit]:
         found = chunks[chunk_id]
         snippet, truncated = cut_snippet(found.text)
         hits.append(

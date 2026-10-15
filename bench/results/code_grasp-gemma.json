@@ -2,24 +2,24 @@
   "model": "google/embeddinggemma-2",
   "repo": "code_grasp",
   "repo_commit": "6a9cd48",
-  "ran_at": "2026-10-15T06:26:24+00:00",
+  "ran_at": "2026-10-15T13:21:04+00:00",
   "machine": "Apple M1, 16 GB",
   "device": "mps",
   "files": 63,
   "chunks": 536,
   "characters": 934352,
   "dimensions": 768,
-  "load_seconds": 10.09,
-  "embed_seconds": 299.44,
-  "chunks_per_second": 1.8,
+  "load_seconds": 9.3,
+  "embed_seconds": 220.86,
+  "chunks_per_second": 2.4,
   "tokens": 273062,
   "cost_usd": 0.0,
-  "peak_rss_mb": 2528,
+  "peak_rss_mb": 4696,
   "hit_depth": 5,
   "hits": 12,
   "questions": 12,
   "mrr": 0.882,
-  "query_ms_median": 53.3,
+  "query_ms_median": 50.8,
   "rows": [
     {
       "question": "Where are API key values kept out of error messages?",
@@ -35,7 +35,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 64.7
+      "query_ms": 55.9
     },
     {
       "question": "How is Ruby source split into pieces along class and method boundaries?",
@@ -51,7 +51,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 56.3
+      "query_ms": 50.6
     },
     {
       "question": "Which files are refused because they might hold passwords or credentials?",
@@ -67,7 +67,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 57.7
+      "query_ms": 51.3
     },
     {
       "question": "Where is a request retried after a rate limit, and how long does it wait?",
@@ -83,7 +83,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 58.3
+      "query_ms": 53.8
     },
     {
       "question": "How are keyword hits and meaning hits merged into one ranked list?",
@@ -99,7 +99,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 49.3
+      "query_ms": 43.8
     },
     {
       "question": "Where are vectors packed into the sqlite file and read back?",
@@ -115,7 +115,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 43.8
+      "query_ms": 44.2
     },
     {
       "question": "What decides that the whole index must be built again from scratch?",
@@ -132,7 +132,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 47.8
+      "query_ms": 42.6
     },
     {
       "question": "Where are the terminal arguments parsed and the exit code chosen?",
@@ -148,7 +148,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 49.7
+      "query_ms": 40.8
     },
     {
       "question": "How does a run tell which files changed since the last build?",
@@ -165,7 +165,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 40.8
+      "query_ms": 43.9
     },
     {
       "question": "Where is a file opened so a symbolic link cannot escape the repo folder?",
@@ -181,7 +181,7 @@
       ],
       "rank": 3,
       "hit": true,
-      "query_ms": 57.1
+      "query_ms": 51.0
     },
     {
       "question": "How are long Markdown documents split under their headings?",
@@ -197,7 +197,7 @@
       ],
       "rank": 4,
       "hit": true,
-      "query_ms": 55.0
+      "query_ms": 58.4
     },
     {
       "question": "Where is the report built that says the index is ready, missing, or out of date?",
@@ -213,7 +213,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 51.6
+      "query_ms": 52.3
     }
   ]
 }
