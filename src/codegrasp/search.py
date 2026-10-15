@@ -170,7 +170,7 @@ def _failed(name: str, error: sqlite3.Error) -> dict:
 def secondary(path: str) -> bool:
     """A Markdown note or a test file: the kinds that crowded the right code file out of the top hits."""
     parts = path.split("/")
-    name = parts[-1]
+    name = parts[-1].lower()  # as chunk.chunk_file reads it, so NOTES.MD counts as Markdown
     return (
         name.endswith(chunk.MARKDOWN_SUFFIXES)
         or parts[0] in TEST_DIRS

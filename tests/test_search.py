@@ -86,7 +86,10 @@ def test_a_much_better_note_still_beats_code():
 @pytest.mark.parametrize("path, second", [
     ("app/models/invoice.rb", False), ("app/test_helpers.rb", False), ("src/codegrasp/search.py", False),
     ("README.md", True), ("docs/x.markdown", True), ("test/lib/a_test.rb", True), ("spec/a_spec.rb", True),
-    ("tests/test_search.py", True), ("lib/foo_test.rb", True),
+    ("tests/test_search.py", True), ("lib/foo_test.rb", True), ("docs/NOTES.MD", True),
+    # Each rule on its own: a top-level test folder, a _test.py name, a test_*.py name.
+    ("test/support/helper.rb", True), ("spec/support/x.rb", True), ("lib/a_test.py", True), ("pkg/test_x.py", True),
+    ("app/test/foo.rb", False),  # only a top-level folder counts; a nested one needs a test name
 ])
 def test_secondary_marks_markdown_and_test_files(path, second):
     assert search.secondary(path) is second
