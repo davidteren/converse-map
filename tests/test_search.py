@@ -68,6 +68,30 @@ def test_the_fusion_order_worked_out_by_hand():
     assert [chunk_id for chunk_id, _ in search.fuse({"keyword": [1, 2], "vector": [3, 2]}, places.__getitem__)] == [2, 1, 3]
 
 
+def test_code_wins_a_close_call_against_a_note_or_a_test():
+    places = {1: ("docs/plan.md", 1), 2: ("app/refund.rb", 1), 3: ("test/refund_test.rb", 1)}
+    # Unweighted, the note (first in both lenses) and the test (second) would beat the code (third).
+    fused = search.fuse({"keyword": [1, 3, 2], "vector": [1, 3, 2]}, places.__getitem__)
+    assert [chunk_id for chunk_id, _ in fused] == [2, 1, 3]  # 2/63 > 0.95 * 2/61 > 0.95 * 2/62
+
+
+def test_a_much_better_note_still_beats_code():
+    places = {1: ("docs/runbook.md", 1), 2: ("app/deploy.rb", 1)}
+    ranked = {"keyword": [1] + list(range(100, 108)) + [2], "vector": [1] + list(range(100, 108)) + [2]}
+    places.update({chunk_id: (f"app/other_{chunk_id}.rb", 1) for chunk_id in range(100, 108)})
+    order = [chunk_id for chunk_id, _ in search.fuse(ranked, places.__getitem__)]
+    assert order.index(1) < order.index(2)  # first against tenth: 0.95 * 2/61 > 2/70
+
+
+@pytest.mark.parametrize("path, second", [
+    ("app/models/invoice.rb", False), ("app/test_helpers.rb", False), ("src/codegrasp/search.py", False),
+    ("README.md", True), ("docs/x.markdown", True), ("test/lib/a_test.rb", True), ("spec/a_spec.rb", True),
+    ("tests/test_search.py", True), ("lib/foo_test.rb", True),
+])
+def test_secondary_marks_markdown_and_test_files(path, second):
+    assert search.secondary(path) is second
+
+
 def test_with_no_key_the_vector_lens_is_skipped_and_keyword_hits_remain(capsys, indexed, monkeypatch):
     monkeypatch.delenv(embed.KEY)
     result = search_json(capsys, indexed, "invoice total")
