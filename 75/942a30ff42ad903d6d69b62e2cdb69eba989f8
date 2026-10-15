@@ -1,0 +1,29 @@
+.gitignore
+  s_eb94a982e589be::t_2d0d05932332e8 10
+bench/embed_bench.py
+  s_eb94a982e589be::t_7a1a4bd430a724 30-43,105-117,142-155,157,160,165-168,173-187
+bench/results/code_grasp-voyage-ranking.json
+  s_eb94a982e589be::t_fa7e4def5843e2 1-108
+bench/results/code_grasp-voyage.json
+  s_eb94a982e589be::t_f57b98bad46446 5,13-14,17,22,38,54,70,86,102,118,135,151,168,184,200,216
+bench/results/miela-voyage-ranking.json
+  s_eb94a982e589be::t_dcad48da5ec6bf 1-120
+bench/results/miela-voyage.json
+  s_eb94a982e589be::t_66f20b22c496de 5,13-14,22,38,54,70,86,102,118,134,151,168,184,200,216,232,248
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "75942a30ff42ad903d6d69b62e2cdb69eba989f8",
+  "prompts": {},
+  "sessions": {
+    "s_eb94a982e589be": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c361fd-4d13-4655-bbc7-e80908467f8d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
