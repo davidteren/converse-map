@@ -16,7 +16,7 @@ LIMIT, MAX_LIMIT = 8, 50  # hits cost tokens, and tokens are part of the F-21 ba
 DEPTH = 50  # candidates each lens hands to the fusion
 FUSION_K = 60  # reciprocal rank fusion (Cormack, Clarke, and Buettcher, SIGIR 2009)
 # A Markdown or test chunk (see secondary) keeps this share of its fused score, so code wins a close call and a
-# much better note still wins. Measured on 43 questions: 0.95 lifted code answers to first place
+# much better note still wins. Measured on 43 questions written separately from F-21: 0.95 lifted code answers to first place
 # without losing a note answer; 0.9 and below began to push notes out of the top 5.
 SECONDARY_WEIGHT = 0.95
 TEST_DIRS = ("test", "tests", "spec")

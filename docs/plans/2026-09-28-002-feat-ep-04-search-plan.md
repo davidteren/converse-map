@@ -146,6 +146,7 @@ Start values for the tuning knobs. Each one is a named constant in its module. N
 | Search retries | 2 attempts, 15-second timeout | An agent is waiting on the answer. |
 | Candidates per lens | 50 | Enough for fusion, small enough to stay fast. |
 | Fusion constant k | 60 | The value from the original paper. |
+| Notes and tests weight (added 2026-10-15) | 0.95 | A Markdown or test chunk keeps 95% of its fused score, so code wins a close call. Measured on 43 questions written separately from F-21: code answers in first place rose from 14 to 19 of 26, and note answers did not change. |
 | Default `--limit` | 8, allowed 1 to 50 | Hits cost tokens, and tokens are part of the F-21 bar. |
 | Snippet cap | 30 lines and 2,000 characters | The same token budget. |
 

@@ -55,6 +55,8 @@ codegrasp search where are invoices totalled --limit 3 --json
 - `keyword` finds chunks that share words with the question, through SQLite's full-text index. It leaves out question words such as "where", "is", and "the", and its note names the words it left out. A question of only such words leaves it nothing to search, so it is `skipped`.
 - `vector` finds chunks whose meaning is close to the question. It sends the question, and only the question, to OpenRouter.
 
+When a code file and a Markdown note or test file match about equally well, the code file ranks first. A note or test that matches clearly better still wins.
+
 A file on the deny list never comes back as a hit. This holds even when the deny list grew after the last index run. Quote the question, or put `--` before it, when a word in it starts with `-`.
 
 `--limit N` sets the most hits, from 1 to 50 (default 8). Each hit carries `path`, `start_line`, `end_line`, `snippet`, `found_by` (the lenses that found it), `kind`, `name` (the symbol or heading, or null), and `truncated`. A snippet holds at most 30 lines and 2,000 characters; when it is cut, `truncated` is true, and the line range still covers the whole chunk.
