@@ -1,0 +1,61 @@
+# Large repo: Miela (miela_app) at 1fa0b978 (1,261 tracked files).
+# Written before any model ran. This is NOT the F-21 Augment question set and
+# was written without reading it. Questions avoid the expected files' base names.
+repo_commit = "1fa0b978"
+hit_depth = 5
+
+[[q]]
+text = "Where do we stop exported cell values from running as formulas when someone opens the sheet?"
+expect = ["app/lib/spreadsheet_sanitizer.rb"]
+
+[[q]]
+text = "How is the short-lived signed token for calling the invoice generation service built?"
+expect = ["app/lib/miela_invoice_jwt.rb"]
+
+[[q]]
+text = "Where do we find two active codes that claim the same client and code pair on different keys?"
+expect = ["app/lib/billing_codes/collision_detector.rb"]
+
+[[q]]
+text = "Where are scanner requests with an empty form-data body turned away before params are parsed?"
+expect = ["app/middleware/reject_empty_multipart.rb"]
+
+[[q]]
+text = "Where is the extra client IP header dropped when the request already came through the docker proxy hop?"
+expect = ["app/middleware/strip_client_ip_from_trusted_proxy.rb"]
+
+[[q]]
+text = "How do we stop two syncs for the same person and month from writing at the same time?"
+expect = ["app/lib/scope_advisory_lock.rb"]
+
+[[q]]
+text = "Which code fires the automatic time tracking sync for each scheduled window, checked every minute?"
+expect = ["app/jobs/toggl_sync_dispatcher_job.rb"]
+
+[[q]]
+text = "How are raw entries from the time tracker mapped to a client code and an invoice key?"
+expect = ["app/interactors/toggl/transform_entries.rb", "app/lib/toggl/classifier.rb"]
+
+[[q]]
+text = "Who gets the email when a new key request is created, and how is that one person chosen?"
+expect = ["app/interactors/approvals/notify_approvers.rb", "app/models/concerns/preferred_approver_routing.rb"]
+
+[[q]]
+text = "How is the six character sign-in code generated without letters that look alike?"
+expect = ["app/models/magic_link/code.rb"]
+
+[[q]]
+text = "How are download names for timesheets and zip bundles put together and read back?"
+expect = ["app/lib/invoice_filename.rb"]
+
+[[q]]
+text = "Where is the shared password door in front of the test deployment?"
+expect = ["app/middleware/staging_access_gate.rb"]
+
+[[q]]
+text = "Which columns are thrown away, and which fields are required, when reading rows from the master sheet?"
+expect = ["app/interactors/va_master/validate_rows.rb"]
+
+[[q]]
+text = "How are a day's hours estimated from commit times and session pings?"
+expect = ["lib/work_proof/estimator.rb"]

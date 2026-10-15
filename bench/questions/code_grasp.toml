@@ -1,0 +1,52 @@
+# Small repo: CodeGrasp itself at main 6a9cd48 (68 tracked files).
+# Written before any model ran. Questions avoid the expected files' base names.
+repo_commit = "6a9cd48"
+hit_depth = 5
+
+[[q]]
+text = "Where are API key values kept out of error messages?"
+expect = ["src/codegrasp/embed.py"]
+
+[[q]]
+text = "How is Ruby source split into pieces along class and method boundaries?"
+expect = ["src/codegrasp/chunk.py"]
+
+[[q]]
+text = "Which files are refused because they might hold passwords or credentials?"
+expect = ["src/codegrasp/walk.py"]
+
+[[q]]
+text = "Where is a request retried after a rate limit, and how long does it wait?"
+expect = ["src/codegrasp/embed.py"]
+
+[[q]]
+text = "How are keyword hits and meaning hits merged into one ranked list?"
+expect = ["src/codegrasp/search.py"]
+
+[[q]]
+text = "Where are vectors packed into the sqlite file and read back?"
+expect = ["src/codegrasp/store.py"]
+
+[[q]]
+text = "What decides that the whole index must be built again from scratch?"
+expect = ["src/codegrasp/index.py", "src/codegrasp/store.py"]
+
+[[q]]
+text = "Where are the terminal arguments parsed and the exit code chosen?"
+expect = ["src/codegrasp/cli.py"]
+
+[[q]]
+text = "How does a run tell which files changed since the last build?"
+expect = ["src/codegrasp/index.py", "src/codegrasp/store.py"]
+
+[[q]]
+text = "Where is a file opened so a symbolic link cannot escape the repo folder?"
+expect = ["src/codegrasp/walk.py"]
+
+[[q]]
+text = "How are long Markdown documents split under their headings?"
+expect = ["src/codegrasp/chunk.py"]
+
+[[q]]
+text = "Where is the report built that says the index is ready, missing, or out of date?"
+expect = ["src/codegrasp/index.py"]
