@@ -1,0 +1,35 @@
+bench/search_bench.py
+  s_eb94a982e589be::t_5d80ef8b06b093 1-67
+bench/RESULTS.md
+  s_eb94a982e589be::t_9f1ae365109746 21-35
+bench/embed_bench.py
+  s_eb94a982e589be::t_088e0e0955bd13 28
+bench/results/code_grasp-search.json
+  s_eb94a982e589be::t_6c365c11bcc4c2 1-331
+bench/results/miela-search.json
+  s_eb94a982e589be::t_3fb2ce10234cc5 1-383
+src/codegrasp/search.py
+  s_eb94a982e589be::t_397800fd9a9923 23,181-199,209-210
+tests/test_search.py
+  s_eb94a982e589be::t_1d48daac4ce988 71-98
+bench/results/code_grasp-gemma-ranking.json
+  s_eb94a982e589be::t_640dfcf8f0fd2c 1-108
+bench/results/code_grasp-gemma.json
+  s_eb94a982e589be::t_ee970d56519031 5,12-14,17,22,38,54,70,86,102,118,135,151,168,184,200,216
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "29004704d6ad3966b3de0aabeeb1636ea67a6aee",
+  "prompts": {},
+  "sessions": {
+    "s_eb94a982e589be": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c361fd-4d13-4655-bbc7-e80908467f8d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
