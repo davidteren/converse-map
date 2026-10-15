@@ -1,0 +1,45 @@
+# Doc questions for Miela at 1fa0b978: the right answer is a Markdown file.
+# Tests the risk that code-first ranking pushes the doc a person asked for below code.
+# Written before any run. Questions avoid the expected files' base names.
+repo_commit = "1fa0b978"
+hit_depth = 5
+
+[[q]]
+text = "How do I roll back a bad production deploy?"
+expect = ["docs/other/runbook.md"]
+
+[[q]]
+text = "What are the steps to get the dev container running on my laptop?"
+expect = ["docs/other/local-setup.md"]
+
+[[q]]
+text = "Which surviving mutants are known to be equivalent, and why are they accepted?"
+expect = ["docs/other/mutation-testing.md"]
+
+[[q]]
+text = "How do I run the app, the invoice service, and the database in containers to mimic production on my machine?"
+expect = ["docs/other/prod-sim.md"]
+
+[[q]]
+text = "What does the brand logomark look like, and which colours does the brand use?"
+expect = ["docs/other/design-system.md"]
+
+[[q]]
+text = "What are the steps to rehearse moving reference data ownership off the old master system, and how is it rolled back?"
+expect = ["docs/other/va-master-independence.md", "docs/prds/20260917-client-page/prd_19_va_master_independence.md"]
+
+[[q]]
+text = "What fields does the invoice rendering microservice expect in a request, and how are its errors mapped?"
+expect = ["docs/other/invoice_service.md"]
+
+[[q]]
+text = "Which refusals are expected by design after permission enforcement was switched on?"
+expect = ["docs/other/currentscope-expected-denials.md"]
+
+[[q]]
+text = "What are the requirements for admins editing the list of entities, workstreams, and leads?"
+expect = ["docs/prds/phase_6/prd_02_reference_tables.md"]
+
+[[q]]
+text = "What are the requirements for uploading and downloading files on a client's page?"
+expect = ["docs/prds/20260917-client-page/prd_14_client_documents.md"]

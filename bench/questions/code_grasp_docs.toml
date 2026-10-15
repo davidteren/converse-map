@@ -1,0 +1,33 @@
+# Doc questions for CodeGrasp at 6a9cd48: the right answer is a Markdown file.
+# Tests the risk that code-first ranking pushes the doc a person asked for below code.
+# Written before any run. Questions avoid the expected files' base names.
+repo_commit = "6a9cd48"
+hit_depth = 5
+
+[[q]]
+text = "What is the plan for comparing CodeGrasp against Augment on Miela questions?"
+expect = ["docs/plans/2026-09-28-006-feat-f-21-augment-comparison-plan.md", "docs/PRD.md"]
+
+[[q]]
+text = "In what order are the phase 1 epics delivered?"
+expect = ["docs/ROADMAP.md", "docs/EPICS.md", "docs/plans/INDEX-phase-1.md"]
+
+[[q]]
+text = "What problems did the deep review of the local index epic find?"
+expect = ["docs/reviews/deep-review-ep-03-2026-09-28.md"]
+
+[[q]]
+text = "How do I install CodeGrasp and connect it to my coding agent?"
+expect = ["README.md"]
+
+[[q]]
+text = "What hard rules must every agent follow when working in this repo?"
+expect = ["AGENTS.md", "CLAUDE.md"]
+
+[[q]]
+text = "Which product risks are listed, such as the ban on heavy machine learning libraries?"
+expect = ["docs/PRD.md"]
+
+[[q]]
+text = "How was the lookup of a symbol by its name planned?"
+expect = ["docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md"]

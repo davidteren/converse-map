@@ -55,7 +55,7 @@ def main() -> None:
 
     n = len(qset["q"])
     result = {"repo": Path(args.repo).name, "rules": {"plain": plain, "code_first": first}}
-    out = Path(__file__).parent / "results" / f"{result['repo']}-search.json"
+    out = Path(__file__).parent / "results" / f"{Path(args.questions).stem}-search.json"
     out.write_text(json.dumps(result, indent=2) + "\n")
     for rule, r in result["rules"].items():
         print(f"{rule:11} hits {r['hits']}/{n}  in default 8: {r['in_default']}/{n}  mrr {r['mrr']}")
