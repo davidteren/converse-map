@@ -1,0 +1,251 @@
+{
+  "model": "google/embeddinggemma-2",
+  "repo": "miela",
+  "repo_commit": "1fa0b978",
+  "ran_at": "2026-10-15T11:40:17+00:00",
+  "machine": "Apple M1, 16 GB",
+  "device": "mps",
+  "files": 1072,
+  "chunks": 7384,
+  "characters": 8806627,
+  "dimensions": 768,
+  "load_seconds": 9.53,
+  "embed_seconds": 13239.39,
+  "chunks_per_second": 0.6,
+  "tokens": 2613134,
+  "cost_usd": 0.0,
+  "peak_rss_mb": 3084,
+  "hit_depth": 5,
+  "hits": 12,
+  "questions": 14,
+  "mrr": 0.638,
+  "query_ms_median": 45.0,
+  "rows": [
+    {
+      "question": "Where do we stop exported cell values from running as formulas when someone opens the sheet?",
+      "expect": [
+        "app/lib/spreadsheet_sanitizer.rb"
+      ],
+      "top5": [
+        "app/lib/spreadsheet_sanitizer.rb",
+        "app/controllers/admin/backstage_controller.rb",
+        "docs/breakdown_of_next_phases/02_screenshots.md",
+        "docs/prds/phase_6/prd_10_va_master_sheet_export.md",
+        "app/interactors/users/import_from_xlsx.rb"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 844.3
+    },
+    {
+      "question": "How is the short-lived signed token for calling the invoice generation service built?",
+      "expect": [
+        "app/lib/miela_invoice_jwt.rb"
+      ],
+      "top5": [
+        "app/lib/miela_invoice_jwt.rb",
+        "docs/other/invoice_service.md",
+        "test/interactors/invoice_service/generate_invoice_test.rb",
+        "app/clients/miela_invoice_client.rb",
+        "app/interactors/invoice_service/generate_invoice.rb"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 66.2
+    },
+    {
+      "question": "Where do we find two active codes that claim the same client and code pair on different keys?",
+      "expect": [
+        "app/lib/billing_codes/collision_detector.rb"
+      ],
+      "top5": [
+        "app/models/billing_code_request.rb",
+        "app/models/billing_code.rb",
+        "app/interactors/time_entries/backfill_orphaned_entries.rb",
+        "app/lib/toggl/classifier.rb",
+        "app/lib/billing_codes/collision_detector.rb"
+      ],
+      "rank": 5,
+      "hit": true,
+      "query_ms": 58.7
+    },
+    {
+      "question": "Where are scanner requests with an empty form-data body turned away before params are parsed?",
+      "expect": [
+        "app/middleware/reject_empty_multipart.rb"
+      ],
+      "top5": [
+        "app/middleware/reject_empty_multipart.rb",
+        "test/integration/empty_multipart_home_test.rb",
+        "test/middleware/reject_empty_multipart_test.rb",
+        "app/controllers/manage/invoice_key_change_requests_controller.rb",
+        "app/controllers/manage/billing_code_requests_controller.rb"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 58.3
+    },
+    {
+      "question": "Where is the extra client IP header dropped when the request already came through the docker proxy hop?",
+      "expect": [
+        "app/middleware/strip_client_ip_from_trusted_proxy.rb"
+      ],
+      "top5": [
+        "app/middleware/strip_client_ip_from_trusted_proxy.rb",
+        "docs/other/runbook.md",
+        "docs/plans/2026-06-21-004-feat-trust-cloudflare-proxy-ips-plan.md",
+        "test/middleware/strip_client_ip_from_trusted_proxy_test.rb",
+        "test/integration/ip_spoof_trusted_proxy_test.rb"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 44.2
+    },
+    {
+      "question": "How do we stop two syncs for the same person and month from writing at the same time?",
+      "expect": [
+        "app/lib/scope_advisory_lock.rb"
+      ],
+      "top5": [
+        "app/interactors/toggl/replace_time_entries.rb",
+        "app/interactors/toggl/fetch_entries.rb",
+        "CONCEPTS.md",
+        "app/views/time_entries/_sync_control.html.erb",
+        "app/models/user_sync_log.rb"
+      ],
+      "rank": null,
+      "hit": false,
+      "query_ms": 55.7
+    },
+    {
+      "question": "Which code fires the automatic time tracking sync for each scheduled window, checked every minute?",
+      "expect": [
+        "app/jobs/toggl_sync_dispatcher_job.rb"
+      ],
+      "top5": [
+        "app/queries/toggl/sync_schedule.rb",
+        "app/jobs/toggl_sync_dispatcher_job.rb",
+        "app/models/sync_window.rb",
+        "app/jobs/sync_users_job.rb",
+        "app/controllers/admin/sync_windows_controller.rb"
+      ],
+      "rank": 2,
+      "hit": true,
+      "query_ms": 43.6
+    },
+    {
+      "question": "How are raw entries from the time tracker mapped to a client code and an invoice key?",
+      "expect": [
+        "app/interactors/toggl/transform_entries.rb",
+        "app/lib/toggl/classifier.rb"
+      ],
+      "top5": [
+        "app/interactors/time_entries/backfill_orphaned_entries.rb",
+        "app/queries/va_master/export_entries.rb",
+        "CONCEPTS.md",
+        "docs/plans/2026-02-08-feat-va-time-tracking-billing-platform-plan.md",
+        "app/models/time_entry.rb"
+      ],
+      "rank": 7,
+      "hit": false,
+      "query_ms": 44.8
+    },
+    {
+      "question": "Who gets the email when a new key request is created, and how is that one person chosen?",
+      "expect": [
+        "app/interactors/approvals/notify_approvers.rb",
+        "app/models/concerns/preferred_approver_routing.rb"
+      ],
+      "top5": [
+        "db/migrate/20260722192221_add_preferred_approver_to_invoice_key_requests.rb",
+        "app/interactors/approvals/notify_approvers.rb",
+        "docs/prds/phase_6/prd_03_request_new_invoice_key.md",
+        "app/interactors/approvals/approve_invoice_key_request.rb",
+        "app/policies/invoice_key_request_policy.rb"
+      ],
+      "rank": 2,
+      "hit": true,
+      "query_ms": 45.2
+    },
+    {
+      "question": "How is the six character sign-in code generated without letters that look alike?",
+      "expect": [
+        "app/models/magic_link/code.rb"
+      ],
+      "top5": [
+        "app/models/magic_link/code.rb",
+        "lib/work_proof/sources/claude_sessions.rb",
+        "app/lib/miela_invoice_jwt.rb",
+        "app/mailers/magic_link_mailer.rb",
+        "app/middleware/staging_access_gate.rb"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 44.4
+    },
+    {
+      "question": "How are download names for timesheets and zip bundles put together and read back?",
+      "expect": [
+        "app/lib/invoice_filename.rb"
+      ],
+      "top5": [
+        "app/lib/invoice_filename.rb",
+        "docs/other/download_filenames.md",
+        "app/interactors/invoice_service/generate_va_submission_bundle.rb",
+        "app/controllers/manager/invoice_keys_controller.rb",
+        "docs/plans/2026-04-15-003-fix-align-miela-download-filenames-plan.md"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 44.3
+    },
+    {
+      "question": "Where is the shared password door in front of the test deployment?",
+      "expect": [
+        "app/middleware/staging_access_gate.rb"
+      ],
+      "top5": [
+        "test/middleware/staging_access_gate_test.rb",
+        "docs/plans/2026-06-21-003-feat-staging-access-gate-plan.md",
+        "test/integration/admin/backstage_test.rb",
+        "app/middleware/staging_access_gate.rb",
+        "docs/other/runbook.md"
+      ],
+      "rank": 4,
+      "hit": true,
+      "query_ms": 459.6
+    },
+    {
+      "question": "Which columns are thrown away, and which fields are required, when reading rows from the master sheet?",
+      "expect": [
+        "app/interactors/va_master/validate_rows.rb"
+      ],
+      "top5": [
+        "app/interactors/va_master/fetch_rows.rb",
+        "app/interactors/va_master/build_export_rows.rb",
+        "app/interactors/va_master/validate_rows.rb",
+        "test/interactors/va_master/fetch_rows_test.rb",
+        "docs/plans/2026-07-09-001-feat-phase-6-request-approve-plan.md"
+      ],
+      "rank": 3,
+      "hit": true,
+      "query_ms": 44.3
+    },
+    {
+      "question": "How are a day's hours estimated from commit times and session pings?",
+      "expect": [
+        "lib/work_proof/estimator.rb"
+      ],
+      "top5": [
+        "lib/work_proof/estimator.rb",
+        "lib/work_proof/report.rb",
+        "test/lib/work_proof/estimator_test.rb",
+        "lib/work_proof/configuration.rb",
+        "lib/work_proof/sources/claude_sessions.rb"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 44.7
+    }
+  ]
+}

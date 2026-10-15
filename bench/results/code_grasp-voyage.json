@@ -1,0 +1,219 @@
+{
+  "model": "voyageai/voyage-code-4",
+  "repo": "code_grasp",
+  "repo_commit": "6a9cd48",
+  "ran_at": "2026-10-15T06:21:04+00:00",
+  "machine": "Apple M1, 16 GB",
+  "device": "OpenRouter API",
+  "files": 63,
+  "chunks": 536,
+  "characters": 934352,
+  "dimensions": 1024,
+  "load_seconds": 0,
+  "embed_seconds": 23.72,
+  "chunks_per_second": 22.6,
+  "tokens": 253420,
+  "cost_usd": 0.030410400000000004,
+  "peak_rss_mb": 76,
+  "hit_depth": 5,
+  "hits": 12,
+  "questions": 12,
+  "mrr": 0.958,
+  "query_ms_median": 1094.0,
+  "rows": [
+    {
+      "question": "Where are API key values kept out of error messages?",
+      "expect": [
+        "src/codegrasp/embed.py"
+      ],
+      "top5": [
+        "src/codegrasp/embed.py",
+        "tests/test_embed.py",
+        "tests/test_index_embed.py",
+        "src/codegrasp/walk.py",
+        "tests/test_live_check.py"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 925.3
+    },
+    {
+      "question": "How is Ruby source split into pieces along class and method boundaries?",
+      "expect": [
+        "src/codegrasp/chunk.py"
+      ],
+      "top5": [
+        "src/codegrasp/chunk.py",
+        "tests/test_chunk_ruby.py",
+        "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md",
+        "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+        "tests/test_chunk.py"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 797.5
+    },
+    {
+      "question": "Which files are refused because they might hold passwords or credentials?",
+      "expect": [
+        "src/codegrasp/walk.py"
+      ],
+      "top5": [
+        "src/codegrasp/walk.py",
+        "tests/test_walk.py",
+        "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+        "docs/reviews/deep-review-ep-03-2026-09-28.md",
+        "README.md"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 2065.8
+    },
+    {
+      "question": "Where is a request retried after a rate limit, and how long does it wait?",
+      "expect": [
+        "src/codegrasp/embed.py"
+      ],
+      "top5": [
+        "tests/test_embed.py",
+        "src/codegrasp/embed.py",
+        "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md",
+        "docs/reviews/deep-review-ep-04-2026-09-29.md",
+        "tests/test_search.py"
+      ],
+      "rank": 2,
+      "hit": true,
+      "query_ms": 1091.1
+    },
+    {
+      "question": "How are keyword hits and meaning hits merged into one ranked list?",
+      "expect": [
+        "src/codegrasp/search.py"
+      ],
+      "top5": [
+        "src/codegrasp/search.py",
+        "tests/test_search.py",
+        "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md",
+        "docs/reviews/deep-review-ep-04-2026-09-29.md",
+        "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 1096.9
+    },
+    {
+      "question": "Where are vectors packed into the sqlite file and read back?",
+      "expect": [
+        "src/codegrasp/store.py"
+      ],
+      "top5": [
+        "src/codegrasp/store.py",
+        "tests/test_store.py",
+        "src/codegrasp/search.py",
+        "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md",
+        "src/codegrasp/index.py"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 992.3
+    },
+    {
+      "question": "What decides that the whole index must be built again from scratch?",
+      "expect": [
+        "src/codegrasp/index.py",
+        "src/codegrasp/store.py"
+      ],
+      "top5": [
+        "src/codegrasp/index.py",
+        "tests/test_index.py",
+        "src/codegrasp/store.py",
+        "tests/test_index_embed.py",
+        "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 1329.2
+    },
+    {
+      "question": "Where are the terminal arguments parsed and the exit code chosen?",
+      "expect": [
+        "src/codegrasp/cli.py"
+      ],
+      "top5": [
+        "src/codegrasp/cli.py",
+        "tests/test_cli.py",
+        "docs/plans/INDEX-phase-1.md",
+        "src/codegrasp/__init__.py",
+        "src/codegrasp/__main__.py"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 1098.4
+    },
+    {
+      "question": "How does a run tell which files changed since the last build?",
+      "expect": [
+        "src/codegrasp/index.py",
+        "src/codegrasp/store.py"
+      ],
+      "top5": [
+        "src/codegrasp/index.py",
+        "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md",
+        "src/codegrasp/walk.py",
+        "tests/test_index.py",
+        "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 1175.8
+    },
+    {
+      "question": "Where is a file opened so a symbolic link cannot escape the repo folder?",
+      "expect": [
+        "src/codegrasp/walk.py"
+      ],
+      "top5": [
+        "src/codegrasp/walk.py",
+        "src/codegrasp/store.py",
+        "docs/intent-engineering/20260928-144936-cross-model-review-phase-1.md",
+        "tests/test_walk.py",
+        "tests/conftest.py"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 846.7
+    },
+    {
+      "question": "How are long Markdown documents split under their headings?",
+      "expect": [
+        "src/codegrasp/chunk.py"
+      ],
+      "top5": [
+        "src/codegrasp/chunk.py",
+        "tests/test_chunk.py",
+        "README.md",
+        "tests/test_chunk_ruby.py",
+        "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 1525.6
+    },
+    {
+      "question": "Where is the report built that says the index is ready, missing, or out of date?",
+      "expect": [
+        "src/codegrasp/index.py"
+      ],
+      "top5": [
+        "src/codegrasp/index.py",
+        "src/codegrasp/cli.py",
+        "tests/test_index.py",
+        "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+        "docs/intent-engineering/20260928-144936-recheck-phase-1.md"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 854.6
+    }
+  ]
+}

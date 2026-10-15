@@ -1,0 +1,219 @@
+{
+  "model": "google/embeddinggemma-2",
+  "repo": "code_grasp",
+  "repo_commit": "6a9cd48",
+  "ran_at": "2026-10-15T06:26:24+00:00",
+  "machine": "Apple M1, 16 GB",
+  "device": "mps",
+  "files": 63,
+  "chunks": 536,
+  "characters": 934352,
+  "dimensions": 768,
+  "load_seconds": 10.09,
+  "embed_seconds": 299.44,
+  "chunks_per_second": 1.8,
+  "tokens": 273062,
+  "cost_usd": 0.0,
+  "peak_rss_mb": 2528,
+  "hit_depth": 5,
+  "hits": 12,
+  "questions": 12,
+  "mrr": 0.882,
+  "query_ms_median": 53.3,
+  "rows": [
+    {
+      "question": "Where are API key values kept out of error messages?",
+      "expect": [
+        "src/codegrasp/embed.py"
+      ],
+      "top5": [
+        "src/codegrasp/embed.py",
+        "docs/plans/INDEX-phase-1.md",
+        "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md",
+        "tests/test_live_check.py",
+        "tests/fixtures/sample_repo/lib/comments_only.rb"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 64.7
+    },
+    {
+      "question": "How is Ruby source split into pieces along class and method boundaries?",
+      "expect": [
+        "src/codegrasp/chunk.py"
+      ],
+      "top5": [
+        "src/codegrasp/chunk.py",
+        "docs/PRD.md",
+        "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md",
+        "tests/test_chunk_ruby.py",
+        "tests/fixtures/sample_repo/lib/broken.rb"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 56.3
+    },
+    {
+      "question": "Which files are refused because they might hold passwords or credentials?",
+      "expect": [
+        "src/codegrasp/walk.py"
+      ],
+      "top5": [
+        "src/codegrasp/walk.py",
+        "README.md",
+        "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md",
+        "tests/test_walk.py",
+        "docs/intent-engineering/20260928-144936-validate-plan-phase-1.md"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 57.7
+    },
+    {
+      "question": "Where is a request retried after a rate limit, and how long does it wait?",
+      "expect": [
+        "src/codegrasp/embed.py"
+      ],
+      "top5": [
+        "src/codegrasp/embed.py",
+        "tests/test_embed.py",
+        "docs/reviews/deep-review-ep-04-2026-09-29.md",
+        "docs/intent-engineering/20260928-144936-recheck-phase-1.md",
+        "src/codegrasp/store.py"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 58.3
+    },
+    {
+      "question": "How are keyword hits and meaning hits merged into one ranked list?",
+      "expect": [
+        "src/codegrasp/search.py"
+      ],
+      "top5": [
+        "src/codegrasp/search.py",
+        "docs/PRD.md",
+        "STATUS.md",
+        "docs/CONTEXT.md",
+        "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 49.3
+    },
+    {
+      "question": "Where are vectors packed into the sqlite file and read back?",
+      "expect": [
+        "src/codegrasp/store.py"
+      ],
+      "top5": [
+        "src/codegrasp/store.py",
+        "src/codegrasp/search.py",
+        "tests/test_store.py",
+        "docs/plans/2026-09-28-002-feat-ep-04-search-plan.md",
+        "src/codegrasp/index.py"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 43.8
+    },
+    {
+      "question": "What decides that the whole index must be built again from scratch?",
+      "expect": [
+        "src/codegrasp/index.py",
+        "src/codegrasp/store.py"
+      ],
+      "top5": [
+        "src/codegrasp/index.py",
+        "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md",
+        "docs/plans/INDEX-phase-1.md",
+        "src/codegrasp/store.py",
+        "README.md"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 47.8
+    },
+    {
+      "question": "Where are the terminal arguments parsed and the exit code chosen?",
+      "expect": [
+        "src/codegrasp/cli.py"
+      ],
+      "top5": [
+        "src/codegrasp/cli.py",
+        "src/codegrasp/__main__.py",
+        "src/codegrasp/__init__.py",
+        "docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md",
+        "src/codegrasp/walk.py"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 49.7
+    },
+    {
+      "question": "How does a run tell which files changed since the last build?",
+      "expect": [
+        "src/codegrasp/index.py",
+        "src/codegrasp/store.py"
+      ],
+      "top5": [
+        "src/codegrasp/index.py",
+        "docs/PRD.md",
+        "README.md",
+        "src/codegrasp/walk.py",
+        "docs/intent-engineering/20260928-144936-recheck-phase-1.md"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 40.8
+    },
+    {
+      "question": "Where is a file opened so a symbolic link cannot escape the repo folder?",
+      "expect": [
+        "src/codegrasp/walk.py"
+      ],
+      "top5": [
+        "tests/test_walk.py",
+        ".gitignore",
+        "src/codegrasp/walk.py",
+        "README.md",
+        "tests/fixtures/sample_repo/Gemfile"
+      ],
+      "rank": 3,
+      "hit": true,
+      "query_ms": 57.1
+    },
+    {
+      "question": "How are long Markdown documents split under their headings?",
+      "expect": [
+        "src/codegrasp/chunk.py"
+      ],
+      "top5": [
+        "docs/PRD.md",
+        "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md",
+        "tests/test_chunk.py",
+        "src/codegrasp/chunk.py",
+        "docs/EPICS.md"
+      ],
+      "rank": 4,
+      "hit": true,
+      "query_ms": 55.0
+    },
+    {
+      "question": "Where is the report built that says the index is ready, missing, or out of date?",
+      "expect": [
+        "src/codegrasp/index.py"
+      ],
+      "top5": [
+        "src/codegrasp/index.py",
+        "docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md",
+        "docs/intent-engineering/20260928-235842-review-feat-ep-03-local-index.md",
+        "docs/intent-engineering/20260929-025659-review-feat-ep-03-local-index.md",
+        "tests/test_index.py"
+      ],
+      "rank": 1,
+      "hit": true,
+      "query_ms": 51.6
+    }
+  ]
+}
