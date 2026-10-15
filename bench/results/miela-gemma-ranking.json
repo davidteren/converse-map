@@ -1,0 +1,120 @@
+{
+  "questions": [
+    "Where do we stop exported cell values from running as formulas when someone opens the sheet?",
+    "How is the short-lived signed token for calling the invoice generation service built?",
+    "Where do we find two active codes that claim the same client and code pair on different keys?",
+    "Where are scanner requests with an empty form-data body turned away before params are parsed?",
+    "Where is the extra client IP header dropped when the request already came through the docker proxy hop?",
+    "How do we stop two syncs for the same person and month from writing at the same time?",
+    "Which code fires the automatic time tracking sync for each scheduled window, checked every minute?",
+    "How are raw entries from the time tracker mapped to a client code and an invoice key?",
+    "Who gets the email when a new key request is created, and how is that one person chosen?",
+    "How is the six character sign-in code generated without letters that look alike?",
+    "How are download names for timesheets and zip bundles put together and read back?",
+    "Where is the shared password door in front of the test deployment?",
+    "Which columns are thrown away, and which fields are required, when reading rows from the master sheet?",
+    "How are a day's hours estimated from commit times and session pings?"
+  ],
+  "rules": {
+    "none": {
+      "hits": 12,
+      "mrr": 0.638,
+      "ranks": [
+        1,
+        1,
+        5,
+        1,
+        1,
+        null,
+        2,
+        7,
+        2,
+        1,
+        1,
+        4,
+        3,
+        1
+      ]
+    },
+    "code_first": {
+      "hits": 13,
+      "mrr": 0.695,
+      "ranks": [
+        1,
+        1,
+        5,
+        1,
+        1,
+        null,
+        2,
+        5,
+        2,
+        1,
+        1,
+        1,
+        3,
+        1
+      ]
+    },
+    "penalty_0.02": {
+      "hits": 13,
+      "mrr": 0.66,
+      "ranks": [
+        1,
+        1,
+        5,
+        1,
+        1,
+        null,
+        2,
+        5,
+        2,
+        1,
+        1,
+        2,
+        3,
+        1
+      ]
+    },
+    "penalty_0.05": {
+      "hits": 13,
+      "mrr": 0.695,
+      "ranks": [
+        1,
+        1,
+        5,
+        1,
+        1,
+        null,
+        2,
+        5,
+        2,
+        1,
+        1,
+        1,
+        3,
+        1
+      ]
+    },
+    "penalty_0.1": {
+      "hits": 13,
+      "mrr": 0.695,
+      "ranks": [
+        1,
+        1,
+        5,
+        1,
+        1,
+        null,
+        2,
+        5,
+        2,
+        1,
+        1,
+        1,
+        3,
+        1
+      ]
+    }
+  }
+}

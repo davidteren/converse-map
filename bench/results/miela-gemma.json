@@ -2,24 +2,24 @@
   "model": "google/embeddinggemma-2",
   "repo": "miela",
   "repo_commit": "1fa0b978",
-  "ran_at": "2026-10-15T11:40:17+00:00",
+  "ran_at": "2026-10-15T17:24:19+00:00",
   "machine": "Apple M1, 16 GB",
   "device": "mps",
   "files": 1072,
   "chunks": 7384,
   "characters": 8806627,
   "dimensions": 768,
-  "load_seconds": 9.53,
-  "embed_seconds": 13239.39,
-  "chunks_per_second": 0.6,
+  "load_seconds": 8.5,
+  "embed_seconds": 13979.98,
+  "chunks_per_second": 0.5,
   "tokens": 2613134,
   "cost_usd": 0.0,
-  "peak_rss_mb": 3084,
+  "peak_rss_mb": 4726,
   "hit_depth": 5,
   "hits": 12,
   "questions": 14,
   "mrr": 0.638,
-  "query_ms_median": 45.0,
+  "query_ms_median": 49.95,
   "rows": [
     {
       "question": "Where do we stop exported cell values from running as formulas when someone opens the sheet?",
@@ -35,7 +35,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 844.3
+      "query_ms": 778.0
     },
     {
       "question": "How is the short-lived signed token for calling the invoice generation service built?",
@@ -51,7 +51,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 66.2
+      "query_ms": 72.9
     },
     {
       "question": "Where do we find two active codes that claim the same client and code pair on different keys?",
@@ -67,7 +67,7 @@
       ],
       "rank": 5,
       "hit": true,
-      "query_ms": 58.7
+      "query_ms": 62.1
     },
     {
       "question": "Where are scanner requests with an empty form-data body turned away before params are parsed?",
@@ -83,7 +83,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 58.3
+      "query_ms": 62.4
     },
     {
       "question": "Where is the extra client IP header dropped when the request already came through the docker proxy hop?",
@@ -99,7 +99,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 44.2
+      "query_ms": 49.8
     },
     {
       "question": "How do we stop two syncs for the same person and month from writing at the same time?",
@@ -115,7 +115,7 @@
       ],
       "rank": null,
       "hit": false,
-      "query_ms": 55.7
+      "query_ms": 56.1
     },
     {
       "question": "Which code fires the automatic time tracking sync for each scheduled window, checked every minute?",
@@ -131,7 +131,7 @@
       ],
       "rank": 2,
       "hit": true,
-      "query_ms": 43.6
+      "query_ms": 44.0
     },
     {
       "question": "How are raw entries from the time tracker mapped to a client code and an invoice key?",
@@ -148,7 +148,7 @@
       ],
       "rank": 7,
       "hit": false,
-      "query_ms": 44.8
+      "query_ms": 43.4
     },
     {
       "question": "Who gets the email when a new key request is created, and how is that one person chosen?",
@@ -165,7 +165,7 @@
       ],
       "rank": 2,
       "hit": true,
-      "query_ms": 45.2
+      "query_ms": 42.1
     },
     {
       "question": "How is the six character sign-in code generated without letters that look alike?",
@@ -181,7 +181,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 44.4
+      "query_ms": 44.7
     },
     {
       "question": "How are download names for timesheets and zip bundles put together and read back?",
@@ -197,7 +197,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 44.3
+      "query_ms": 42.4
     },
     {
       "question": "Where is the shared password door in front of the test deployment?",
@@ -213,7 +213,7 @@
       ],
       "rank": 4,
       "hit": true,
-      "query_ms": 459.6
+      "query_ms": 809.5
     },
     {
       "question": "Which columns are thrown away, and which fields are required, when reading rows from the master sheet?",
@@ -229,7 +229,7 @@
       ],
       "rank": 3,
       "hit": true,
-      "query_ms": 44.3
+      "query_ms": 50.1
     },
     {
       "question": "How are a day's hours estimated from commit times and session pings?",
@@ -245,7 +245,7 @@
       ],
       "rank": 1,
       "hit": true,
-      "query_ms": 44.7
+      "query_ms": 44.8
     }
   ]
 }
