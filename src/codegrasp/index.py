@@ -93,7 +93,8 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
             raise CodegraspError(f"the rebuild stopped before it deleted anything: {error.message}") from None
     store.ensure_folder(root)
     begun = datetime.now(UTC)  # names this run's log
-    # The log is made only under the lock, so a run that finds another run going makes none.
+    # The log is made only under the lock, so a run that finds another run going makes none. Making it removes the
+    # oldest logs, so 10 stay.
     with store.run_lock(root), store.new_log(root, begun) as (log_file, log_path):
         command = f"codegrasp index{' --rebuild' if rebuild else ''} --repo {shlex.quote(str(root))}"
         store.write_log(log_file, f"{begun.isoformat(timespec='seconds')} {command}\n")

@@ -440,7 +440,7 @@ def test_every_run_writes_its_own_log_and_a_finished_run_does_not_mention_it(cap
     assert code == 0 and ".log" not in out + err
     assert first.parent == root / ".codegrasp" / "logs"  # AGENTS.md rule 4
     when, command = text.splitlines()[0].split(" ", 1)
-    assert when.endswith("+00:00") and first.name == datetime.fromisoformat(when).strftime(store.LOG_NAME)  # UTC start
+    assert when.endswith("+00:00") and first.name == datetime.fromisoformat(when).strftime(store.LOG_NAME_FORMAT)  # UTC start
     assert command == f"codegrasp index --repo {shlex.quote(str(root))}"
     assert " finished\n" in text and logged_report(text) == json.loads(out)
     again = index_json(capsys, sample_repo)  # the next run writes its own log

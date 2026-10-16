@@ -27,7 +27,7 @@ FOLDER = ".codegrasp"
 DB_NAME = "index.sqlite"
 LOCK_NAME = "index.lock"
 LOGS = "logs"  # one log for each index run that takes the lock, named by its UTC start time
-LOG_NAME = "%Y-%m-%dT%H-%M-%SZ.log"  # fixed width, so name order is time order
+LOG_NAME_FORMAT = "%Y-%m-%dT%H-%M-%SZ.log"  # fixed width, so name order is time order
 KEEP_LOGS = 10  # a new log removes the oldest, so this many stay
 REBUILD = "run `codegrasp index --rebuild`"
 BUSY = (
@@ -84,8 +84,8 @@ def _open_logs(root: Path) -> int:
 def _log_time(name: str) -> datetime | None:
     """The time in a run log's name, or None for a name that CodeGrasp does not make."""
     with suppress(ValueError):
-        when = datetime.strptime(name, LOG_NAME).replace(tzinfo=UTC)
-        if when.strftime(LOG_NAME) == name:  # the exact form: no short field, no non-ASCII digit
+        when = datetime.strptime(name, LOG_NAME_FORMAT).replace(tzinfo=UTC)
+        if when.strftime(LOG_NAME_FORMAT) == name:  # the exact form: no short field, no non-ASCII digit
             return when
     return None
 
@@ -117,7 +117,7 @@ def new_log(root: Path, begun: datetime) -> Iterator[tuple[IO[str], Path] | tupl
         try:
             old = _run_logs(os.listdir(folder_fd))
             when = max(begun, _log_time(old[-1]) + timedelta(seconds=1)) if old else begun
-            name = when.strftime(LOG_NAME)
+            name = when.strftime(LOG_NAME_FORMAT)
             # O_CREAT | O_EXCL, in the folder opened above: a link that appears at the name fails the create.
             log = open(
                 name, "x", encoding="utf-8", errors="backslashreplace", buffering=1,
