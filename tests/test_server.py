@@ -561,8 +561,15 @@ async def test_a_server_asks_for_a_restart_after_codegrasp_changes_on_disk(
         assert (await client.call_tool("status", {})).is_error is False
         if change == "source":  # an upgrade replaced the code this server loaded
             (source / "walk.py").write_text("DENY = ('secrets.yml',)\n")
-        elif change == "source unreadable":  # halfway through an upgrade
-            (source / "walk.py").chmod(0)
+        elif change == "source unreadable":  # halfway through an upgrade; chmod would not stop root
+            read = Path.read_bytes
+
+            def unreadable(path):
+                if path == source / "walk.py":
+                    raise PermissionError(13, "Permission denied")
+                return read(path)
+
+            monkeypatch.setattr(Path, "read_bytes", unreadable)
         elif change == "parser":
             monkeypatch.setattr(chunk, "installed_parser", lambda: "tree-sitter 9.9.9, tree-sitter-ruby 9.9.9")
         else:  # halfway through an upgrade
