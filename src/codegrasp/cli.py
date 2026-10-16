@@ -130,14 +130,13 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
     if args.repo is not None:
         repo = str(walk.repo_root(args.repo))
-        server.run_stdio(server.build_server(repo), f"serving {repo}")
-        return 0
-    try:
-        repo = str(walk.repo_root("."))
-    except CodegraspError as error:
-        problem = server.outside(error.message) if isinstance(error, walk.NotARepo) else error.message
-        server.run_stdio(server.build_server(None, problem), f"{error.message}; the tools will return an error")
-        return 0
+    else:
+        try:
+            repo = str(walk.repo_root("."))
+        except CodegraspError as error:
+            problem = server.outside(error.message) if isinstance(error, walk.NotARepo) else error.message
+            server.run_stdio(server.build_server(None, problem), f"{error.message}; the tools will return an error")
+            return 0
     server.run_stdio(server.build_server(repo), f"serving {repo}")
     return 0
 

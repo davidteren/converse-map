@@ -475,8 +475,8 @@ def plant_model(repo):
         conn.execute("UPDATE meta SET value = 'openai/text-embedding-3-small' WHERE key = 'model'")
 
 
-def test_a_refresh_only_run_refuses_when_the_index_is_gone(sample_repo, fake_openrouter):
-    # The index tool checks status first. This covers an index deleted after that check.
+def test_a_refresh_only_run_refuses_when_no_index_exists(sample_repo, fake_openrouter):
+    # The index tool checks status first. This check, under the lock, covers an index deleted after that.
     with pytest.raises(CodegraspError) as raised:
         index.run(str(sample_repo), refresh_only=True)
     assert raised.value.message == index.MISSING
