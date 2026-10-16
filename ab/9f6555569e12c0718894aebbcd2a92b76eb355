@@ -1,0 +1,32 @@
+README.md
+  s_b3fe63373c2c3a::t_1edf5cc5b50016 46-48
+  s_b3fe63373c2c3a::t_4e7c1418f583d8 95
+docs/intent-engineering/20261016-214443-review-fix-no-key-message-and-run-log.md
+  s_b3fe63373c2c3a::t_c7cb6cf4c55a95 1-53
+src/codegrasp/store.py
+  s_b3fe63373c2c3a::t_1edf5cc5b50016 30,87-88,120
+docs/plans/INDEX-phase-1.md
+  s_b3fe63373c2c3a::t_1edf5cc5b50016 159
+STATUS.md
+  s_b3fe63373c2c3a::t_1edf5cc5b50016 4,39
+src/codegrasp/index.py
+  s_b3fe63373c2c3a::t_1edf5cc5b50016 96-97
+tests/test_index_embed.py
+  s_b3fe63373c2c3a::t_5015f19c9e61d7 443
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ab9f6555569e12c0718894aebbcd2a92b76eb355",
+  "prompts": {},
+  "sessions": {
+    "s_b3fe63373c2c3a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dd47cd17-f631-44a6-ba1d-f2f47acff05f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
