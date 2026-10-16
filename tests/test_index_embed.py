@@ -450,8 +450,17 @@ def test_every_run_writes_its_own_log_and_a_finished_run_does_not_mention_it(cap
     assert "\0" not in second.read_text()
 
 
+class Frozen(datetime):
+    """A clock stopped at BEGUN, so two runs start in the same second."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return BEGUN
+
+
 def test_a_retry_keeps_the_log_that_a_stop_message_named(capsys, sample_repo, fake_openrouter, monkeypatch):
     # Issue #22: a retry that is refused after the lock writes its own log, so it cannot erase the named one.
+    monkeypatch.setattr(index, "datetime", Frozen)
     monkeypatch.setattr(embed, "BATCH", 5)
     fake_openrouter.on[1] = lambda reply: reply
     fake_openrouter.every = shorter
@@ -461,9 +470,32 @@ def test_a_retry_keeps_the_log_that_a_stop_message_named(capsys, sample_repo, fa
     assert code == 2 and "stopped with exit 2: the run stopped partway" in before
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))  # refused: the index needs a rebuild
     assert code == 2 and "the log of this run" not in err  # refused before any work, so it names no log
-    assert named.read_text() == before  # in the same second, the retry's log is named one second later
+    assert named.read_text() == before
     retry = store.latest_log(walk.repo_root(str(sample_repo)))
-    assert retry != named and "stopped with exit 2: the last index run found that" in retry.read_text()
+    assert "stopped with exit 2: the last index run found that" in retry.read_text()
+    assert (named.name, retry.name) == ("2026-10-16T19-05-12Z.log", "2026-10-16T19-05-13Z.log")  # one second later
+
+
+def test_a_run_that_stops_before_it_changes_the_index_leaves_ready_and_its_own_log(capsys, sample_repo, fake_openrouter, monkeypatch):
+    # Issue #22, the second case: `ready` stays true, and the stopped log describes only its own run.
+    index_json(capsys, sample_repo)
+    root = walk.repo_root(str(sample_repo))
+    finished = store.latest_log(root)
+    listings = iter([walk.list_files(root)])
+
+    def list_files(root):
+        try:
+            return next(listings)  # the listing before the lock
+        except StopIteration:
+            raise KeyboardInterrupt from None  # the listing under the lock, before any write
+
+    monkeypatch.setattr(walk, "list_files", list_files)
+    with pytest.raises(KeyboardInterrupt):
+        run_cli(capsys, "index", "--repo", str(sample_repo))
+    stopped = store.latest_log(root)
+    assert status_json(capsys, sample_repo)["state"] == "ready"
+    assert stopped != finished and " finished\n" in finished.read_text()
+    assert stopped.read_text().rstrip().endswith(" stopped: KeyboardInterrupt") and " finished\n" not in stopped.read_text()
 
 
 def test_a_run_that_finds_another_run_going_makes_no_log(capsys, sample_repo, fake_openrouter):
@@ -637,6 +669,14 @@ def test_a_clock_that_moved_back_keeps_the_logs_in_run_order(tmp_path):
     with store.new_log(tmp_path, BEGUN) as (log, retry):
         assert retry.name == "2026-10-17T00-00-11Z.log"
     assert named.read_text() == "stopped\n" and len(list(store.logs_folder(tmp_path).iterdir())) == 10
+
+
+def test_a_newest_log_at_the_last_second_of_9999_makes_no_log_and_no_error(tmp_path):
+    store.folder(tmp_path).mkdir()
+    store.logs_folder(tmp_path).mkdir()
+    (store.logs_folder(tmp_path) / "9999-12-31T23-59-59Z.log").write_text("planted")  # one second later overflows
+    with store.new_log(tmp_path, BEGUN) as (log, path):
+        assert log is None and path is None
 
 
 def test_status_skips_a_log_that_is_gone_since_the_listing(tmp_path, monkeypatch):

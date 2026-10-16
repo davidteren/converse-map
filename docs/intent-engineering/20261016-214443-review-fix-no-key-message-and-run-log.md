@@ -29,6 +29,8 @@ Also in the report commit, from observations and from issue #22:
 
 Validation: the suite passes before each commit.
 
+A re-review of the final head (correctness, testing, and project standards, plus Codex and local cubic) found more sentences over 20 words, and a README sentence that said the last listed name is the newest log. A file saved in the folder can sort after the dated names. Both are fixed in the commit after this report. The subject of `b67bcbe` uses the `fix(fit-review):` form, not the plain `type: what changed` form. It is pushed, so it stays.
+
 ## Observations
 
 Not changed:

@@ -1,7 +1,7 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** Each index run now keeps its own log, and the newest 10 stay, so a retry no longer replaces the log a stop message named (issue #22).
+**What we finished:** Each index run keeps its own log, so a retry no longer replaces the log that a stop message named (issue #22).
 **What you do next:** Review and merge pull request #21, then merge `main` into the agent connection branch (EP-05, F-11).
 
 ## Board
@@ -36,7 +36,7 @@ These replace the 2026-09-29 decisions on issues #18 and #20.
 
 This replaces the log file and its link rule in the 2026-09-30 decision on issue #20.
 
-- Issue #22: each `codegrasp index` run that takes the run lock writes its own log, `.codegrasp/logs/<UTC start time>.log`, also when it is refused after the lock. When that name is not later than the newest log's, the log takes one second after it, so names sort in run order. A new log removes the oldest, so the newest 10 stay. A stop message names that run's own log. A retry cannot remove it: it goes only when 10 newer logs exist. A stopped log describes only its own run. When the index is `incomplete`, `status` names the latest log, the newest one that is a file. A run refused before the lock (no key, a failed `--rebuild` key check, or another run going) still writes no log. Issue #25 (tokens, cost, and commit for each run and search) is separate.
+- Issue #22: each `codegrasp index` run that takes the run lock writes its own log. This includes a run refused after the lock. The path is `.codegrasp/logs/<UTC start time>.log`. When that name is not later than the newest log's name, the log takes one second after it. So names sort in run order. A new log removes the oldest, so the newest 10 stay. A stop message names that run's own log. A retry cannot remove it: it goes only when 10 newer logs exist. A stopped log describes only its own run. When the index is `incomplete`, `status` names the latest log, the newest one that is a file. A run refused before the lock still writes no log: no key, a failed `--rebuild` key check, or another run going. Issue #25 (tokens, cost, and commit for each run and search) is separate.
 
 ## Note for the EP-05 branch
 
