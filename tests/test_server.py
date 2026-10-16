@@ -514,6 +514,18 @@ async def test_the_index_tool_refuses_a_first_build_that_stopped_early(capsys, s
 
 
 @pytest.mark.anyio
+async def test_the_index_tool_says_wait_while_a_first_build_runs(sample_repo, fake_openrouter, monkeypatch):
+    monkeypatch.delenv(embed.KEY)  # the wait comes before the key check
+    store.ensure_folder(sample_repo)
+    with store.run_lock(sample_repo):  # a first build in a terminal holds the lock
+        async with Client(build_server(str(sample_repo))) as client:
+            result = await client.call_tool("index", {})
+    assert result.is_error is True
+    assert tool_message(result, "index") == index.INDEXING
+    assert fake_openrouter.requests == []
+
+
+@pytest.mark.anyio
 async def test_the_index_tool_refuses_under_the_lock_when_no_run_finished(capsys, sample_repo, fake_openrouter, monkeypatch):
     # Status said ready, then a stopped first build took its place: the run itself still refuses.
     stop_the_first_build(capsys, sample_repo, fake_openrouter)

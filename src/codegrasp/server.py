@@ -122,11 +122,11 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
         report = _from_core(lambda: index_core.status(root))
         if report["state"] == "missing":
             raise ToolError(index_core.MISSING)
-        if report["state"] == "incomplete" and report["last_indexed_at"] is None:  # no run ever finished
-            raise ToolError(index_core.UNFINISHED)
         # The tool cannot rebuild. Say so before the key check, which would hide this reason.
         if report["state"] == "needs_rebuild":
             raise ToolError(report["reason"])
+        if report["last_indexed_at"] is None:  # no run has finished: a first build is running or stopped
+            raise ToolError(report["reason"] if report["state"] == "indexing" else index_core.UNFINISHED)
         return _result(_from_core(lambda: index_core.run(root, refresh_only=True)))
 
     return server
