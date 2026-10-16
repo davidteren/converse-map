@@ -1,0 +1,19 @@
+tests/test_index_embed.py
+  s_b3fe63373c2c3a::t_632231ab2a82b6 412,463,471,474,531,534,564
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b67bcbe8edd0aa9914fdca6b966dc75a019c4c2c",
+  "prompts": {},
+  "sessions": {
+    "s_b3fe63373c2c3a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dd47cd17-f631-44a6-ba1d-f2f47acff05f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
