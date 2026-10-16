@@ -74,11 +74,11 @@ Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad u
 
 ## Use from an agent
 
-An agent calls CodeGrasp through the local MCP server. The server has three tools, `index`, `search`, and `status`. Each one returns the same JSON as its command when the command finishes. When `index` stops partway, the tool returns the command's error sentence. That sentence says how far the run got and that the next run resumes. With `--json`, the command also prints the partial summary. The tool does not print that summary again.
+An agent calls CodeGrasp through the local MCP server. The server has three tools, `index`, `search`, and `status`. Each one returns the same JSON as its command when the command finishes. When `index` stops partway, the tool returns the command's error sentence. That sentence says how far the run got and that the next run resumes. With `--json`, the command also prints the partial summary. The tool returns only the sentence, not that summary.
 
 1. Install the command, as in the Install section.
-2. Build the first index in a terminal with `codegrasp index`. The `index` tool will not do that first build, because a first build sends the repo's code to OpenRouter. When the index needs a rebuild, the `index` tool says so and does not start, even when the key is missing. A person runs `codegrasp index --rebuild` in a terminal.
-3. Export `OPENROUTER_API_KEY` in the shell that starts the client. The key stays in that environment. Do not put it in a config file.
+2. Export `OPENROUTER_API_KEY` in your terminal and in the shell that starts the client. The key stays in that environment. Do not put it in a config file.
+3. Build the first index in a terminal with `codegrasp index`. The `index` tool will not do that first build, because a first build sends the repo's code to OpenRouter. When the index needs a rebuild, the `index` tool says so and does not start, even when the key is missing. A person runs `codegrasp index --rebuild` in a terminal.
 4. Add the server at user scope, so the client does not write a file into the repo. These commands pass no `--repo`. They work when the client starts inside the repo. If the client starts outside the repo, use the `--repo` commands below. After you connect, `status` must name the repo you indexed. A different repo means you register that repo again with `--repo`.
 
 Claude Code:

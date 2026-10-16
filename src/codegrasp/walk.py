@@ -179,6 +179,10 @@ def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess:
         raise CodegraspError(f"git {args[0]} did not finish in {GIT_TIMEOUT} seconds in {cwd}") from None
 
 
+class NotARepo(CodegraspError):
+    """The folder is not inside a git repo. Serve adds a hint for this case only."""
+
+
 def repo_root(path: str | os.PathLike) -> Path:
     """The git top level of `path`. Exit 2 when it is not inside a git repo."""
     # realpath, unlike Path.resolve, does not raise on a symlink loop; a message never names just "."
@@ -189,7 +193,7 @@ def repo_root(path: str | os.PathLike) -> Path:
     if result.returncode != 0:
         detail = _stderr(result)
         if "not a git repository" in detail or not detail:
-            raise CodegraspError(f"not a git repository: {folder}")
+            raise NotARepo(f"not a git repository: {folder}")
         # For example "detected dubious ownership", when another user owns the checkout.
         raise CodegraspError(f"git cannot use {folder}: {detail}")
     root = Path(os.fsdecode(result.stdout.rstrip(b"\n")))

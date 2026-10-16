@@ -4,7 +4,6 @@ Each tool calls the same core as its command and returns that JSON as one text b
 """
 
 import json
-import os
 import sqlite3
 import sys
 
@@ -27,11 +26,9 @@ _INDEX = ToolAnnotations(
 )
 
 
-def _outside(folder: str) -> str:
-    return (
-        f"not a git repository: {folder}; start the client inside a repo, "
-        "or register the server with --repo"
-    )
+def outside(message: str) -> str:
+    """The tool error for a server started outside a git repo."""
+    return f"{message}; start the client inside a repo, or register the server with --repo"
 
 
 def _result(payload: dict, *, is_error: bool = False) -> CallToolResult:
@@ -55,25 +52,8 @@ def _from_core(fn):
         raise ToolError(str(error)) from None
 
 
-def build_server(repo: str | None, unresolved: str | None = None) -> MCPServer:
-    """A server whose tools are bound to one repo.
-
-    `repo` is None when serve could not resolve one. Only the plain
-    "not a git repository" failure gets the longer hint. Any other failure
-    keeps `unresolved` word for word. Callers that pass no message still get the hint.
-    """
-    if repo is None:
-        folder = os.path.realpath(os.getcwd())
-        plain = f"not a git repository: {folder}"
-        if unresolved is None or unresolved == plain:
-            problem = _outside(folder)
-            line = f"{plain}; the tools will return an error"
-        else:
-            problem = unresolved
-            line = f"{unresolved}; the tools will return an error"
-    else:
-        problem = None
-        line = f"serving {repo}"
+def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
+    """A server whose tools are bound to one repo. With no repo, every tool returns `problem`."""
 
     def bound() -> str:
         if repo is None:
@@ -81,7 +61,6 @@ def build_server(repo: str | None, unresolved: str | None = None) -> MCPServer:
         return repo
 
     server = MCPServer("codegrasp")
-    server._codegrasp_line = line  # run_stdio prints this once, on stderr
 
     @server.tool(
         description="Report the index state for this repo, including the embedding model and the time of the last index. "
@@ -96,6 +75,7 @@ def build_server(repo: str | None, unresolved: str | None = None) -> MCPServer:
         "and each lens has a status. It never updates the index. "
         "The vector lens sends the question, and only the question, to OpenRouter, and needs OPENROUTER_API_KEY. "
         "Without the key, or when the vector length does not match the index, keyword hits still come back. "
+        "When no lens answers, the result is an error that still holds the JSON with each lens reason. "
         f"The limit defaults to {search_core.LIMIT} and allows 1 to {search_core.MAX_LIMIT}.",
         annotations=_SEARCH,
     )
@@ -122,15 +102,15 @@ def build_server(repo: str | None, unresolved: str | None = None) -> MCPServer:
         # The tool cannot rebuild. Say so before the key check, which would hide this reason.
         if report["state"] == "needs_rebuild":
             raise ToolError(report["reason"])
-        return _result(_from_core(lambda: index_core.run(root)))
+        return _result(_from_core(lambda: index_core.run(root, refresh_only=True)))
 
     return server
 
 
-def run_stdio(server: MCPServer) -> None:
-    """Serve one process over stdio. Only protocol messages reach stdout."""
+def run_stdio(server: MCPServer, line: str) -> None:
+    """Print `line` once on stderr, then serve one process over stdio. Only protocol messages reach stdout."""
     # The SDK points fd 1 at stderr while it serves, then restores fd 1 at shutdown.
     # A block-buffered print would flush onto the protocol channel after that restore.
     sys.stdout.reconfigure(line_buffering=True)
-    print(server._codegrasp_line, file=sys.stderr)
+    print(line, file=sys.stderr)
     server.run()

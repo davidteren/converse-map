@@ -2,7 +2,7 @@
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
 **What we finished:** Pull request #16 is merged. The local server can index, search, and report status for one repo (EP-05, F-11).
-**What you do next:** Review the agent connection branch, then open its pull request.
+**What you do next:** Review the agent connection branch, then open its pull request (EP-05, F-11).
 
 ## Board
 

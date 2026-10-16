@@ -126,18 +126,19 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 def cmd_serve(args: argparse.Namespace) -> int:
     """Start the MCP server. A bad `--repo` exits 2. No `--repo` keeps a failed resolution and still starts."""
-    from codegrasp.server import build_server, run_stdio
+    from codegrasp import server  # the MCP SDK loads only for serve
 
-    unresolved = None
-    if args.repo is None:
-        try:
-            repo = str(walk.repo_root("."))
-        except CodegraspError as error:
-            repo = None
-            unresolved = error.message
-    else:
+    if args.repo is not None:
         repo = str(walk.repo_root(args.repo))
-    run_stdio(build_server(repo, unresolved))
+        server.run_stdio(server.build_server(repo), f"serving {repo}")
+        return 0
+    try:
+        repo = str(walk.repo_root("."))
+    except CodegraspError as error:
+        problem = server.outside(error.message) if isinstance(error, walk.NotARepo) else error.message
+        server.run_stdio(server.build_server(None, problem), f"{error.message}; the tools will return an error")
+        return 0
+    server.run_stdio(server.build_server(repo), f"serving {repo}")
     return 0
 
 

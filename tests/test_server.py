@@ -15,6 +15,7 @@ import pytest
 from mcp import Client, StdioServerParameters
 
 from codegrasp import CodegraspError, cli, embed, index, search, server, store, walk
+from codegrasp.server import build_server
 from conftest import failing, git, http_error
 from test_index import db, index_json, run_cli, status_json
 
@@ -86,8 +87,8 @@ async def listed(client):
 @pytest.mark.anyio
 async def test_status_on_an_indexed_repo_matches_the_command(capsys, sample_repo, fake_openrouter):
     index_json(capsys, sample_repo)
-    server = build_server(str(sample_repo))
-    async with Client(server) as client:
+    built = build_server(str(sample_repo))
+    async with Client(built) as client:
         result = await client.call_tool("status", {})
     assert result.is_error is False
     text = tool_text(result)
@@ -177,7 +178,7 @@ async def test_a_server_started_outside_a_repo_names_the_folder(tmp_path):
         async with Client(child_server(cwd=tmp_path)) as client:
             result = await client.call_tool("status", {})
     assert result.is_error is True
-    assert tool_message(result, "status") == server._outside(folder)
+    assert tool_message(result, "status") == server.outside(f"not a git repository: {folder}")
 
 
 def test_a_server_started_outside_a_repo_prints_the_startup_line(tmp_path):
@@ -219,15 +220,14 @@ async def test_a_failed_resolution_keeps_its_own_message(monkeypatch):
     def fail(_path):
         raise CodegraspError(message)
 
-    def capture(built):
-        captured["server"] = built
+    def capture(built, line):
+        captured["server"], captured["line"] = built, line
 
     monkeypatch.setattr(walk, "repo_root", fail)
     monkeypatch.setattr(server, "run_stdio", capture)
     assert cli.main(["serve"]) == 0
     built = captured["server"]
-    assert message in built._codegrasp_line
-    assert "not a git repository" not in built._codegrasp_line
+    assert captured["line"] == f"{message}; the tools will return an error"
     async with Client(built) as client:
         result = await client.call_tool("status", {})
     assert result.is_error is True
@@ -415,9 +415,9 @@ async def test_a_second_index_call_is_busy_while_the_first_request_is_held(capsy
     release = threading.Event()
     fake_openrouter.hold = release
     fake_openrouter.held.clear()
-    server = build_server(str(repo))
+    built = build_server(str(repo))
     with anyio.fail_after(30):
-        async with Client(server) as client:
+        async with Client(built) as client:
             found = {}
 
             async def run_index():
@@ -475,5 +475,10 @@ def plant_model(repo):
         conn.execute("UPDATE meta SET value = 'openai/text-embedding-3-small' WHERE key = 'model'")
 
 
-def build_server(repo):
-    return server.build_server(repo)
+def test_a_refresh_only_run_refuses_when_the_index_is_gone(sample_repo, fake_openrouter):
+    # The index tool checks status first. This covers an index deleted after that check.
+    with pytest.raises(CodegraspError) as raised:
+        index.run(str(sample_repo), refresh_only=True)
+    assert raised.value.message == index.MISSING
+    assert not (sample_repo / ".codegrasp/index.sqlite").exists()
+    assert fake_openrouter.requests == []
