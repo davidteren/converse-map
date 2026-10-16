@@ -1,0 +1,29 @@
+STATUS.md
+  s_b3fe63373c2c3a::t_8f44a41fb59598 39
+  s_b3fe63373c2c3a::t_11cee43c39db68 4
+tests/test_index_embed.py
+  s_b3fe63373c2c3a::t_66e06bfa3460da 453-460,463,473,475-498,674-679
+  s_b3fe63373c2c3a::t_ac9734a45640b8 680-681
+README.md
+  s_b3fe63373c2c3a::t_11cee43c39db68 46,48,95
+docs/plans/INDEX-phase-1.md
+  s_b3fe63373c2c3a::t_11cee43c39db68 159,169
+docs/intent-engineering/20261016-214443-review-fix-no-key-message-and-run-log.md
+  s_b3fe63373c2c3a::t_11cee43c39db68 32-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "35cf0e10507b39abea2c32f2adbdf3a49288c3c4",
+  "prompts": {},
+  "sessions": {
+    "s_b3fe63373c2c3a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dd47cd17-f631-44a6-ba1d-f2f47acff05f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
