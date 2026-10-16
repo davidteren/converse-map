@@ -1,0 +1,21 @@
+tests/test_server.py
+  s_eb94a982e589be::t_aacbdcde6da06c 381
+src/codegrasp/server.py
+  s_eb94a982e589be::t_aacbdcde6da06c 46,53,108-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "be9c7535471b2ef3ccc611e62330d3e3ce4c41e1",
+  "prompts": {},
+  "sessions": {
+    "s_eb94a982e589be": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c361fd-4d13-4655-bbc7-e80908467f8d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
