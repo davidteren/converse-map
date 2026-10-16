@@ -1,19 +1,21 @@
 """The SQLite index under `.codegrasp/`: open it, lock it, and write one file at a time.
 
 This module does the SQLite work and owns every file in `.codegrasp/`: the index, its
-`.gitignore`, the run lock, and the run log. `index.py` walks, reads, chunks, and calls it.
+`.gitignore`, the run lock, and the run logs. `index.py` walks, reads, chunks, and calls it.
 The index is a cache: a schema change needs `codegrasp index --rebuild`, and
 there are no migrations.
 """
 
 import fcntl
 import os
+import re
 import sqlite3
 import stat
 import struct
 import time
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import closing, contextmanager, suppress
+from datetime import datetime
 from pathlib import Path
 from typing import IO
 
@@ -25,7 +27,10 @@ SCHEMA_VERSION = 2
 FOLDER = ".codegrasp"
 DB_NAME = "index.sqlite"
 LOCK_NAME = "index.lock"
-LOG_NAME = "last-run.log"  # the log of the latest index run; each run that takes the lock replaces it
+LOGS = "logs"  # one log for each index run that takes the lock, named by its UTC start time
+KEEP_LOGS = 10  # a new log removes the oldest, so this many stay
+# A second run in the same second gets `-2`, then `-3`, so its name never replaces another run's log.
+RUN_LOG = re.compile(r"(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ)(?:-(\d+))?\.log")
 REBUILD = "run `codegrasp index --rebuild`"
 BUSY = (
     "an index run is still going in this repo (it may be an earlier call that timed out); "
@@ -69,37 +74,82 @@ def folder(root: Path) -> Path:
     return root / FOLDER
 
 
-def log_path(root: Path) -> Path:
-    return folder(root) / LOG_NAME
+def logs_folder(root: Path) -> Path:
+    return folder(root) / LOGS
+
+
+def _open_logs(root: Path) -> int:
+    """The logs folder, opened without following a link at it. Raises OSError, also when a link is there."""
+    return os.open(logs_folder(root), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+
+
+def _run_logs(names: Iterable[str]) -> list[str]:
+    """The run log names among `names`, oldest first: by start time, then by the number of a run in the same second."""
+    found = [match for match in map(RUN_LOG.fullmatch, names) if match]
+    return [match[0] for match in sorted(found, key=lambda match: (match[1], int(match[2] or 1)))]
 
 
 @contextmanager
-def new_log(root: Path) -> Iterator[IO[str] | None]:
-    """This index run's own log, held open for the run, or None when it cannot be made. Call it under the lock.
+def new_log(root: Path, begun: datetime) -> Iterator[tuple[IO[str], Path] | tuple[None, None]]:
+    """This index run's own log, named by `begun` (UTC) and held open for the run, and its path; or None twice
+    when it cannot be made. Call it under the lock. Once the log is made, the oldest logs go, so `KEEP_LOGS` stay.
 
-    The new file is created, never opened: a link, a hard link, a pipe, or an old log at the path is removed, not
-    followed. `names_log` says whether the path still holds this file, so a message never names another run's log.
+    No link is followed: a link or a file at the logs folder is removed, the folder is opened with no-follow, the
+    log is created at a new name (an old file is never opened), and a link among the old logs is removed, not its
+    target.
     """
-    path = log_path(root)
-    log = None
+    logs = logs_folder(root)
+    log = path = folder_fd = None
     with suppress(OSError):
-        path.unlink(missing_ok=True)
-        log = open(path, "x", encoding="utf-8", errors="backslashreplace", buffering=1)  # O_CREAT | O_EXCL
+        with suppress(FileNotFoundError):
+            if not stat.S_ISDIR(logs.lstat().st_mode):
+                logs.unlink()
+        logs.mkdir(exist_ok=True)
+        folder_fd = _open_logs(root)
+        names = os.listdir(folder_fd)
+        stamp = begun.strftime("%Y-%m-%dT%H-%M-%SZ")
+        # Past the highest number this second has, so the new log sorts newest even when an earlier one is gone.
+        number = 1 + max((int(m[2] or 1) for m in map(RUN_LOG.fullmatch, names) if m and m[1] == stamp), default=0)
+        name = f"{stamp}.log" if number == 1 else f"{stamp}-{number}.log"
+        # O_CREAT | O_EXCL, in the folder opened above: a link that appears at the name fails the create.
+        log = open(
+            name, "x", encoding="utf-8", errors="backslashreplace", buffering=1,
+            opener=lambda name, flags: os.open(name, flags, 0o666, dir_fd=folder_fd),
+        )
+        path = logs / name
+        for old in _run_logs(names)[: -(KEEP_LOGS - 1)]:  # all but the newest 9, so 10 stay with this one
+            with suppress(OSError):  # a folder with a log's name stays
+                os.unlink(old, dir_fd=folder_fd)
+    if folder_fd is not None:
+        os.close(folder_fd)
     try:
-        yield log
+        yield log, path
     finally:
         if log is not None:
             with suppress(OSError):
                 log.close()
 
 
-def names_log(root: Path, log: IO[str] | None) -> bool:
-    """True while the log path still holds this open log, so a message may name the path. After a move or a
-    replace during the run, the path no longer shows this run's lines."""
-    if log is None:
+def latest_log(root: Path) -> Path | None:
+    """The newest run log that is a file, or None. It only looks: it makes no folder and follows no link."""
+    with suppress(OSError):
+        folder_fd = _open_logs(root)
+        try:
+            for name in reversed(_run_logs(os.listdir(folder_fd))):
+                if stat.S_ISREG(os.stat(name, dir_fd=folder_fd, follow_symlinks=False).st_mode):
+                    return logs_folder(root) / name
+        finally:
+            os.close(folder_fd)
+    return None
+
+
+def names_log(log: IO[str] | None, path: Path | None) -> bool:
+    """True while `path` still holds this open log, so a message may name it. After a move or a replace during
+    the run, the path no longer shows this run's lines."""
+    if log is None or path is None:
         return False
     with suppress(OSError):
-        return os.path.samestat(os.fstat(log.fileno()), os.lstat(log_path(root)))
+        return os.path.samestat(os.fstat(log.fileno()), os.lstat(path))
     return False
 
 
@@ -132,7 +182,7 @@ def check_folder(root: Path) -> None:
     A repo can commit such links. Following them would read and write outside the repo.
     """
     path = folder(root)
-    # Not the run log: `new_log` removes a link, a hard link, or a pipe at its path, and never follows it.
+    # Not the logs folder: `new_log` removes a link or a file there, and never follows it.
     names = (".gitignore", LOCK_NAME, DB_NAME, f"{DB_NAME}-wal", f"{DB_NAME}-shm")
     if path.is_symlink() or (path.exists() and not path.is_dir()) or any(_linked(path / n) for n in names):
         raise CodegraspError(

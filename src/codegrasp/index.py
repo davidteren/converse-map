@@ -92,10 +92,11 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
         except (embed.KeyRejected, embed.CallFailed, embed.TimedOut) as error:
             raise CodegraspError(f"the rebuild stopped before it deleted anything: {error.message}") from None
     store.ensure_folder(root)
-    # The log is made only under the lock, so a run that finds another run going leaves that run's log alone.
-    with store.run_lock(root), store.new_log(root) as log_file:
+    begun = datetime.now(UTC)  # names this run's log
+    # The log is made only under the lock, so a run that finds another run going makes none.
+    with store.run_lock(root), store.new_log(root, begun) as (log_file, log):
         command = f"codegrasp index{' --rebuild' if rebuild else ''} --repo {shlex.quote(str(root))}"
-        store.write_log(log_file, f"{_now()} {command}\n")
+        store.write_log(log_file, f"{begun.isoformat(timespec='seconds')} {command}\n")
 
         def logged(line: str) -> None:
             progress(line)
@@ -114,9 +115,9 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
         except CodegraspError as error:
             ended = store.write_log(log_file, _ending(f"stopped with exit {error.exit_code}: {error.message}", error.report))
             # The run did work, its log says how it ended, and the path still shows that log.
-            if error.report is not None and ended and store.names_log(root, log_file):
+            if error.report is not None and ended and store.names_log(log_file, log):
                 # Changed in place: a new error of the same type does not fit `KeyRejected`, which takes no exit code.
-                error.message = f"{error.message}; the log of this run is at {store.log_path(root)}"
+                error.message = f"{error.message}; the log of this run is at {log}"
                 error.args = (error.message,)
             raise
         except BaseException as error:  # Ctrl-C or a bug: the type only, since the text could hold anything
@@ -378,10 +379,7 @@ def _status(root: Path) -> dict:
             if store.lock_held(root):  # a run started after the first probe
                 result.update(state="indexing", reason=INDEXING)
             else:
-                log = store.log_path(root)  # status only looks: it never writes the log
-                # A run never leaves a link there, so a link is no run's log. The link check comes first: it never follows.
-                if log.is_symlink() or not log.is_file():
-                    log = None
+                log = store.latest_log(root)  # it only looks: status never writes a log
                 result.update(state="incomplete", reason=incomplete(store.get_meta(conn, "stop_cause"), log))
     except sqlite3.Error as error:
         problem = store.index_error(store.db_path(root), error)

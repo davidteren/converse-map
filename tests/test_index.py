@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 
@@ -17,8 +18,8 @@ def openrouter(fake_openrouter):
 
 
 def log_note(repo) -> str:
-    """How the message of a run that stopped after it did work ends: it names the run's log."""
-    return f"; the log of this run is at {store.log_path(walk.repo_root(str(repo)))}"
+    """How the message of a run that stopped after it did work ends: it names the run's log, the newest one."""
+    return f"; the log of this run is at {store.latest_log(walk.repo_root(str(repo)))}"
 
 
 def run_cli(capsys, *args):
@@ -118,7 +119,9 @@ def test_secrets_appear_nowhere_in_the_index_or_the_report(capsys, sample_repo):
     assert FAKE_SECRET not in out
     for name in SECRET_FILES:
         assert name not in out  # the report counts; it lists no path
-    for path in (sample_repo / ".codegrasp").iterdir():
+    files = [path for path in (sample_repo / ".codegrasp").rglob("*") if path.is_file()]
+    assert any(path.parent.name == "logs" for path in files)  # the run log is read too
+    for path in files:
         assert FAKE_SECRET.encode() not in path.read_bytes(), path.name
 
 
@@ -281,9 +284,7 @@ def test_a_second_run_is_refused_while_the_lock_is_held(capsys, sample_repo):
 
 def test_deleting_the_index_folder_rebuilds_from_scratch(capsys, sample_repo):
     first = index_json(capsys, sample_repo)
-    for path in sorted((sample_repo / ".codegrasp").iterdir()):
-        path.unlink()
-    (sample_repo / ".codegrasp").rmdir()
+    shutil.rmtree(sample_repo / ".codegrasp")
     again = index_json(capsys, sample_repo)
     assert again["files"]["new"] == first["files"]["new"]
     assert again["chunks"]["total"] == first["chunks"]["total"]

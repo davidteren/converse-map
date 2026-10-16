@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** The missing-key message keeps the key in the environment for a terminal and an agent, and a stopped index run names its log (issues #18 and #20).
-**What you do next:** Review pull request #21, answer issue #22, then merge #21 before the agent connection (EP-05, F-11).
+**What we finished:** Each index run now keeps its own log, and the newest 10 stay, so a retry never erases the log a stop message named (issue #22).
+**What you do next:** Review and merge pull request #21, then merge `main` into the agent connection branch (EP-05, F-11).
 
 ## Board
 
@@ -32,14 +32,17 @@ These replace the 2026-09-29 decisions on issues #18 and #20.
 - Issue #18: David asked for a recommendation. The missing-key message now suits both readers, and it keeps the key in the environment, never in a client's settings file: "export it in your shell and run the command again, or export it in the shell that starts the agent and restart the agent".
 - Issue #20: every index run writes `.codegrasp/last-run.log`. A run that stops after it did work can name that log at the end of its message (the INDEX gives the exact rule), so debugging can start there. A linked copy of the log (for example one kept with `ln`) never locks the folder: each run removes a link, a hard link, or a pipe at the log path and never follows it.
 
+## Decisions on 2026-10-16
+
+This replaces the log file of the 2026-09-30 decision on issue #20.
+
+- Issue #22: each `codegrasp index` run that takes the run lock writes its own log, `.codegrasp/logs/<UTC start time>.log`, also when it is refused after the lock. A new log removes the oldest, so the newest 10 stay. A stop message names that run's own log, so a retry cannot erase it, and a stopped log describes only its own run. When the index is `incomplete`, `status` names the newest log. A run refused before the lock (no key, a failed `--rebuild` key check, or another run going) still writes no log. Issue #25 (tokens, cost, and commit for each run and search) is separate.
+
 ## Note for the EP-05 branch
 
-After `feat/ep-05-mcp-server` merges `main`, its parity test `test_an_index_that_stops_early_says_how_far_it_got_and_that_it_resumes` fails once: a stopped run's message now ends with that repo's own log path. Map each repo's log path to one placeholder before the two messages are compared, and keep the check strict.
+After `feat/ep-05-mcp-server` merges `main`, its parity test `test_an_index_that_stops_early_says_how_far_it_got_and_that_it_resumes` fails once: a stopped run's message now ends with that run's own log path, which holds the run's start time. Map each log path to one placeholder before the two messages are compared, and keep the check strict.
 
 ## Open questions for David
-
-- Issue #22: the run log keeps only the latest run, and a run replaces it as soon as it takes the lock. A retry that is refused after the lock (for example, the index needs a rebuild) replaces the log that the previous stop message named. Start the log only once the run is accepted, keep one earlier log, or keep it as it is?
-
 
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
 - Issue #12 is still a design call.

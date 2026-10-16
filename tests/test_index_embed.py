@@ -2,10 +2,11 @@ import json
 import logging
 import os
 import shlex
-import signal
+import shutil
 import sqlite3
 import urllib.error
 from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -152,7 +153,9 @@ def test_the_key_appears_nowhere(capsys, sample_repo, fake_openrouter, monkeypat
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
     assert code in (1, 2) and "[redacted]" in err
     assert sentinel not in out + err + caplog.text
-    for path in [*(sample_repo / ".codegrasp").glob("index.sqlite*"), sample_repo / ".codegrasp" / "last-run.log"]:
+    logs = list((sample_repo / ".codegrasp/logs").glob("*.log"))
+    assert logs  # the run logged, so the check below reads its log
+    for path in [*(sample_repo / ".codegrasp").glob("index.sqlite*"), *logs]:
         assert sentinel.encode() not in path.read_bytes()
 
 
@@ -176,7 +179,7 @@ def test_a_key_rejected_in_the_middle_of_a_run_keeps_the_finished_files(capsys, 
     assert finished and stored_paths(sample_repo) == finished
     report = status_json(capsys, sample_repo)
     assert report["state"] == "incomplete"
-    log = store.log_path(walk.repo_root(str(sample_repo)))
+    log = store.latest_log(walk.repo_root(str(sample_repo)))
     assert report["reason"] == (
         f"an index run stopped early ({cause}); run `codegrasp index` to finish it; the latest run log is at {log}"
     )
@@ -185,7 +188,7 @@ def test_a_key_rejected_in_the_middle_of_a_run_keeps_the_finished_files(capsys, 
     assert status_json(capsys, sample_repo)["state"] == "ready"
     with db(sample_repo) as conn:  # a later run that dies without a word must not show the old cause
         conn.execute("UPDATE meta SET value = 'running' WHERE key = 'run_state'")
-    latest = store.log_path(walk.repo_root(str(sample_repo)))
+    latest = store.latest_log(walk.repo_root(str(sample_repo)))
     assert status_json(capsys, sample_repo)["reason"] == f"{index.INCOMPLETE}; the latest run log is at {latest}"
 
 
@@ -210,7 +213,7 @@ def test_a_rebuild_whose_key_check_fails_deletes_nothing(capsys, sample_repo, fa
         err.splitlines()[-1],
     ] and err.splitlines()[-1].startswith("codegrasp: the rebuild stopped before it deleted anything: ")
     assert [len(body["input"]) for body in fake_openrouter.requests] == [1] * requests  # only the key check went out
-    assert " finished\n" in run_log(sample_repo)  # a run refused before the lock leaves the old log as it was
+    assert " finished\n" in run_log(sample_repo)  # a run refused before the lock makes no log
 
 
 def test_a_rebuild_checks_the_key_with_one_small_request_then_builds(capsys, sample_repo, fake_openrouter):
@@ -396,8 +399,18 @@ def test_a_file_that_one_request_finished_is_stored_when_the_next_request_fails(
     assert code == 1 and finished and stored_paths(sample_repo) == finished
 
 
+BEGUN = datetime(2026, 10, 16, 19, 5, 12, tzinfo=UTC)  # a run's start time, for the logs made below
+OLD_LOGS = [f"2000-01-{day:02d}T00-00-00Z.log" for day in range(1, 13)]  # twelve earlier runs, oldest first
+
+
 def run_log(repo) -> str:
-    return store.log_path(walk.repo_root(str(repo))).read_text()
+    """The newest run log."""
+    return store.latest_log(walk.repo_root(str(repo))).read_text()
+
+
+def run_logs(repo) -> list[str]:
+    """The names in the logs folder."""
+    return sorted(path.name for path in store.logs_folder(walk.repo_root(str(repo))).iterdir())
 
 
 def logged_report(text: str) -> dict:
@@ -418,16 +431,38 @@ def test_a_run_that_stops_after_it_did_work_names_its_log(capsys, sample_repo, f
     assert "sk-or-sentinel-7777" not in text
 
 
-def test_every_run_writes_its_log_and_a_finished_run_does_not_mention_it(capsys, sample_repo, fake_openrouter):
+def test_every_run_writes_its_own_log_and_a_finished_run_does_not_mention_it(capsys, sample_repo, fake_openrouter):
+    root = walk.repo_root(str(sample_repo))
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
-    text = run_log(sample_repo)
-    assert code == 0 and "last-run.log" not in out + err
-    assert text.splitlines()[0].endswith(f" codegrasp index --repo {shlex.quote(str(walk.repo_root(str(sample_repo))))}")
+    first = store.latest_log(root)
+    text = first.read_text()
+    assert code == 0 and ".log" not in out + err
+    assert first.parent == root / ".codegrasp" / "logs"  # AGENTS.md rule 4
+    when, command = text.splitlines()[0].split(" ", 1)
+    assert first.name == datetime.fromisoformat(when).strftime("%Y-%m-%dT%H-%M-%SZ.log")  # named by its UTC start
+    assert command == f"codegrasp index --repo {shlex.quote(str(root))}"
     assert " finished\n" in text and logged_report(text) == json.loads(out)
-    again = index_json(capsys, sample_repo)  # the next run replaces the log
-    text = run_log(sample_repo)
-    assert text.count(" codegrasp index ") == 1 and logged_report(text) == again and "\0" not in text
-    assert (walk.repo_root(str(sample_repo)) / ".codegrasp" / "last-run.log").is_file()  # AGENTS.md rule 4
+    again = index_json(capsys, sample_repo)  # the next run writes its own log
+    second = store.latest_log(root)
+    assert second != first and first.read_text() == text  # the earlier log stays as it was
+    assert second.read_text().count(" codegrasp index ") == 1 and logged_report(second.read_text()) == again
+    assert "\0" not in second.read_text()
+
+
+def test_a_retry_keeps_the_log_that_a_stop_message_named(capsys, sample_repo, fake_openrouter, monkeypatch):
+    # Issue #22: a retry that is refused after the lock writes its own log, so it cannot erase the named one.
+    monkeypatch.setattr(embed, "BATCH", 5)
+    fake_openrouter.on[1] = lambda reply: reply
+    fake_openrouter.every = shorter
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))  # stops partway: a length change
+    named = Path(err.splitlines()[-1].rsplit("; the log of this run is at ", 1)[1])
+    before = named.read_text()
+    assert code == 2 and "stopped with exit 2: the run stopped partway" in before
+    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))  # refused: the index needs a rebuild
+    assert code == 2 and "the log of this run" not in err
+    assert named.read_text() == before  # usually the same second: the retry's log gets the next number
+    retry = store.latest_log(walk.repo_root(str(sample_repo)))
+    assert retry != named and "stopped with exit 2: the last index run found that" in retry.read_text()
 
 
 def test_a_run_that_did_no_work_does_not_point_at_a_log(capsys, sample_repo, fake_openrouter, monkeypatch):
@@ -440,12 +475,12 @@ def test_a_run_that_did_no_work_does_not_point_at_a_log(capsys, sample_repo, fak
     assert "stopped with exit 2: the last index run found that" in run_log(sample_repo)
 
 
-def test_a_run_that_waits_for_the_lock_leaves_the_last_log_alone(capsys, sample_repo, fake_openrouter):
+def test_a_run_that_finds_another_run_going_makes_no_log(capsys, sample_repo, fake_openrouter):
     index_json(capsys, sample_repo)
-    before = run_log(sample_repo)
+    before = run_logs(sample_repo)
     with store.run_lock(sample_repo):
         code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
-    assert code == 2 and run_log(sample_repo) == before
+    assert code == 2 and run_logs(sample_repo) == before
 
 
 def test_a_run_cut_short_by_ctrl_c_says_so_in_its_log(capsys, sample_repo, fake_openrouter, monkeypatch):
@@ -455,7 +490,7 @@ def test_a_run_cut_short_by_ctrl_c_says_so_in_its_log(capsys, sample_repo, fake_
     with pytest.raises(KeyboardInterrupt):
         run_cli(capsys, "index", "--repo", str(sample_repo))
     assert run_log(sample_repo).rstrip().endswith(" stopped: KeyboardInterrupt")
-    latest = store.log_path(walk.repo_root(str(sample_repo)))
+    latest = store.latest_log(walk.repo_root(str(sample_repo)))
     assert status_json(capsys, sample_repo)["reason"] == f"{index.INCOMPLETE}; the latest run log is at {latest}"
 
 
@@ -469,9 +504,11 @@ def test_the_error_that_names_the_log_reads_the_same_as_text(sample_repo, fake_o
     assert str(caught.value) == caught.value.message and caught.value.message.endswith(log_note(sample_repo))
 
 
-def test_a_log_that_cannot_be_written_does_not_change_how_a_run_ends(capsys, sample_repo, fake_openrouter, monkeypatch):
-    store.ensure_folder(walk.repo_root(str(sample_repo)))
-    store.log_path(walk.repo_root(str(sample_repo))).mkdir()  # the log path is taken by a folder
+def test_a_log_that_cannot_be_made_does_not_change_how_a_run_ends(capsys, sample_repo, fake_openrouter, monkeypatch):
+    def refused(root):
+        raise PermissionError(13, "Permission denied")  # as a read-only logs folder would, also for root
+
+    monkeypatch.setattr(store, "_open_logs", refused)
     assert index_json(capsys, sample_repo)["stopped_early"] is None
     monkeypatch.setattr(embed, "BATCH", 5)
     fake_openrouter.on[len(fake_openrouter.requests) + 1] = lambda reply: reply
@@ -483,65 +520,113 @@ def test_a_log_that_cannot_be_written_does_not_change_how_a_run_ends(capsys, sam
     assert "the log of this run" not in err  # the run could not make its log, so it names none
 
 
-def test_a_pipe_at_the_log_path_never_blocks_a_run(capsys, sample_repo, fake_openrouter):
+def test_a_new_log_removes_the_oldest_so_10_stay(capsys, sample_repo, fake_openrouter, tmp_path):
     root = walk.repo_root(str(sample_repo))
     store.ensure_folder(root)
-    # Opening a pipe to write waits for a reader while the run holds the lock; the run removes it and makes its own file.
-    os.mkfifo(store.log_path(root))
+    logs = store.logs_folder(root)
+    logs.mkdir()
+    for name in OLD_LOGS:
+        (logs / name).write_text(name)
+    kept = tmp_path / "kept.log"
+    kept.write_text("keep")
+    (logs / OLD_LOGS[0]).unlink()
+    (logs / OLD_LOGS[0]).symlink_to(kept)  # a link among the old logs: the link goes, its target stays
+    (logs / "saved.log").write_text("mine")  # not a run log's name, so no run removes it
+    index_json(capsys, sample_repo)
+    assert run_logs(sample_repo) == sorted([*OLD_LOGS[-9:], store.latest_log(root).name, "saved.log"])
+    assert kept.read_text() == "keep" and (logs / OLD_LOGS[-1]).read_text() == OLD_LOGS[-1]
+    index_json(capsys, sample_repo)
+    assert len(run_logs(sample_repo)) == 11 and OLD_LOGS[-9] not in run_logs(sample_repo)  # 10 run logs and saved.log
 
-    def blocked(signum, frame):
-        pytest.fail("the index run blocked on the pipe at the log path")
 
-    previous = signal.signal(signal.SIGALRM, blocked)
-    signal.alarm(20)
-    try:
-        assert index_json(capsys, sample_repo)["stopped_early"] is None
-    finally:
-        signal.alarm(0)
-        signal.signal(signal.SIGALRM, previous)
+@pytest.mark.parametrize("planted", ["link", "file", "pipe"])
+def test_a_link_or_a_file_at_the_logs_folder_is_removed_not_followed(capsys, sample_repo, fake_openrouter, tmp_path, planted):
+    root = walk.repo_root(str(sample_repo))
+    store.ensure_folder(root)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    for name in OLD_LOGS:  # pruning through a link would remove some of these
+        (outside / name).write_text("keep")
+    logs = store.logs_folder(root)
+    if planted == "link":
+        logs.symlink_to(outside, target_is_directory=True)
+    elif planted == "file":
+        logs.write_text("keep")
+    else:
+        os.mkfifo(logs)  # opening a pipe waits for a writer; the run removes it and never opens it
+    assert index_json(capsys, sample_repo)["stopped_early"] is None
+    assert sorted(path.name for path in outside.iterdir()) == OLD_LOGS  # nothing pruned or written there
+    assert not logs.is_symlink() and run_logs(sample_repo) == [store.latest_log(root).name]
+
+
+def test_a_link_that_comes_back_at_the_logs_folder_is_never_followed(tmp_path, monkeypatch):
+    store.folder(tmp_path).mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    for name in OLD_LOGS:
+        (outside / name).write_text("keep")
+    store.logs_folder(tmp_path).symlink_to(outside, target_is_directory=True)
+    monkeypatch.setattr(Path, "unlink", lambda self, missing_ok=False: None)  # the link is back at once
+    with store.new_log(tmp_path, BEGUN) as (log, path):
+        assert log is None and path is None and store.write_log(log, "a log line\n") is False
+    assert sorted(path.name for path in outside.iterdir()) == OLD_LOGS
+    assert store.latest_log(tmp_path) is None  # status follows no link at the logs folder either
 
 
 @pytest.mark.parametrize("planted", ["link", "dangling link", "hard link", "pipe"])
-def test_a_new_log_never_writes_into_what_was_at_its_path(tmp_path, planted):
-    # `new_log` is the only guard for the log path: check_folder never looks at it.
+def test_a_new_log_never_writes_into_what_is_at_its_name(tmp_path, planted):
     store.folder(tmp_path).mkdir()
+    store.logs_folder(tmp_path).mkdir()
     target = tmp_path / "index.sqlite"
     target.write_text("keep")
-    path = store.log_path(tmp_path)
+    taken = store.logs_folder(tmp_path) / "2026-10-16T19-05-12Z.log"
     if planted == "link":
-        path.symlink_to(target)
+        taken.symlink_to(target)
     elif planted == "dangling link":
-        path.symlink_to(tmp_path / "missing")
+        taken.symlink_to(tmp_path / "missing")
     elif planted == "hard link":
-        os.link(target, path)
+        os.link(target, taken)
     else:
-        os.mkfifo(path)
-    with store.new_log(tmp_path) as log:
+        os.mkfifo(taken)
+    with store.new_log(tmp_path, BEGUN) as (log, path):
         assert store.write_log(log, "a log line\n")
-    assert target.read_text() == "keep" and path.read_text() == "a log line\n"
-    assert not (tmp_path / "missing").exists()
+    assert path.name == "2026-10-16T19-05-12Z-2.log" and path.read_text() == "a log line\n"
+    assert target.read_text() == "keep" and not (tmp_path / "missing").exists()
 
 
-def test_a_link_that_comes_back_before_the_create_is_never_followed(tmp_path, monkeypatch):
+def test_a_link_that_appears_at_the_name_before_the_create_is_never_followed(tmp_path, monkeypatch):
     store.folder(tmp_path).mkdir()
+    store.logs_folder(tmp_path).mkdir()
     target = tmp_path / "index.sqlite"
     target.write_text("keep")
-    store.log_path(tmp_path).symlink_to(target)
-    monkeypatch.setattr(Path, "unlink", lambda self, missing_ok=False: None)  # the link is back at once
-    with store.new_log(tmp_path) as log:
-        assert log is None and store.write_log(log, "a log line\n") is False
+    (store.logs_folder(tmp_path) / "2026-10-16T19-05-12Z.log").symlink_to(target)
+    monkeypatch.setattr(os, "listdir", lambda folder: [])  # the listing misses the link: it appears just after
+    with store.new_log(tmp_path, BEGUN) as (log, path):
+        assert log is None and path is None and store.write_log(log, "a log line\n") is False
     assert target.read_text() == "keep"
+
+
+def test_runs_in_one_second_get_their_own_logs_in_order(tmp_path):
+    store.folder(tmp_path).mkdir()
+    made = []
+    for run in range(1, 13):
+        with store.new_log(tmp_path, BEGUN) as (log, path):
+            store.write_log(log, f"run {run}\n")
+            made.append(path)
+    assert [path.name for path in made[:2]] == ["2026-10-16T19-05-12Z.log", "2026-10-16T19-05-12Z-2.log"]
+    assert sorted(store.logs_folder(tmp_path).iterdir()) == sorted(made[-10:])  # the oldest two are gone
+    assert store.latest_log(tmp_path) == made[-1] and made[-1].read_text() == "run 12\n"  # -12 is newer than -9
 
 
 def test_the_log_path_is_named_only_while_it_holds_this_runs_log(tmp_path):
     store.folder(tmp_path).mkdir()
-    with store.new_log(tmp_path) as log:
-        assert store.names_log(tmp_path, log)
+    with store.new_log(tmp_path, BEGUN) as (log, path):
+        assert store.names_log(log, path)
         other = tmp_path / "other.log"
         other.write_text("")
-        other.replace(store.log_path(tmp_path))  # the path is there, but it holds another file
-        assert not store.names_log(tmp_path, log)
-    assert not store.names_log(tmp_path, None)
+        other.replace(path)  # the path is there, but it holds another file
+        assert not store.names_log(log, path)
+    assert not store.names_log(None, None)
 
 
 def test_an_unexpected_error_goes_into_the_log_by_its_type_only(capsys, sample_repo, fake_openrouter, monkeypatch):
@@ -554,55 +639,42 @@ def test_an_unexpected_error_goes_into_the_log_by_its_type_only(capsys, sample_r
     assert text.rstrip().endswith(" stopped: RuntimeError") and "sk-or-sentinel-5555" not in text
 
 
-def test_search_and_status_never_write_the_log(capsys, sample_repo, fake_openrouter):
+def test_search_and_status_never_write_a_log(capsys, sample_repo, fake_openrouter):
     index_json(capsys, sample_repo)
-    log = store.log_path(walk.repo_root(str(sample_repo)))
-    log.unlink()
+    logs = store.logs_folder(walk.repo_root(str(sample_repo)))
+    shutil.rmtree(logs)
     run_cli(capsys, "search", "invoice total", "--repo", str(sample_repo))
     status_json(capsys, sample_repo)
-    assert not log.exists()
+    assert not logs.exists()
 
 
-def test_a_read_only_old_log_gives_way_to_this_runs_own(capsys, sample_repo, fake_openrouter):
-    index_json(capsys, sample_repo)
-    log = store.log_path(walk.repo_root(str(sample_repo)))
-    log.chmod(0o444)  # removing a file needs only the folder's write permission
-    fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
-    path = sample_repo / "app/models/invoice.rb"
-    path.write_text(path.read_text() + "\n# edited\n")
-    code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
-    assert code == 1 and err.splitlines()[-1].endswith(log_note(sample_repo))
-    assert "stopped with exit 1: stopped after 0 of 1 changed files" in log.read_text()
-
-
-def test_status_names_the_latest_run_log_while_it_is_there(capsys, sample_repo, fake_openrouter):
+def test_status_names_the_newest_run_log_that_is_a_file(capsys, sample_repo, fake_openrouter, tmp_path):
     fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
     run_cli(capsys, "index", "--repo", str(sample_repo))
-    log = store.log_path(walk.repo_root(str(sample_repo)))
+    root = walk.repo_root(str(sample_repo))
+    log = store.latest_log(root)
     report = status_json(capsys, sample_repo)
     assert report["state"] == "incomplete" and report["reason"].endswith(f"; the latest run log is at {log}")
-    log.unlink()
-    log.mkdir()  # not a log: status names none
+    newer = log.with_name("2999-01-01T00-00-00Z.log")
+    newer.mkdir()  # a newer name, but not a file
+    assert status_json(capsys, sample_repo)["reason"].endswith(f"; the latest run log is at {log}")
+    newer.rmdir()
+    newer.symlink_to(sample_repo / "docs/guide.md")  # a link, for example to the repo's `.env`, is no run's log
+    assert status_json(capsys, sample_repo)["reason"].endswith(f"; the latest run log is at {log}")
+    logs = store.logs_folder(root)
+    logs.rename(tmp_path / "moved")
+    logs.symlink_to(tmp_path / "moved", target_is_directory=True)  # a linked logs folder: status follows no link
     reason = status_json(capsys, sample_repo)["reason"]
     assert "run log" not in reason and "HTTP 503 from OpenRouter" in reason  # the cause stays
-    log.rmdir()
-    log.symlink_to(sample_repo / "docs/guide.md")  # a link left there, for example to the repo's `.env`, is no run's log
-    assert "run log" not in status_json(capsys, sample_repo)["reason"]
-    log.unlink()
-    closed = sample_repo.parent / "closed"
-    closed.mkdir(mode=0)  # following a link into it fails, so status must not follow one
-    log.symlink_to(closed / "x")
-    try:
-        assert "run log" not in status_json(capsys, sample_repo)["reason"]
-    finally:
-        closed.chmod(0o755)
 
 
 def test_a_later_run_that_stops_before_it_clears_the_cause_has_the_latest_log(capsys, sample_repo, fake_openrouter, monkeypatch):
     # The shown cause is the earlier run's, and the named log is the later run's: status says "latest", not "that run".
     fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
     run_cli(capsys, "index", "--repo", str(sample_repo))
-    listings = iter([walk.list_files(walk.repo_root(str(sample_repo)))])
+    root = walk.repo_root(str(sample_repo))
+    first = store.latest_log(root)
+    listings = iter([walk.list_files(root)])
 
     def list_files(root):
         try:
@@ -613,9 +685,9 @@ def test_a_later_run_that_stops_before_it_clears_the_cause_has_the_latest_log(ca
     monkeypatch.setattr(walk, "list_files", list_files)
     with pytest.raises(KeyboardInterrupt):
         run_cli(capsys, "index", "--repo", str(sample_repo))
-    log = store.log_path(walk.repo_root(str(sample_repo)))
+    log = store.latest_log(root)
     reason = status_json(capsys, sample_repo)["reason"]
-    assert "HTTP 503 from OpenRouter" in reason and reason.endswith(f"; the latest run log is at {log}")
+    assert log != first and "HTTP 503 from OpenRouter" in reason and reason.endswith(f"; the latest run log is at {log}")
     assert log.read_text().rstrip().endswith(" stopped: KeyboardInterrupt")
 
 
@@ -650,7 +722,7 @@ def test_a_linked_log_locks_nothing_out_and_its_target_stays(capsys, sample_repo
     index_json(capsys, sample_repo)
     kept = tmp_path / "kept.log"
     kept.write_text("keep")
-    log = store.log_path(walk.repo_root(str(sample_repo)))
+    log = store.latest_log(walk.repo_root(str(sample_repo)))
     log.unlink()
     if planted == "link":
         log.symlink_to(kept)
@@ -659,17 +731,17 @@ def test_a_linked_log_locks_nothing_out_and_its_target_stays(capsys, sample_repo
     assert status_json(capsys, sample_repo)["state"] == "ready"
     assert run_cli(capsys, "search", "invoice total", "--repo", str(sample_repo))[0] == 0
     assert index_json(capsys, sample_repo)["stopped_early"] is None
-    assert kept.read_text() == "keep" and not log.is_symlink() and " finished\n" in log.read_text()
+    assert kept.read_text() == "keep" and " finished\n" in run_log(sample_repo)
 
 
-def test_a_log_moved_during_the_run_is_not_named_at_its_old_path(capsys, sample_repo, fake_openrouter):
+def test_a_log_moved_during_the_run_is_not_named_at_its_old_path(capsys, sample_repo, fake_openrouter, tmp_path):
     # The run keeps writing to its open file; the message names the path only while the path is that file.
-    log = store.log_path(walk.repo_root(str(sample_repo)))
-    saved = log.with_name("saved.log")
+    root = walk.repo_root(str(sample_repo))
+    saved = tmp_path / "saved.log"
 
     def move_then_fail(reply):
         if not saved.exists():
-            log.rename(saved)
+            store.latest_log(root).rename(saved)
         raise http_error(503, "No instances available")
 
     fake_openrouter.every = move_then_fail
