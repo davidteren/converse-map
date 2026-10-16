@@ -378,7 +378,7 @@ async def test_the_index_tool_without_a_key_names_the_variable(capsys, sample_re
     before = digest(sample_repo / ".codegrasp/index.sqlite")
     async with Client(build_server(str(sample_repo))) as client:
         result = await client.call_tool("index", {})
-    assert result.is_error is True and "OPENROUTER_API_KEY" in tool_message(result, "index")
+    assert result.is_error is True and tool_message(result, "index") == embed.NO_KEY
     assert digest(sample_repo / ".codegrasp/index.sqlite") == before
 
 

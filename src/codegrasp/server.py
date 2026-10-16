@@ -43,16 +43,14 @@ def _result(payload: dict, *, is_error: bool = False) -> CallToolResult:
 
 
 def _from_core(fn):
-    """Run a core call. Exit 1 and exit 2 become a tool error that keeps the core message.
+    """Run a core call. A core error (exit 1 or 2) becomes a tool error that keeps the core message.
 
     OSError and sqlite3.Error are bad setup, the same as the command. The tool keeps that text.
     """
     try:
         return fn()
     except CodegraspError as error:
-        if error.exit_code in (1, 2):
-            raise ToolError(error.message) from None
-        raise
+        raise ToolError(error.message) from None
     except (OSError, sqlite3.Error) as error:
         raise ToolError(str(error)) from None
 
@@ -107,7 +105,8 @@ def build_server(repo: str | None, unresolved: str | None = None) -> MCPServer:
         return _result(result, is_error=not answered)
 
     @server.tool(
-        description="Refresh an index that already exists. It sends changed chunks to the paid embedding API. "
+        description="Refresh an index that already exists. It sends changed chunks to the paid embedding API, "
+        "and needs OPENROUTER_API_KEY. "
         "It refuses a first build, and it has no rebuild switch: a person runs `codegrasp index` "
         "or `codegrasp index --rebuild` in a terminal. "
         "When the index needs a rebuild, this tool says so and does not start, even if the key is missing. "
