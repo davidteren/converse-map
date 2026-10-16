@@ -15,6 +15,11 @@ from codegrasp import CodegraspError, chunk, embed, index, store, walk
 LIMIT, MAX_LIMIT = 8, 50  # hits cost tokens, and tokens are part of the F-21 bar
 DEPTH = 50  # candidates each lens hands to the fusion
 FUSION_K = 60  # reciprocal rank fusion (Cormack, Clarke, and Buettcher, SIGIR 2009)
+# A Markdown or test chunk (see secondary) keeps this share of its fused score, so code wins a close call and a
+# much better note still wins. Measured on 43 questions written separately from F-21: 0.95 lifted code answers to first place
+# without losing a note answer; 0.9 and below began to push notes out of the top 5.
+SECONDARY_WEIGHT = 0.95
+TEST_DIRS = ("test", "tests", "spec")
 SNIPPET_LINES, SNIPPET_CHARS = 30, 2000
 # Question words and articles. "where" matters most: Rails code is full of `.where` calls.
 STOPWORDS = frozenset(
@@ -162,8 +167,23 @@ def _failed(name: str, error: sqlite3.Error) -> dict:
     return {"name": name, "status": "failed", "reason": f"the {name} search failed: {error}"}
 
 
+def secondary(path: str) -> bool:
+    """A Markdown note, a Ruby or Python test file, or any file under a top-level test, tests, or
+    spec folder: the kinds that crowded the right code file out of the top hits. Other languages'
+    test names (such as a .test.ts suffix) are not covered; they were not in the benchmark."""
+    parts = path.split("/")
+    name = parts[-1].lower()  # as chunk.chunk_file reads it, so NOTES.MD counts as Markdown
+    return (
+        name.endswith(chunk.MARKDOWN_SUFFIXES)
+        or parts[0].lower() in TEST_DIRS
+        or name.endswith(("_test.rb", "_spec.rb", "_test.py"))
+        or (name.startswith("test_") and name.endswith(".py"))
+    )
+
+
 def fuse(ranked: dict[str, list[int]], place: Callable[[int], tuple[str, int]]) -> list[tuple[int, list[str]]]:
-    """Reciprocal rank fusion: each lens adds 1 / (K + rank). Ties break by path, then start line.
+    """Reciprocal rank fusion: each lens adds 1 / (K + rank), times SECONDARY_WEIGHT for a Markdown
+    or test chunk. Ties break by path, then start line.
 
     Returns (chunk id, the lenses that found it) in fused order.
     """
@@ -171,7 +191,8 @@ def fuse(ranked: dict[str, list[int]], place: Callable[[int], tuple[str, int]]) 
     found: dict[int, list[str]] = {}
     for lens, ids in ranked.items():
         for rank, chunk_id in enumerate(ids, 1):
-            scores[chunk_id] = scores.get(chunk_id, 0.0) + 1 / (FUSION_K + rank)
+            share = SECONDARY_WEIGHT if secondary(place(chunk_id)[0]) else 1.0
+            scores[chunk_id] = scores.get(chunk_id, 0.0) + share / (FUSION_K + rank)
             found.setdefault(chunk_id, []).append(lens)
     order = sorted(scores, key=lambda chunk_id: (-scores[chunk_id], place(chunk_id)))
     return [(chunk_id, found[chunk_id]) for chunk_id in order]
