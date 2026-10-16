@@ -1,5 +1,6 @@
 """The stdio MCP server (F-11): the tools match the commands."""
 
+import contextlib
 import hashlib
 import json
 import os
@@ -14,10 +15,11 @@ import anyio
 import pytest
 from mcp import Client, StdioServerParameters
 
-from codegrasp import CodegraspError, cli, embed, index, search, server, store, walk
+from codegrasp import CodegraspError, chunk, cli, embed, index, search, server, store, walk
 from codegrasp.server import build_server
-from conftest import failing, git, http_error
+from conftest import failing, http_error
 from test_index import db, index_json, run_cli, status_json
+from test_search import lens, small_repo
 
 HERE = Path(__file__).parent
 
@@ -50,23 +52,8 @@ def command_message(capsys, *args, code=2) -> str:
     return last.removeprefix("codegrasp: ")
 
 
-def lens(result, name):
-    return next(entry for entry in result["lenses"] if entry["name"] == name)
-
-
 def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def small_repo(tmp_path, files):
-    repo = tmp_path / "small"
-    for path, text in files.items():
-        target = repo / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text)
-    git(repo, "-c", "init.defaultBranch=main", "init", "-q")
-    git(repo, "add", "-A")
-    return repo
 
 
 def two_file_repo(tmp_path):
@@ -78,10 +65,6 @@ def two_file_repo(tmp_path):
 
 def child_server(*args, cwd):
     return StdioServerParameters(command=sys.executable, args=["-m", "codegrasp", "serve", *args], cwd=cwd)
-
-
-async def listed(client):
-    return (await client.list_tools()).tools
 
 
 @pytest.mark.anyio
@@ -156,6 +139,7 @@ def test_a_stray_print_stays_off_the_protocol_channel():
         capture_output=True,
         timeout=30,
         cwd=HERE.parent,
+        env={key: value for key, value in os.environ.items() if key != "PYTHONUNBUFFERED"},
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
@@ -176,9 +160,11 @@ async def test_a_server_started_outside_a_repo_names_the_folder(tmp_path):
     folder = os.path.realpath(tmp_path)
     with anyio.fail_after(30):
         async with Client(child_server(cwd=tmp_path)) as client:
+            instructions = client.instructions
             result = await client.call_tool("status", {})
     assert result.is_error is True
     assert tool_message(result, "status") == server.outside(f"not a git repository: {folder}")
+    assert instructions == server.outside(f"not a git repository: {folder}")
 
 
 def test_a_server_started_outside_a_repo_prints_the_startup_line(tmp_path):
@@ -209,16 +195,25 @@ async def test_serve_from_a_subfolder_binds_the_git_root(sample_repo):
     assert parsed["state"] == "missing"
 
 
+HOME_FOLDER = (
+    "/Users/example is your home folder, and CodeGrasp does not index it, because it holds private "
+    "files that no deny list can name; use --repo with a folder that is its own git repo"
+)
+
+
 @pytest.mark.anyio
-async def test_a_failed_resolution_keeps_its_own_message(monkeypatch):
-    message = (
-        "/Users/example is your home folder, and CodeGrasp does not index it, because it holds private "
-        "files that no deny list can name; use --repo with a folder that is its own git repo"
-    )
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (CodegraspError(HOME_FOLDER), HOME_FOLDER),
+        (FileNotFoundError(2, "No such file or directory"), "[Errno 2] No such file or directory"),  # a deleted folder
+    ],
+)
+async def test_a_failed_resolution_keeps_its_own_message(monkeypatch, error, message):
     captured = {}
 
     def fail(_path):
-        raise CodegraspError(message)
+        raise error
 
     def capture(built, line):
         captured["server"], captured["line"] = built, line
@@ -237,11 +232,12 @@ async def test_a_failed_resolution_keeps_its_own_message(monkeypatch):
 @pytest.mark.anyio
 async def test_the_tool_list_states_what_each_tool_does(sample_repo):
     async with Client(build_server(str(sample_repo))) as client:
-        tools = {tool.name: tool for tool in await listed(client)}
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
     assert set(tools) == {"status", "search", "index"}
     assert all(tool.output_schema is None for tool in tools.values())
     status, search_tool, index_tool = tools["status"], tools["search"], tools["index"]
     assert status.input_schema["properties"] == {}
+    assert "repo field" in status.description and "A person runs a first build or a rebuild" in status.description
     assert status.annotations.read_only_hint is True
     assert status.annotations.idempotent_hint is True
     assert status.annotations.open_world_hint is False
@@ -252,6 +248,7 @@ async def test_the_tool_list_states_what_each_tool_does(sample_repo):
     assert "defaults to 8" in search_tool.description and "1 to 50" in search_tool.description
     assert "OpenRouter" in search_tool.description and "keyword hits still come back" in search_tool.description
     assert "needs a rebuild" in index_tool.description and "indexing" in index_tool.description
+    assert "stopped early" in index_tool.description
     assert index_tool.annotations.read_only_hint is False
     assert index_tool.annotations.destructive_hint is False
     assert index_tool.annotations.idempotent_hint is True
@@ -475,10 +472,79 @@ def plant_model(repo):
         conn.execute("UPDATE meta SET value = 'openai/text-embedding-3-small' WHERE key = 'model'")
 
 
-def test_a_refresh_only_run_refuses_when_no_index_exists(sample_repo, fake_openrouter):
+def test_a_refresh_only_run_refuses_an_index_deleted_before_it_took_the_lock(capsys, sample_repo, fake_openrouter, monkeypatch):
     # The index tool checks status first. This check, under the lock, covers an index deleted after that.
+    index_json(capsys, sample_repo)
+    fake_openrouter.requests.clear()
+    real_lock = store.run_lock
+
+    @contextlib.contextmanager
+    def lock_then_delete(root):
+        with real_lock(root):
+            store.delete_index(root)
+            yield
+
+    monkeypatch.setattr(store, "run_lock", lock_then_delete)
     with pytest.raises(CodegraspError) as raised:
         index.run(str(sample_repo), refresh_only=True)
     assert raised.value.message == index.MISSING
     assert not (sample_repo / ".codegrasp/index.sqlite").exists()
+    assert fake_openrouter.requests == []
+
+
+def stop_the_first_build(capsys, repo, fake_openrouter):
+    """A first `codegrasp index` that stops at its first request: the index exists, and no run finished."""
+    fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
+    assert run_cli(capsys, "index", "--repo", str(repo))[0] == 1
+    fake_openrouter.every = None
+    fake_openrouter.requests.clear()
+    report = status_json(capsys, repo)
+    assert (report["state"], report["last_indexed_at"]) == ("incomplete", None)
+
+
+@pytest.mark.anyio
+async def test_the_index_tool_refuses_a_first_build_that_stopped_early(capsys, sample_repo, fake_openrouter, monkeypatch):
+    stop_the_first_build(capsys, sample_repo, fake_openrouter)
+    monkeypatch.delenv(embed.KEY)  # the refusal comes before the key check, as for a missing index
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("index", {})
+    assert result.is_error is True
+    assert tool_message(result, "index") == index.UNFINISHED
+    assert fake_openrouter.requests == []
+
+
+@pytest.mark.anyio
+async def test_the_index_tool_refuses_under_the_lock_when_no_run_finished(capsys, sample_repo, fake_openrouter, monkeypatch):
+    # Status said ready, then a stopped first build took its place: the run itself still refuses.
+    stop_the_first_build(capsys, sample_repo, fake_openrouter)
+    ready = index.status(str(sample_repo)) | {"state": "ready"}
+    monkeypatch.setattr(index, "status", lambda _repo: ready)
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("index", {})
+    assert tool_message(result, "index") == index.UNFINISHED
+    assert fake_openrouter.requests == []
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("change", ["source", "parser"])
+async def test_a_server_asks_for_a_restart_after_codegrasp_changes_on_disk(
+    capsys, sample_repo, fake_openrouter, monkeypatch, tmp_path, change
+):
+    index_json(capsys, sample_repo)
+    fake_openrouter.requests.clear()
+    source = tmp_path / "installed"
+    source.mkdir()
+    (source / "chunk.py").write_text("RULES = 1\n")
+    monkeypatch.setattr(server, "_SOURCE", source)
+    async with Client(build_server(str(sample_repo))) as client:
+        assert client.instructions == f"CodeGrasp for the git repo at {sample_repo}."
+        assert (await client.call_tool("status", {})).is_error is False
+        if change == "source":  # an upgrade replaced the code this server loaded
+            (source / "chunk.py").write_text("RULES = 2\n")
+        else:
+            monkeypatch.setattr(chunk, "installed_parser", lambda: "tree-sitter 9.9.9, tree-sitter-ruby 9.9.9")
+        for name, arguments in (("status", {}), ("search", {"question": "invoice"}), ("index", {})):
+            result = await client.call_tool(name, arguments)
+            assert result.is_error is True
+            assert tool_message(result, name) == server.RESTART
     assert fake_openrouter.requests == []

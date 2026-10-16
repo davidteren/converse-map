@@ -101,7 +101,8 @@ class FakeOpenRouter:
     Each word, lower-cased, lands in one of 64 numbers, so texts that share words get similar
     vectors. `synonyms` sends a word to another word's number. `on[n]` scripts request n,
     counted from 1, and `every` scripts the rest: a function that takes the reply and returns
-    the reply to send, or raises.
+    the reply to send, or raises. With `hold` set to an event, the next request sets `held`
+    and waits for `hold`, so a test can overlap a second call.
     """
 
     def __init__(self):

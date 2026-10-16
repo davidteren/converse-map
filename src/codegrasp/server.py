@@ -3,15 +3,17 @@
 Each tool calls the same core as its command and returns that JSON as one text block.
 """
 
+import hashlib
 import json
 import sqlite3
 import sys
+from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
 
-from codegrasp import CodegraspError
+from codegrasp import CodegraspError, chunk
 from codegrasp import index as index_core
 from codegrasp import search as search_core
 
@@ -24,6 +26,19 @@ _SEARCH = ToolAnnotations(
 _INDEX = ToolAnnotations(
     read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True
 )
+
+
+RESTART = "CodeGrasp changed on disk after this server started; restart the client to load the new version"
+
+_SOURCE = Path(__file__).parent
+
+
+def _code() -> str:
+    """A digest of what a new server would load: the CodeGrasp source and the installed parser."""
+    digest = hashlib.sha256(chunk.installed_parser().encode())
+    for path in sorted(_SOURCE.glob("*.py")):
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
 
 
 def outside(message: str) -> str:
@@ -54,16 +69,23 @@ def _from_core(fn):
 
 def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
     """A server whose tools are bound to one repo. With no repo, every tool returns `problem`."""
+    loaded = _code()
 
     def bound() -> str:
+        # A newer CodeGrasp may chunk, deny, or embed in another way, and the index it built
+        # would look like one that needs a rebuild. Only a restart loads the new code (issue #13).
+        if _code() != loaded:
+            raise ToolError(RESTART)
         if repo is None:
             raise ToolError(problem)
         return repo
 
-    server = MCPServer("codegrasp")
+    server = MCPServer("codegrasp", instructions=f"CodeGrasp for the git repo at {repo}." if repo else problem)
 
     @server.tool(
         description="Report the index state for this repo, including the embedding model and the time of the last index. "
+        "Its repo field names the repo this server serves. "
+        "A person runs a first build or a rebuild in a terminal; an agent reports the reason. "
         "It never changes the index and calls no network.",
         annotations=_READ_ONLY,
     )
@@ -87,7 +109,8 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
     @server.tool(
         description="Refresh an index that already exists. It sends changed chunks to the paid embedding API, "
         "and needs OPENROUTER_API_KEY. "
-        "It refuses a first build, and it has no rebuild switch: a person runs `codegrasp index` "
+        "It refuses a first build, also one that stopped early, and it has no rebuild switch: "
+        "a person runs `codegrasp index` "
         "or `codegrasp index --rebuild` in a terminal. "
         "When the index needs a rebuild, this tool says so and does not start, even if the key is missing. "
         "A refresh can outlast the client's wait. Call status afterward. "
@@ -95,10 +118,12 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
         annotations=_INDEX,
     )
     def index() -> CallToolResult:
-        root = bound()
+        root = _from_core(bound)
         report = _from_core(lambda: index_core.status(root))
         if report["state"] == "missing":
             raise ToolError(index_core.MISSING)
+        if report["state"] == "incomplete" and report["last_indexed_at"] is None:  # no run ever finished
+            raise ToolError(index_core.UNFINISHED)
         # The tool cannot rebuild. Say so before the key check, which would hide this reason.
         if report["state"] == "needs_rebuild":
             raise ToolError(report["reason"])

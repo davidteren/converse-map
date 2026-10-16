@@ -78,7 +78,7 @@ An agent calls CodeGrasp through the local MCP server. The server has three tool
 
 1. Install the command, as in the Install section.
 2. Export `OPENROUTER_API_KEY` in your terminal and in the shell that starts the client. The key stays in that environment. Do not put it in a config file.
-3. Build the first index in a terminal with `codegrasp index`. The `index` tool will not do that first build, because a first build sends the repo's code to OpenRouter. When the index needs a rebuild, the `index` tool says so and does not start, even when the key is missing. A person runs `codegrasp index --rebuild` in a terminal.
+3. Build the first index in a terminal with `codegrasp index`. The `index` tool will not do that first build, or finish one that stopped early, because a first build sends the repo's code to OpenRouter. When the index needs a rebuild, the `index` tool says so and does not start, even when the key is missing. A person runs `codegrasp index --rebuild` in a terminal.
 4. Add the server at user scope, so the client does not write a file into the repo. These commands pass no `--repo`. They work when the client starts inside the repo. If the client starts outside the repo, use the `--repo` commands below. After you connect, `status` must name the repo you indexed. A different repo means you register that repo again with `--repo`.
 
 Claude Code:
@@ -115,7 +115,9 @@ Claude Code aborts a stdio tool that sends no progress for 30 minutes. That wind
 
 Grok's `tool_timeout_sec` for that server defaults to 6000 seconds. Set it on the server entry in `~/.grok/config.toml`.
 
-The server exits 0 when the client closes it. `serve --repo` on a folder that is not a git repo exits 2. Without `--repo`, outside a git repo, the server still starts, and every tool returns an error that names the folder. Any other failure to resolve the current folder is kept word for word in that tool error. Stdout carries only the protocol.
+After you upgrade CodeGrasp, restart the client. Until then, every tool returns an error that asks for the restart, because the running server still holds the old code.
+
+The server exits 0 when the client closes it. If an `index` call is still running, the process ends after that call. `serve --repo` on a folder that is not a git repo exits 2. Without `--repo`, outside a git repo, the server still starts, and every tool returns an error that names the folder. Any other failure to resolve the current folder is kept word for word in that tool error. Stdout carries only the protocol.
 
 ## Commands and exit codes
 
@@ -178,10 +180,10 @@ Markdown splits on ATX headings (`#` to `######`) only. A setext heading, a line
 
 ## What leaves the machine
 
-- `codegrasp index` sends the text of every file it indexes to OpenRouter, which passes it to Voyage AI to make the vectors. Each chunk goes with its path and its symbol or heading.
+- `codegrasp index`, and the `index` tool, send the text of every file they index to OpenRouter, which passes it to Voyage AI to make the vectors. Each chunk goes with its path and its symbol or heading.
 - Files on the deny list above never leave the machine: CodeGrasp never opens them.
 - The deny list works on file names. A secret written into an ordinary source file, such as an initializer, is indexed and sent like any other text.
-- `codegrasp search` sends only the question to OpenRouter, to embed it. It sends no file text.
+- `codegrasp search`, and the `search` tool, send only the question to OpenRouter, to embed it. It sends no file text.
 - Every request asks OpenRouter to route only to providers that do not keep their inputs (`provider.data_collection = deny`). The live check on 2026-09-29 showed that this routing works for `voyageai/voyage-code-4`.
 - CodeGrasp adds Voyage's documented query and document prefixes itself and never sends Voyage's `input_type` flag. The live check found the same vectors either way.
 - `scripts/openrouter_live_check.py` reruns that check. It sends only made-up text, never your code, and costs well under one cent. It exits 1 when OpenRouter refuses the no-collection routing. Run it again whenever the model changes.

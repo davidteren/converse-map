@@ -47,9 +47,16 @@ _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 # Bump RULES when a chunk rule changes, and when `situated_text`, `keyword_text`, or
 # `embed.DOCUMENT_PREFIX` changes: each changes what an index holds, so each needs a rebuild.
 RULES = 1
+
+
+def installed_parser() -> str:
+    """The parser versions installed on disk now."""
+    return f"tree-sitter {version('tree-sitter')}, tree-sitter-ruby {version('tree-sitter-ruby')}"
+
+
 # Read once, at import: a long-running server keeps the parser it loaded, even when an
-# upgrade changes the installed version on disk.
-PARSER = f"tree-sitter {version('tree-sitter')}, tree-sitter-ruby {version('tree-sitter-ruby')}"
+# upgrade changes the installed version on disk. The server asks for a restart then.
+PARSER = installed_parser()
 
 
 def fingerprint() -> str:

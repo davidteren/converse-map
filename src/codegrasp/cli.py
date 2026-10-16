@@ -133,9 +133,10 @@ def cmd_serve(args: argparse.Namespace) -> int:
     else:
         try:
             repo = str(walk.repo_root("."))
-        except CodegraspError as error:
-            problem = server.outside(error.message) if isinstance(error, walk.NotARepo) else error.message
-            server.run_stdio(server.build_server(None, problem), f"{error.message}; the tools will return an error")
+        except (CodegraspError, OSError) as error:  # OSError: for example, the current folder was deleted
+            message = error.message if isinstance(error, CodegraspError) else str(error)
+            problem = server.outside(message) if isinstance(error, walk.NotARepo) else message
+            server.run_stdio(server.build_server(None, problem), f"{message}; the tools will return an error")
             return 0
     server.run_stdio(server.build_server(repo), f"serving {repo}")
     return 0

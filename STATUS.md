@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** Pull request #16 is merged. The local server can index, search, and report status for one repo (EP-05, F-11).
-**What you do next:** Review the agent connection branch, then open its pull request (EP-05, F-11).
+**What we finished:** The review of pull request #24, the agent connection, is done, and its fixes are pushed (EP-05, F-11).
+**What you do next:** Decide issue #22, so the run log in pull request #21 can merge before pull request #24 (EP-05, F-11).
 
 ## Board
 
@@ -28,4 +28,6 @@ Do not invent a second set of labels in chat.
 ## Open questions for David
 
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
+- Pull request #24: the plan asks for a recorded Claude Code and Grok client check in the README. Nobody has run it yet.
+- Pull request #24 now also refuses a first build that stopped early, and a server asks for a restart after an upgrade (issue #13). Say if either should change.
 - Issue #12 is still a design call.
