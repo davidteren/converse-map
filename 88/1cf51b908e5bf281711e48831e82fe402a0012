@@ -1,0 +1,40 @@
+src/codegrasp/cli.py
+  s_0b4c27d2e57999::t_3aa6bc759ee810 136-139
+src/codegrasp/chunk.py
+  s_0b4c27d2e57999::t_9b37bb074449ee 50-56,58-59
+docs/plans/2026-09-28-003-feat-ep-05-mcp-server-plan.md
+  s_0b4c27d2e57999::t_71785735972d9e 100-101,248
+tests/test_server.py
+  s_0b4c27d2e57999::t_c51d89c3d749ca 3,18,20,22,142,198-203,205-212,216,235,240,251,475,477-487,493-505,507,509-550
+  s_0b4c27d2e57999::t_635ac2b09127af 163,167
+  s_0b4c27d2e57999::t_f995e2278caf38 506,508
+src/codegrasp/server.py
+  s_0b4c27d2e57999::t_cce2d8fe261314 6,10,16,31-43,72,75-78,83,87-88,112-113,121,125-126
+README.md
+  s_0b4c27d2e57999::t_71785735972d9e 81,118-120,183,186
+STATUS.md
+  s_0b4c27d2e57999::t_71785735972d9e 4-5,31-32
+src/codegrasp/index.py
+  s_0b4c27d2e57999::t_2cfc10e1c3e9ae 23,25-26,72-74,105-106
+  s_0b4c27d2e57999::t_3aa6bc759ee810 3-4,24
+tests/conftest.py
+  s_0b4c27d2e57999::t_03957874e5e09d 104-105
+docs/plans/INDEX-phase-1.md
+  s_0b4c27d2e57999::t_71785735972d9e 23,61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "881cf51b908e5bf281711e48831e82fe402a0012",
+  "prompts": {},
+  "sessions": {
+    "s_0b4c27d2e57999": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f3bc091e-6fb7-4027-a4b9-ab24a0c6b1e3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
