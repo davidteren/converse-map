@@ -100,7 +100,7 @@ Every plan follows these. A plan may add detail. It may not contradict them with
 - Each tool function is annotated to return `CallToolResult`, so the SDK publishes no output schema and passes the result through. A `dict` return annotation would make the SDK publish a schema and then fail every call, because there is no structured content (verified on `mcp` 2.2.0). A test checks that no tool publishes an output schema.
 - Every tool declares its annotations (read-only, destructive, idempotent, open-world), and a test lists them.
 - Every tool description states the default limit and the allowed range, where the tool has a limit.
-- The `index` tool refreshes an index that exists. When there is no index yet, it raises a tool error that says a person builds the first index in a terminal, because a first build sends the repo's code to OpenRouter and costs money. It has no rebuild switch, for the same reason.
+- The `index` tool refreshes an index after a run has finished once. When there is no index yet, or a first build or a rebuild stopped early, it raises a tool error that says a person builds or finishes the index in a terminal, because a first build sends the repo's code to OpenRouter and costs money. It has no rebuild switch, for the same reason.
 
 ### Result shape
 

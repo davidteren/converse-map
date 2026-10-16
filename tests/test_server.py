@@ -9,6 +9,7 @@ import sqlite3
 import subprocess
 import sys
 import threading
+from importlib.metadata import PackageNotFoundError
 from pathlib import Path
 
 import anyio
@@ -401,6 +402,11 @@ async def test_an_index_that_stops_early_says_how_far_it_got_and_that_it_resumes
     assert result.is_error is True
     assert tool_message(result, "index") == message
     assert "stopped after 1 of 2 changed files" in message and "again to resume" in message
+    fake_openrouter.every = None  # a refresh that stopped is not a first build: the tool finishes it
+    async with Client(build_server(str(repo))) as client:
+        result = await client.call_tool("index", {})
+    assert result.is_error is False
+    assert status_json(capsys, repo)["state"] == "ready"
 
 
 @pytest.mark.anyio
@@ -529,7 +535,7 @@ async def test_the_index_tool_says_wait_while_a_first_build_runs(sample_repo, fa
 async def test_the_index_tool_refuses_under_the_lock_when_no_run_finished(capsys, sample_repo, fake_openrouter, monkeypatch):
     # Status said ready, then a stopped first build took its place: the run itself still refuses.
     stop_the_first_build(capsys, sample_repo, fake_openrouter)
-    ready = index.status(str(sample_repo)) | {"state": "ready"}
+    ready = index.status(str(sample_repo)) | {"state": "ready", "last_indexed_at": "2026-10-16T00:00:00+00:00"}
     monkeypatch.setattr(index, "status", lambda _repo: ready)
     async with Client(build_server(str(sample_repo))) as client:
         result = await client.call_tool("index", {})
@@ -538,7 +544,7 @@ async def test_the_index_tool_refuses_under_the_lock_when_no_run_finished(capsys
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("change", ["source", "parser"])
+@pytest.mark.parametrize("change", ["source", "source unreadable", "parser", "parser removed"])
 async def test_a_server_asks_for_a_restart_after_codegrasp_changes_on_disk(
     capsys, sample_repo, fake_openrouter, monkeypatch, tmp_path, change
 ):
@@ -547,14 +553,23 @@ async def test_a_server_asks_for_a_restart_after_codegrasp_changes_on_disk(
     source = tmp_path / "installed"
     source.mkdir()
     (source / "chunk.py").write_text("RULES = 1\n")
+    (source / "walk.py").write_text("DENY = ()\n")
     monkeypatch.setattr(server, "_SOURCE", source)
     async with Client(build_server(str(sample_repo))) as client:
         assert client.instructions == f"CodeGrasp for the git repo at {sample_repo}."
+        (source / ".#walk.py").symlink_to(source / "gone")  # an editor's lock file is not code
         assert (await client.call_tool("status", {})).is_error is False
         if change == "source":  # an upgrade replaced the code this server loaded
-            (source / "chunk.py").write_text("RULES = 2\n")
-        else:
+            (source / "walk.py").write_text("DENY = ('secrets.yml',)\n")
+        elif change == "source unreadable":  # halfway through an upgrade
+            (source / "walk.py").chmod(0)
+        elif change == "parser":
             monkeypatch.setattr(chunk, "installed_parser", lambda: "tree-sitter 9.9.9, tree-sitter-ruby 9.9.9")
+        else:  # halfway through an upgrade
+            def gone():
+                raise PackageNotFoundError("tree-sitter")
+
+            monkeypatch.setattr(chunk, "installed_parser", gone)
         for name, arguments in (("status", {}), ("search", {"question": "invoice"}), ("index", {})):
             result = await client.call_tool(name, arguments)
             assert result.is_error is True

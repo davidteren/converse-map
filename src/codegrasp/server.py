@@ -7,6 +7,7 @@ import hashlib
 import json
 import sqlite3
 import sys
+from importlib.metadata import PackageNotFoundError
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
@@ -34,10 +35,23 @@ _SOURCE = Path(__file__).parent
 
 
 def _code() -> str:
-    """A digest of what a new server would load: the CodeGrasp source and the installed parser."""
-    digest = hashlib.sha256(chunk.installed_parser().encode())
+    """A digest of what a new server would load: the CodeGrasp source and the installed parser.
+
+    A file or a package that an upgrade has not put back yet changes the digest too.
+    """
+    try:
+        parser = chunk.installed_parser()
+    except PackageNotFoundError:
+        parser = "no parser installed"
+    digest = hashlib.sha256(parser.encode())
     for path in sorted(_SOURCE.glob("*.py")):
-        digest.update(path.read_bytes())
+        if path.name.startswith("."):  # an editor's lock file, such as `.#server.py`
+            continue
+        try:
+            text = path.read_bytes()
+        except OSError:
+            text = b"unreadable"
+        digest.update(path.name.encode() + b"\0" + text)
     return digest.hexdigest()
 
 
@@ -109,7 +123,7 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
     @server.tool(
         description="Refresh an index that already exists. It sends changed chunks to the paid embedding API, "
         "and needs OPENROUTER_API_KEY. "
-        "It refuses a first build, also one that stopped early, and it has no rebuild switch: "
+        "It refuses a first build, and a first build or a rebuild that stopped early. It has no rebuild switch: "
         "a person runs `codegrasp index` "
         "or `codegrasp index --rebuild` in a terminal. "
         "When the index needs a rebuild, this tool says so and does not start, even if the key is missing. "
