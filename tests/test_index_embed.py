@@ -3,10 +3,11 @@ import logging
 import os
 import shlex
 import shutil
+import signal
 import sqlite3
 import urllib.error
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -439,7 +440,7 @@ def test_every_run_writes_its_own_log_and_a_finished_run_does_not_mention_it(cap
     assert code == 0 and ".log" not in out + err
     assert first.parent == root / ".codegrasp" / "logs"  # AGENTS.md rule 4
     when, command = text.splitlines()[0].split(" ", 1)
-    assert first.name == datetime.fromisoformat(when).strftime("%Y-%m-%dT%H-%M-%SZ.log")  # named by its UTC start
+    assert when.endswith("+00:00") and first.name == datetime.fromisoformat(when).strftime(store.LOG_NAME)  # UTC start
     assert command == f"codegrasp index --repo {shlex.quote(str(root))}"
     assert " finished\n" in text and logged_report(text) == json.loads(out)
     again = index_json(capsys, sample_repo)  # the next run writes its own log
@@ -460,7 +461,7 @@ def test_a_retry_keeps_the_log_that_a_stop_message_named(capsys, sample_repo, fa
     assert code == 2 and "stopped with exit 2: the run stopped partway" in before
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))  # refused: the index needs a rebuild
     assert code == 2 and "the log of this run" not in err
-    assert named.read_text() == before  # usually the same second: the retry's log gets the next number
+    assert named.read_text() == before  # in the same second, the retry's log is named one second later
     retry = store.latest_log(walk.repo_root(str(sample_repo)))
     assert retry != named and "stopped with exit 2: the last index run found that" in retry.read_text()
 
@@ -531,12 +532,16 @@ def test_a_new_log_removes_the_oldest_so_10_stay(capsys, sample_repo, fake_openr
     kept.write_text("keep")
     (logs / OLD_LOGS[0]).unlink()
     (logs / OLD_LOGS[0]).symlink_to(kept)  # a link among the old logs: the link goes, its target stays
-    (logs / "saved.log").write_text("mine")  # not a run log's name, so no run removes it
+    mine = ["saved.log", "2000-1-13T00-00-00Z.log", "２０００-01-13T00-00-00Z.log"]  # not the exact form of a run log
+    for name in mine:
+        (logs / name).write_text("mine")  # no run removes these
+    (logs / "1999-12-31T00-00-00Z.log").mkdir()  # the oldest name, but a folder: it stays, and pruning goes on
     index_json(capsys, sample_repo)
-    assert run_logs(sample_repo) == sorted([*OLD_LOGS[-9:], store.latest_log(root).name, "saved.log"])
+    stays = [*mine, "1999-12-31T00-00-00Z.log"]
+    assert run_logs(sample_repo) == sorted([*OLD_LOGS[-9:], store.latest_log(root).name, *stays])
     assert kept.read_text() == "keep" and (logs / OLD_LOGS[-1]).read_text() == OLD_LOGS[-1]
     index_json(capsys, sample_repo)
-    assert len(run_logs(sample_repo)) == 11 and OLD_LOGS[-9] not in run_logs(sample_repo)  # 10 run logs and saved.log
+    assert len(run_logs(sample_repo)) == 10 + len(stays) and OLD_LOGS[-9] not in run_logs(sample_repo)
 
 
 @pytest.mark.parametrize("planted", ["link", "file", "pipe"])
@@ -554,7 +559,17 @@ def test_a_link_or_a_file_at_the_logs_folder_is_removed_not_followed(capsys, sam
         logs.write_text("keep")
     else:
         os.mkfifo(logs)  # opening a pipe waits for a writer; the run removes it and never opens it
-    assert index_json(capsys, sample_repo)["stopped_early"] is None
+
+    def blocked(signum, frame):
+        pytest.fail("the index run blocked on what was at the logs folder")
+
+    previous = signal.signal(signal.SIGALRM, blocked)
+    signal.alarm(20)
+    try:
+        assert index_json(capsys, sample_repo)["stopped_early"] is None
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
     assert sorted(path.name for path in outside.iterdir()) == OLD_LOGS  # nothing pruned or written there
     assert not logs.is_symlink() and run_logs(sample_repo) == [store.latest_log(root).name]
 
@@ -590,7 +605,7 @@ def test_a_new_log_never_writes_into_what_is_at_its_name(tmp_path, planted):
         os.mkfifo(taken)
     with store.new_log(tmp_path, BEGUN) as (log, path):
         assert store.write_log(log, "a log line\n")
-    assert path.name == "2026-10-16T19-05-12Z-2.log" and path.read_text() == "a log line\n"
+    assert path.name == "2026-10-16T19-05-13Z.log" and path.read_text() == "a log line\n"  # the next free second
     assert target.read_text() == "keep" and not (tmp_path / "missing").exists()
 
 
@@ -606,16 +621,41 @@ def test_a_link_that_appears_at_the_name_before_the_create_is_never_followed(tmp
     assert target.read_text() == "keep"
 
 
-def test_runs_in_one_second_get_their_own_logs_in_order(tmp_path):
+def test_runs_in_one_second_get_their_own_logs_in_run_order(tmp_path):
     store.folder(tmp_path).mkdir()
     made = []
     for run in range(1, 13):
         with store.new_log(tmp_path, BEGUN) as (log, path):
             store.write_log(log, f"run {run}\n")
             made.append(path)
-    assert [path.name for path in made[:2]] == ["2026-10-16T19-05-12Z.log", "2026-10-16T19-05-12Z-2.log"]
+    assert [path.name for path in made[:2]] == ["2026-10-16T19-05-12Z.log", "2026-10-16T19-05-13Z.log"]
     assert sorted(store.logs_folder(tmp_path).iterdir()) == sorted(made[-10:])  # the oldest two are gone
-    assert store.latest_log(tmp_path) == made[-1] and made[-1].read_text() == "run 12\n"  # -12 is newer than -9
+    assert store.latest_log(tmp_path) == made[-1] and made[-1].read_text() == "run 12\n"
+    with store.new_log(tmp_path, BEGUN + timedelta(minutes=1)) as (log, path):
+        assert path.name == "2026-10-16T19-06-12Z.log"  # a later start keeps its own time
+
+
+def test_a_clock_that_moved_back_keeps_the_logs_in_run_order(tmp_path):
+    # Ten logs from a clock that ran a day ahead: a new log still sorts newest, so the retry keeps it.
+    store.folder(tmp_path).mkdir()
+    store.logs_folder(tmp_path).mkdir()
+    for second in range(10):
+        (store.logs_folder(tmp_path) / f"2026-10-17T00-00-{second:02d}Z.log").write_text("ahead")
+    with store.new_log(tmp_path, BEGUN) as (log, named):
+        store.write_log(log, "stopped\n")
+    assert named.name == "2026-10-17T00-00-10Z.log" and store.latest_log(tmp_path) == named
+    with store.new_log(tmp_path, BEGUN) as (log, retry):
+        assert retry.name == "2026-10-17T00-00-11Z.log"
+    assert named.read_text() == "stopped\n" and len(list(store.logs_folder(tmp_path).iterdir())) == 10
+
+
+def test_status_skips_a_log_that_is_gone_since_the_listing(tmp_path, monkeypatch):
+    store.folder(tmp_path).mkdir()
+    with store.new_log(tmp_path, BEGUN) as (log, path):
+        pass
+    listdir = os.listdir
+    monkeypatch.setattr(os, "listdir", lambda folder: [*listdir(folder), "2999-01-01T00-00-00Z.log"])  # pruned since
+    assert store.latest_log(tmp_path) == path
 
 
 def test_the_log_path_is_named_only_while_it_holds_this_runs_log(tmp_path):

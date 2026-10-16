@@ -94,7 +94,7 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
     store.ensure_folder(root)
     begun = datetime.now(UTC)  # names this run's log
     # The log is made only under the lock, so a run that finds another run going makes none.
-    with store.run_lock(root), store.new_log(root, begun) as (log_file, log):
+    with store.run_lock(root), store.new_log(root, begun) as (log_file, log_path):
         command = f"codegrasp index{' --rebuild' if rebuild else ''} --repo {shlex.quote(str(root))}"
         store.write_log(log_file, f"{begun.isoformat(timespec='seconds')} {command}\n")
 
@@ -115,9 +115,9 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
         except CodegraspError as error:
             ended = store.write_log(log_file, _ending(f"stopped with exit {error.exit_code}: {error.message}", error.report))
             # The run did work, its log says how it ended, and the path still shows that log.
-            if error.report is not None and ended and store.names_log(log_file, log):
+            if error.report is not None and ended and store.names_log(log_file, log_path):
                 # Changed in place: a new error of the same type does not fit `KeyRejected`, which takes no exit code.
-                error.message = f"{error.message}; the log of this run is at {log}"
+                error.message = f"{error.message}; the log of this run is at {log_path}"
                 error.args = (error.message,)
             raise
         except BaseException as error:  # Ctrl-C or a bug: the type only, since the text could hold anything

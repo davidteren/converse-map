@@ -34,9 +34,9 @@ These replace the 2026-09-29 decisions on issues #18 and #20.
 
 ## Decisions on 2026-10-16
 
-This replaces the log file of the 2026-09-30 decision on issue #20.
+This replaces the log file and its link rule in the 2026-09-30 decision on issue #20.
 
-- Issue #22: each `codegrasp index` run that takes the run lock writes its own log, `.codegrasp/logs/<UTC start time>.log`, also when it is refused after the lock. A new log removes the oldest, so the newest 10 stay. A stop message names that run's own log, so a retry cannot erase it, and a stopped log describes only its own run. When the index is `incomplete`, `status` names the newest log. A run refused before the lock (no key, a failed `--rebuild` key check, or another run going) still writes no log. Issue #25 (tokens, cost, and commit for each run and search) is separate.
+- Issue #22: each `codegrasp index` run that takes the run lock writes its own log, `.codegrasp/logs/<UTC start time>.log`, also when it is refused after the lock. When that name is not later than the newest log's, the log takes one second after it, so names sort in run order. A new log removes the oldest, so the newest 10 stay. A stop message names that run's own log, so a retry cannot erase it, and a stopped log describes only its own run. When the index is `incomplete`, `status` names the latest log. A run refused before the lock (no key, a failed `--rebuild` key check, or another run going) still writes no log. Issue #25 (tokens, cost, and commit for each run and search) is separate.
 
 ## Note for the EP-05 branch
 

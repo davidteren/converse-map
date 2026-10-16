@@ -8,14 +8,13 @@ there are no migrations.
 
 import fcntl
 import os
-import re
 import sqlite3
 import stat
 import struct
 import time
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import closing, contextmanager, suppress
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import IO
 
@@ -28,9 +27,8 @@ FOLDER = ".codegrasp"
 DB_NAME = "index.sqlite"
 LOCK_NAME = "index.lock"
 LOGS = "logs"  # one log for each index run that takes the lock, named by its UTC start time
+LOG_NAME = "%Y-%m-%dT%H-%M-%SZ.log"  # fixed width, so name order is time order
 KEEP_LOGS = 10  # a new log removes the oldest, so this many stay
-# A second run in the same second gets `-2`, then `-3`, so its name never replaces another run's log.
-RUN_LOG = re.compile(r"(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ)(?:-(\d+))?\.log")
 REBUILD = "run `codegrasp index --rebuild`"
 BUSY = (
     "an index run is still going in this repo (it may be an earlier call that timed out); "
@@ -83,45 +81,54 @@ def _open_logs(root: Path) -> int:
     return os.open(logs_folder(root), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
 
 
+def _log_time(name: str) -> datetime | None:
+    """The time in a run log's name, or None for a name that CodeGrasp does not make."""
+    with suppress(ValueError):
+        when = datetime.strptime(name, LOG_NAME).replace(tzinfo=UTC)
+        if when.strftime(LOG_NAME) == name:  # the exact form: no short field, no non-ASCII digit
+            return when
+    return None
+
+
 def _run_logs(names: Iterable[str]) -> list[str]:
-    """The run log names among `names`, oldest first: by start time, then by the number of a run in the same second."""
-    found = [match for match in map(RUN_LOG.fullmatch, names) if match]
-    return [match[0] for match in sorted(found, key=lambda match: (match[1], int(match[2] or 1)))]
+    """The run log names among `names`, oldest first."""
+    return sorted(name for name in names if _log_time(name))
 
 
 @contextmanager
 def new_log(root: Path, begun: datetime) -> Iterator[tuple[IO[str], Path] | tuple[None, None]]:
-    """This index run's own log, named by `begun` (UTC) and held open for the run, and its path; or None twice
-    when it cannot be made. Call it under the lock. Once the log is made, the oldest logs go, so `KEEP_LOGS` stay.
+    """This index run's own log and its path, or None twice when it cannot be made. Call it under the lock.
 
-    No link is followed: a link or a file at the logs folder is removed, the folder is opened with no-follow, the
-    log is created at a new name (an old file is never opened), and a link among the old logs is removed, not its
-    target.
+    The name is the UTC start time `begun`, or one second after the newest log when that is not earlier, so names
+    sort in run order even for two runs in one second or after the clock moves back. Once the log is made, the
+    oldest logs go, so `KEEP_LOGS` stay.
+
+    No link is followed. A link or a file at the logs folder is removed, and the folder is opened with no-follow.
+    The log is created at a new name, so no old file is opened. Pruning removes a link, never its target.
     """
     logs = logs_folder(root)
-    log = path = folder_fd = None
-    with suppress(OSError):
+    log = path = None
+    with suppress(OSError, OverflowError):  # OverflowError: a newest log named in the year 9999
         with suppress(FileNotFoundError):
             if not stat.S_ISDIR(logs.lstat().st_mode):
                 logs.unlink()
         logs.mkdir(exist_ok=True)
         folder_fd = _open_logs(root)
-        names = os.listdir(folder_fd)
-        stamp = begun.strftime("%Y-%m-%dT%H-%M-%SZ")
-        # Past the highest number this second has, so the new log sorts newest even when an earlier one is gone.
-        number = 1 + max((int(m[2] or 1) for m in map(RUN_LOG.fullmatch, names) if m and m[1] == stamp), default=0)
-        name = f"{stamp}.log" if number == 1 else f"{stamp}-{number}.log"
-        # O_CREAT | O_EXCL, in the folder opened above: a link that appears at the name fails the create.
-        log = open(
-            name, "x", encoding="utf-8", errors="backslashreplace", buffering=1,
-            opener=lambda name, flags: os.open(name, flags, 0o666, dir_fd=folder_fd),
-        )
-        path = logs / name
-        for old in _run_logs(names)[: -(KEEP_LOGS - 1)]:  # all but the newest 9, so 10 stay with this one
-            with suppress(OSError):  # a folder with a log's name stays
-                os.unlink(old, dir_fd=folder_fd)
-    if folder_fd is not None:
-        os.close(folder_fd)
+        try:
+            old = _run_logs(os.listdir(folder_fd))
+            when = max(begun, _log_time(old[-1]) + timedelta(seconds=1)) if old else begun
+            name = when.strftime(LOG_NAME)
+            # O_CREAT | O_EXCL, in the folder opened above: a link that appears at the name fails the create.
+            log = open(
+                name, "x", encoding="utf-8", errors="backslashreplace", buffering=1,
+                opener=lambda name, flags: os.open(name, flags, 0o666, dir_fd=folder_fd),
+            )
+            path = logs / name
+            for stale in old[: -(KEEP_LOGS - 1)]:  # all but the newest 9, so 10 stay with this one
+                with suppress(OSError):  # a folder with a log's name stays
+                    os.unlink(stale, dir_fd=folder_fd)
+        finally:
+            os.close(folder_fd)
     try:
         yield log, path
     finally:
@@ -136,8 +143,9 @@ def latest_log(root: Path) -> Path | None:
         folder_fd = _open_logs(root)
         try:
             for name in reversed(_run_logs(os.listdir(folder_fd))):
-                if stat.S_ISREG(os.stat(name, dir_fd=folder_fd, follow_symlinks=False).st_mode):
-                    return logs_folder(root) / name
+                with suppress(OSError):  # gone since the listing: try the next one
+                    if stat.S_ISREG(os.stat(name, dir_fd=folder_fd, follow_symlinks=False).st_mode):
+                        return logs_folder(root) / name
         finally:
             os.close(folder_fd)
     return None

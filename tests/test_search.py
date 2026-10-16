@@ -179,8 +179,8 @@ def test_search_never_changes_the_index(capsys, indexed):
         # A read may add SQLite's -shm file (shared memory) and an empty -wal file. A write in
         # WAL mode would land in the -wal file, so a -wal file that holds anything counts.
         return {
-            path.name: hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in folder.iterdir()
+            str(path.relative_to(folder)): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in folder.rglob("*")  # the run logs in `logs/` too
             if path.is_file() and not path.name.endswith("-shm") and not (path.name.endswith("-wal") and not path.stat().st_size)
         }
 
