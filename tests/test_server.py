@@ -20,6 +20,7 @@ from codegrasp import CodegraspError, chunk, cli, embed, index, search, server, 
 from codegrasp.server import build_server
 from conftest import failing, http_error
 from test_index import db, index_json, run_cli, status_json
+from test_index_embed import run_log
 from test_search import lens, small_repo
 
 HERE = Path(__file__).parent
@@ -501,7 +502,7 @@ def test_a_refresh_only_run_refuses_an_index_deleted_before_it_took_the_lock(cap
     assert raised.value.message == index.MISSING
     assert not (sample_repo / ".codegrasp/index.sqlite").exists()
     assert fake_openrouter.requests == []
-    log = store.latest_log(walk.repo_root(str(sample_repo))).read_text()
+    log = run_log(sample_repo)
     assert f"stopped with exit 2: {index.MISSING}" in log  # a refusal under the lock logs (issue #22)
 
 
@@ -548,7 +549,7 @@ async def test_the_index_tool_refuses_under_the_lock_when_no_run_finished(capsys
         result = await client.call_tool("index", {})
     assert tool_message(result, "index") == index.UNFINISHED
     assert fake_openrouter.requests == []
-    log = store.latest_log(walk.repo_root(str(sample_repo))).read_text()
+    log = run_log(sample_repo)
     assert f"stopped with exit 2: {index.UNFINISHED}" in log  # a refusal under the lock logs (issue #22)
 
 
