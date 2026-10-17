@@ -1,0 +1,21 @@
+README.md
+  s_4662e1bef09fe6::t_74341a9f326a25 96
+tests/test_exact.py
+  s_4662e1bef09fe6::t_34d3eafda22171 291,310
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9884722327d43f87153ed5c851fe305ab0c618aa",
+  "prompts": {},
+  "sessions": {
+    "s_4662e1bef09fe6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f37d51b9-1b4d-4788-9138-94c6a52b4076",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
