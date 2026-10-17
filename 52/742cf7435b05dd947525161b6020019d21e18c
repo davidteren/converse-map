@@ -1,0 +1,21 @@
+tests/test_exact.py
+  s_4662e1bef09fe6::t_cc1c1d3845934a 442-454
+src/codegrasp/exact.py
+  s_4662e1bef09fe6::t_2e0dc7e007fdf4 71-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "52742cf7435b05dd947525161b6020019d21e18c",
+  "prompts": {},
+  "sessions": {
+    "s_4662e1bef09fe6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f37d51b9-1b4d-4788-9138-94c6a52b4076",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
