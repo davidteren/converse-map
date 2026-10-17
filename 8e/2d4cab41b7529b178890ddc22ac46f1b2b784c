@@ -1,0 +1,50 @@
+src/codegrasp/exact.py
+  s_4662e1bef09fe6::t_6231fcb8ed0fa3 1-13,15-54,58-64,66-82,106-178
+  s_4662e1bef09fe6::t_3a9d4cf64ba04c 55
+  s_4662e1bef09fe6::t_e11a9b5f3d8163 65
+  s_4662e1bef09fe6::t_60da966bb4a763 56-57
+  s_4662e1bef09fe6::t_0c549f1a7e49b1 83-105
+  s_4662e1bef09fe6::t_bdbb15ec9cf6e2 14
+tests/test_index.py
+  s_4662e1bef09fe6::t_b8b3132ce5c022 47-51,182,189,226,236,243,422,710,723,729-730
+src/codegrasp/server.py
+  s_4662e1bef09fe6::t_c5b64185b87590 18,72-76,125-138
+tests/test_index_embed.py
+  s_4662e1bef09fe6::t_b8b3132ce5c022 333
+  s_4662e1bef09fe6::t_bfbd972eae7b72 17
+.github/workflows/test.yml
+  s_4662e1bef09fe6::t_f51381d94499e4 20-21,23
+docs/plans/2026-09-28-004-feat-f-17-exact-search-plan.md
+  s_4662e1bef09fe6::t_4382a1dc5bd513 86,111,278-279
+docs/plans/INDEX-phase-1.md
+  s_4662e1bef09fe6::t_4382a1dc5bd513 24
+README.md
+  s_4662e1bef09fe6::t_f51381d94499e4 13,21,79-111,114,147,165,169,181,186-187
+tests/test_server.py
+  s_4662e1bef09fe6::t_b8b3132ce5c022 238
+STATUS.md
+  s_4662e1bef09fe6::t_4382a1dc5bd513 4-5
+src/codegrasp/index.py
+  s_4662e1bef09fe6::t_c5b64185b87590 18,323-324
+src/codegrasp/cli.py
+  s_4662e1bef09fe6::t_c5b64185b87590 9,108-109,117-124,207-225,230
+tests/test_exact.py
+  s_4662e1bef09fe6::t_77fdfd03edb558 1-224,226,229-511
+  s_4662e1bef09fe6::t_2a359c1d3737cd 225,227-228
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8e2d4cab41b7529b178890ddc22ac46f1b2b784c",
+  "prompts": {},
+  "sessions": {
+    "s_4662e1bef09fe6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f37d51b9-1b4d-4788-9138-94c6a52b4076",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
