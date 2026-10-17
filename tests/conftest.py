@@ -5,6 +5,7 @@ import re
 import shutil
 import socket
 import subprocess
+import threading
 import urllib.error
 import zlib
 from pathlib import Path
@@ -100,7 +101,8 @@ class FakeOpenRouter:
     Each word, lower-cased, lands in one of 64 numbers, so texts that share words get similar
     vectors. `synonyms` sends a word to another word's number. `on[n]` scripts request n,
     counted from 1, and `every` scripts the rest: a function that takes the reply and returns
-    the reply to send, or raises.
+    the reply to send, or raises. With `hold` set to an event, the next request sets `held`
+    and waits for `hold`, so a test can overlap a second call.
     """
 
     def __init__(self):
@@ -111,8 +113,16 @@ class FakeOpenRouter:
         self.synonyms: dict[str, str] = {}
         self.on: dict = {}
         self.every = None
+        self.hold: threading.Event | None = None  # when set, the next request waits until the event is set
+        self.held = threading.Event()
 
     def __call__(self, request, timeout=None):
+        gate = self.hold
+        if gate is not None:  # one request waits, so a test can overlap a second call
+            self.hold = None
+            self.held.set()
+            if not gate.wait(30):
+                raise TimeoutError("the test did not release the held embedding request")
         body = json.loads(request.data)
         self.requests.append(body)
         self.urls.append(request.full_url)

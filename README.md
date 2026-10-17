@@ -10,7 +10,7 @@
 
 ## Status
 
-Phase 1 is in progress. The `codegrasp index`, `codegrasp status`, and `codegrasp search` commands run. Exact search, symbol lookup, and the MCP server are not built yet. The build order is in [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md).
+Phase 1 is in progress. The `codegrasp index`, `codegrasp status`, and `codegrasp search` commands run, and `codegrasp serve` exposes those three to an agent. Exact search and symbol lookup are not built yet. The build order is in [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md).
 
 The 2025 attempt is not this product. It tried to run a large embedding model on the Mac, then stopped. That history is on the branch `archive/2025-qodo-local-model`. Do not build on that code. The lesson is in the product requirements: use an embedding API, and split code by syntax.
 
@@ -76,6 +76,53 @@ Each lens reports a status:
 
 Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad use or bad setup, such as no index, an index that needs a rebuild, or a limit out of range. It never changes the index. If the model starts to return vectors of another length, and search meets that change first, only the vector lens fails, and it says to rebuild. Keyword hits still come back. Search never writes, so `status` keeps saying `ready` until an index run embeds a changed file and meets the new length.
 
+## Use from an agent
+
+An agent calls CodeGrasp through the local MCP server. The server has three tools, `index`, `search`, and `status`. Each one returns the same JSON as its command when the command finishes. When `index` stops partway, the tool returns the command's error sentence. That sentence says how far the run got and that the next run resumes. With `--json`, the command also prints the partial summary. The tool returns only the sentence, not that summary.
+
+1. Install the command, as in the Install section.
+2. Export `OPENROUTER_API_KEY` in your terminal and in the shell that starts the client. The key stays in that environment. Do not put it in a config file.
+3. Build the first index in a terminal with `codegrasp index`. The `index` tool will not do that first build. It also will not finish a first build or a `--rebuild` that stopped early, because each sends the repo's code to OpenRouter. When the index needs a rebuild, the `index` tool says so and does not start, even when the key is missing. A person runs `codegrasp index --rebuild` in a terminal.
+4. Add the server at user scope, so the client does not write a file into the repo. These commands pass no `--repo`. They work when the client starts inside the repo. If the client starts outside the repo, use the `--repo` commands below. After you connect, `status` must name the repo you indexed. A different repo means you register that repo again with `--repo`.
+
+Claude Code:
+
+```sh
+claude mcp add --scope user codegrasp -- codegrasp serve
+```
+
+Grok:
+
+```sh
+grok mcp add codegrasp codegrasp -- serve
+```
+
+Do not pass the key with `--env` or `-e`. The client would store it in plain text. Do not use project scope. Project scope writes a file into the repo.
+
+If a client starts the server outside the project, register that repo on its own. For Claude Code, run this inside the repo. Local scope lives in `~/.claude.json`, not in the repo.
+
+```sh
+claude mcp add --scope local codegrasp -- codegrasp serve --repo "$PWD"
+```
+
+For Grok, add one user-scope entry for that repo. Grok keeps one entry per name. A second repo needs its own name, or the user-scope command that passes no `--repo`, while the client is inside that repo.
+
+```sh
+grok mcp add codegrasp codegrasp -- serve --repo "$PWD"
+```
+
+5. Ask the agent to call `status`. Check the served repo, the model name, and the `keyword` and `vector` entries before you rely on the connection.
+
+A long refresh can outlast the client's wait. Call `status` after the client stops waiting. While a run still holds the lock, status says `indexing`.
+
+Claude Code aborts a stdio tool that sends no progress for 30 minutes. That window is `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`, in milliseconds. Set it to `0` to turn the check off. `MCP_TOOL_TIMEOUT` is a separate limit. Its default is about 28 hours, so raising it does not change the idle window. A per-server `timeout`, in milliseconds, is a hard cap on one call. On Claude Code 2.1.203 or later, a value of at least 1000 also keeps the idle check from ending the call sooner than that cap. This server sends no progress.
+
+Grok's `tool_timeout_sec` for that server defaults to 6000 seconds. Set it on the server entry in `~/.grok/config.toml`.
+
+After you upgrade CodeGrasp, or change the checkout you installed it from (a pull, a branch switch, or an edit under `src/codegrasp/`), restart the client. Until then, every tool returns an error that asks for the restart, because the running server still holds the old code.
+
+The server exits 0 when the client closes it. If an `index` call is still running, the process ends after that call. `serve --repo` on a folder that is not a git repo exits 2. Without `--repo`, outside a git repo, the server still starts, and every tool returns an error that names the folder. Any other failure to resolve the current folder is kept word for word in that tool error. Stdout carries only the protocol.
+
 ## Commands and exit codes
 
 | Command | What it does |
@@ -83,8 +130,9 @@ Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad u
 | `codegrasp index [--repo PATH] [--rebuild] [--json]` | Builds the index, or brings it up to date. `--rebuild` first sends one tiny request, so a bad key, no credits, or no network deletes nothing. Then it deletes the index, builds it again, and re-embeds every chunk. |
 | `codegrasp search QUESTION [--repo PATH] [--limit N] [--json]` | Finds the places that answer a question, from the keyword and vector lenses. It never changes the index. |
 | `codegrasp status [--repo PATH] [--json]` | Reports the state of the index. It never changes the index. SQLite may add its `-wal` and `-shm` side files. |
+| `codegrasp serve [--repo PATH]` | Runs the local MCP server for one repo. Stdout carries only the protocol. |
 
-`--repo` takes any folder inside the repo, and the default is the current folder. `--json` prints one JSON object. Without it, each command prints one fact per line, as `label: value`.
+`--repo` takes any folder inside the repo. For `index`, `search`, and `status`, the default is the current folder. `--json` prints one JSON object for those three commands. Without `--json`, each of them prints one fact per line, as `label: value`. `serve` has no `--json` flag. Its stdout carries only the protocol.
 
 `status` reports one state. Each state except `ready` has a reason that names the next step.
 
@@ -102,7 +150,7 @@ Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad u
 |---|---|
 | 0 | The command ran. `status` exits 0 in each of its five states, `needs_rebuild` included. |
 | 1 | The command started and could not finish. For `index`, the run stopped, for example because OpenRouter kept failing or the disk is full. The message says how far the run got, as "stopped after 40 of 120 changed files", and can name the run log, and the next `codegrasp index` finishes the work. With `--json`, stdout also holds the counts so far. For `search`, no lens answered; the result still prints, with each lens's reason. |
-| 2 | Bad use or bad setup. For any command: a folder that is not in a git repo, a home folder, a `.codegrasp` that is a link or that git tracks, an index file that cannot be opened, or an index that needs a rebuild. For `index`: no `OPENROUTER_API_KEY`, a key with a space or a line break in it, a key that OpenRouter rejects or a request that it refuses (HTTP 401 or 403), a `--rebuild` whose first check request fails (it deletes nothing), a SQLite older than 3.42 or without FTS5, a checkout that CodeGrasp cannot write to, or another index run in progress. For `search`: an empty question, a `--limit` outside 1 to 50, no index yet, or a run that has not made the index file yet. For `search`, a key that cannot be used fails only the vector lens. A question vector whose length does not match the index also fails only the vector lens, and the keyword hits still come back. `status` exits 2 only for bad setup, never for a state. Stderr ends with `codegrasp: <message>` (`index` may print its progress lines before it). Stdout is empty, also with `--json`, except when `index` stops after it has already done work because the key was rejected or the vector length changed. That message says the run stopped partway and what it spent, and can name the run log, and with `--json` stdout holds the partial summary. A usage error prints the usage line instead. |
+| 2 | Bad use or bad setup. For `index`, `search`, and `status`: a folder that is not in a git repo, a home folder, a `.codegrasp` that is a link or that git tracks, an index file that cannot be opened, or an index that needs a rebuild. For `serve`, `--repo` exits 2 when the folder cannot be resolved. That includes a folder that is not a git repo, the home folder, and a folder git cannot use. Without `--repo`, `serve` still starts and exits 0 when the client closes it, and every tool returns that failure. When the folder is not a git repo, the tool error names the folder. For `index`: no `OPENROUTER_API_KEY`, a key with a space or a line break in it, a key that OpenRouter rejects or a request that it refuses (HTTP 401 or 403), a `--rebuild` whose first check request fails (it deletes nothing), a SQLite older than 3.42 or without FTS5, a checkout that CodeGrasp cannot write to, or another index run in progress. For `search`: an empty question, a `--limit` outside 1 to 50, no index yet, or a run that has not made the index file yet. For `search`, a key that cannot be used fails only the vector lens. A question vector whose length does not match the index also fails only the vector lens, and the keyword hits still come back. `status` exits 2 only for bad setup, never for a state. Stderr ends with `codegrasp: <message>` (`index` may print its progress lines before it). Stdout is empty, also with `--json`, except when `index` stops after it has already done work because the key was rejected or the vector length changed. That message says the run stopped partway and what it spent, and can name the run log, and with `--json` stdout holds the partial summary. A usage error prints the usage line instead. |
 
 ## What CodeGrasp never reads and what the index skips
 
@@ -136,10 +184,10 @@ Markdown splits on ATX headings (`#` to `######`) only. A setext heading, a line
 
 ## What leaves the machine
 
-- `codegrasp index` sends the text of every file it indexes to OpenRouter, which passes it to Voyage AI to make the vectors. Each chunk goes with its path and its symbol or heading.
+- `codegrasp index`, and the `index` tool, send the text of every file they index to OpenRouter, which passes it to Voyage AI to make the vectors. Each chunk goes with its path and its symbol or heading.
 - Files on the deny list above never leave the machine: CodeGrasp never opens them.
 - The deny list works on file names. A secret written into an ordinary source file, such as an initializer, is indexed and sent like any other text.
-- `codegrasp search` sends only the question to OpenRouter, to embed it. It sends no file text.
+- `codegrasp search`, and the `search` tool, send only the question to OpenRouter, to embed it. It sends no file text.
 - Every request asks OpenRouter to route only to providers that do not keep their inputs (`provider.data_collection = deny`). The live check on 2026-09-29 showed that this routing works for `voyageai/voyage-code-4`.
 - CodeGrasp adds Voyage's documented query and document prefixes itself and never sends Voyage's `input_type` flag. The live check found the same vectors either way.
 - `scripts/openrouter_live_check.py` reruns that check. It sends only made-up text, never your code, and costs well under one cent. It exits 1 when OpenRouter refuses the no-collection routing. Run it again whenever the model changes.

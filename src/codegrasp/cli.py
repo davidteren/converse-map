@@ -6,7 +6,7 @@ import sqlite3
 import sys
 from importlib.metadata import version
 
-from codegrasp import CodegraspError, index, search
+from codegrasp import CodegraspError, index, search, walk
 
 
 def _print_json(data: dict) -> None:
@@ -124,6 +124,24 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    """Start the MCP server. A bad `--repo` exits 2. No `--repo` keeps a failed resolution and still starts."""
+    from codegrasp import server  # the MCP SDK loads only for serve
+
+    if args.repo is not None:
+        repo = str(walk.repo_root(args.repo))
+    else:
+        try:
+            repo = str(walk.repo_root("."))
+        except (CodegraspError, OSError) as error:  # OSError: for example, the current folder was deleted
+            message = error.message if isinstance(error, CodegraspError) else str(error)
+            problem = server.outside(message) if isinstance(error, walk.NotARepo) else message
+            server.run_stdio(server.build_server(None, problem), f"{message}; the tools will return an error")
+            return 0
+    server.run_stdio(server.build_server(repo), f"serving {repo}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="codegrasp",
@@ -178,6 +196,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--limit", type=int, default=search.LIMIT, help=f"the most hits to return, 1 to {search.MAX_LIMIT} (default {search.LIMIT})"
     )
     search_cmd.set_defaults(handler=cmd_search)
+
+    serve_cmd = commands.add_parser(
+        "serve",
+        help="run the local MCP server for one repo",
+        description="Run a local MCP server over standard input and output. "
+        "Its index, search, and status tools return the same JSON as the commands. "
+        "With --repo, a bad folder exits 2. Without --repo, the server still starts. "
+        "A folder that is not a git repo makes every tool name that folder. "
+        "Any other failure to resolve the current folder is returned as its own message.",
+        epilog="Stdout carries only the protocol. The process exits 0 when the client closes the input, "
+        "and 2 when --repo is bad use.",
+    )
+    serve_cmd.add_argument(
+        "--repo",
+        default=None,
+        help="a folder inside the git repo (default: the current folder; outside a repo the server still starts)",
+    )
+    serve_cmd.set_defaults(handler=cmd_serve)
     return parser
 
 

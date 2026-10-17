@@ -1,7 +1,7 @@
 """The index run and the status report.
 
-Both return plain dictionaries. The command prints them now, and EP-05's MCP
-tools will return them as they are.
+Both return plain dictionaries. The commands print them, and the MCP tools in
+`server.py` return them as they are.
 """
 
 import contextlib
@@ -19,6 +19,10 @@ from codegrasp import CodegraspError, chunk, embed, store, walk
 
 MISSING = (
     "no index yet: a person builds the first index in a terminal with `codegrasp index` "
+    "(it sends this repo's code to OpenRouter)"
+)
+UNFINISHED = (
+    "no index run has finished yet: a person finishes the build in a terminal with `codegrasp index` "
     "(it sends this repo's code to OpenRouter)"
 )
 INDEXING = "an index run is in progress; wait for it to finish"
@@ -69,8 +73,14 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None = None) -> dict:
+def run(
+    repo: str, rebuild: bool = False, progress: Callable[[str], None] | None = None, refresh_only: bool = False
+) -> dict:
     """Walk the repo, chunk and embed new and changed files, and store them. Returns the report.
+
+    `refresh_only` refuses to start when no run has ever finished: no index, or a first build or a
+    rebuild that stopped early. It checks under the run lock, so an index deleted after an earlier
+    check still cannot start a paid first build.
 
     `progress` gets one line before the first embedding request and one after each request.
     """
@@ -106,10 +116,14 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
         try:
             # List again under the lock: a run that held it first may have indexed new files.
             paths = walk.list_files(root)
+            if refresh_only and not store.db_path(root).exists():
+                raise CodegraspError(MISSING)
             if rebuild:
                 store.delete_index(root)
             conn = store.connect(root)
             try:
+                if refresh_only and store.get_meta(conn, "last_indexed_at") is None:  # set when a run finishes
+                    raise CodegraspError(UNFINISHED)
                 report = _Run(conn, root, client, logged, started).run(paths)
             finally:
                 conn.close()
