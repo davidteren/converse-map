@@ -94,7 +94,7 @@ def search(repo: str, text: str, limit: int = LIMIT) -> dict:
     notes = []
     if len(hits) > limit:
         shown = "the first match" if limit == 1 else f"the first {limit} matches"
-        notes.append(f"showing {shown}; narrow the text or raise --limit")
+        notes.append(f"showing {shown}; narrow the text" + ("" if limit == MAX_LIMIT else " or raise --limit"))
     unread = _read_errors(found)
     if unread:
         what = "file or folder" if len(unread) == 1 else "files or folders"

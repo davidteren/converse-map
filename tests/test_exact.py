@@ -161,6 +161,9 @@ def test_more_matches_than_the_limit_are_cut_and_the_note_says_so(sample_repo):
     assert "showing the first 20 matches" in note and "--limit" in note
     result = find(sample_repo, "MANY_", 50)
     assert len(result["hits"]) == 30 and result["lenses"] == [{"name": "exact", "status": "answered"}]
+    write_files(sample_repo, {"lib/more.rb": "MANY_ = 1\n" * 201})
+    note = find(sample_repo, "MANY_", exact.MAX_LIMIT)["lenses"][0]["note"]
+    assert note == "showing the first 200 matches; narrow the text"  # no higher limit to raise to
 
 
 @needs_rg
