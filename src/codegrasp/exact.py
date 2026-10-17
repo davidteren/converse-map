@@ -68,6 +68,8 @@ def search(repo: str, text: str, limit: int = LIMIT) -> dict:
         select, problem = _selection(command, root, deadline)
         if problem:
             return _result([], problem)
+        if time.monotonic() >= deadline:  # checking a very large listing against the deny list used up the time
+            raise subprocess.TimeoutExpired(command, TIMEOUT)
         listing = False
         # NOTE: reads all of ripgrep's output before it sorts and cuts. Each file stops at limit + 1 matches. If a large
         # repo makes this slow, stream the output and stop early.

@@ -439,6 +439,19 @@ def test_a_slow_file_listing_times_out_without_blaming_the_text(monkeypatch, tmp
     ]
 
 
+def test_time_spent_on_the_listing_is_not_blamed_on_the_text(monkeypatch, tmp_path, sample_repo):
+    fake_rg(monkeypatch, tmp_path, out=MATCH + "\n")
+    real = exact._selection
+
+    def slow_selection(*args):
+        selected = real(*args)
+        monkeypatch.setattr(exact.time, "monotonic", lambda: float("inf"))  # the deny check took all the time
+        return selected
+
+    monkeypatch.setattr(exact, "_selection", slow_selection)
+    assert find(sample_repo, "x")["lenses"][0]["reason"] == f"ripgrep could not list the repo's files in {exact.TIMEOUT} seconds"
+
+
 @pytest.mark.parametrize(
     ("out", "code", "reason"),
     [
