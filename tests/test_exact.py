@@ -269,8 +269,8 @@ def test_a_bad_ignore_line_in_a_denied_folder_stays_out_of_the_result(sample_rep
     finally:
         (sample_repo / "lib/locked.rb").chmod(0o644)
     assert "TOPSECRET" not in json.dumps(result)
-    assert [hit["path"] for hit in result["hits"]] == ["lib/a.rb"]
     if os.geteuid() != 0:  # root reads a file with no permissions
+        assert [hit["path"] for hit in result["hits"]] == ["lib/a.rb"]
         assert result["lenses"] == [
             {"name": "exact", "status": "answered", "note": "could not read 1 file or folder; first: lib/locked.rb: Permission denied"}
         ]
@@ -326,6 +326,63 @@ def test_a_global_config_git_does_not_read_changes_nothing(monkeypatch, tmp_path
     write_files(sample_repo, {"lib/a.local.rb": "GLOBAL_NEEDLE\n"})
     assert "lib/a.local.rb" in walk.list_files(walk.repo_root(sample_repo))
     assert [hit["path"] for hit in find(sample_repo, "GLOBAL_NEEDLE")["hits"]] == ["lib/a.local.rb"]
+
+
+@needs_rg
+def test_nested_repos_and_submodules_are_not_searched(sample_repo):
+    # git lists each as one entry. Inside, ripgrep would drop the outer repo's ignore rules.
+    (sample_repo / ".gitignore").write_text("ignored_dir/\n*.log\n")
+    write_files(sample_repo, {"nested/x.log": "NESTED_NEEDLE\n", "nested/n.rb": "NESTED_NEEDLE\n"})
+    git(sample_repo / "nested", "init", "-q")
+    write_files(sample_repo, {"vendorsub/s.rb": "NESTED_NEEDLE\n", "lib/a.rb": "NESTED_NEEDLE\n"})
+    git(sample_repo, "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},vendorsub")
+    listed = walk.list_files(walk.repo_root(sample_repo))
+    assert "nested/" in listed and "vendorsub" in listed
+    assert [hit["path"] for hit in find(sample_repo, "NESTED_NEEDLE")["hits"]] == ["lib/a.rb"]
+
+
+@needs_rg
+def test_a_binary_file_is_not_searched(sample_repo):
+    write_files(sample_repo, {"lib/blob.bin": b"\0\0BIN_NEEDLE\n", "lib/note.txt": "BIN_NEEDLE\n"})
+    assert [hit["path"] for hit in find(sample_repo, "BIN_NEEDLE")["hits"]] == ["lib/note.txt"]
+
+
+@needs_rg
+@pytest.mark.parametrize(
+    ("line", "starts", "ends"),
+    [
+        ("EDGE_NEEDLE" + "y" * 2000, "EDGE_NEEDLE", "y"),  # a match at the start keeps the start
+        ("x" * 2000 + "EDGE_NEEDLE", "x", "EDGE_NEEDLE"),  # a match at the end keeps the end
+        ("x" * 100 + "EDGE_NEEDLE" + "N" * 489 + "y" * 100, "EDGE_NEEDLE", "N"),  # a 500-character match keeps its start
+    ],
+)
+def test_the_snippet_window_stays_inside_the_line(sample_repo, line, starts, ends):
+    write_files(sample_repo, {"lib/edge.rb": line + "\n"})
+    text = "EDGE_NEEDLE" + "N" * 489 if "N" * 489 in line else "EDGE_NEEDLE"
+    (hit,) = find(sample_repo, text)["hits"]
+    assert len(hit["snippet"]) == exact.SNIPPET_CHARS and hit["truncated"] is True
+    assert hit["snippet"].startswith(starts) and hit["snippet"].endswith(ends)
+
+
+@needs_rg
+def test_an_unreadable_folder_that_held_the_only_files_is_named(capsys, tmp_path):
+    repo = tmp_path / "locked-repo"
+    repo.mkdir()
+    git(repo, "-c", "init.defaultBranch=main", "init", "-q")
+    write_files(repo, {"locked/a.rb": "LOCKED_NEEDLE\n", ".env": f"TOKEN={FAKE_SECRET}\n"})
+    (repo / "locked").chmod(0)
+    try:
+        result = find(repo, "LOCKED_NEEDLE")
+        code, out, err = run_cli(capsys, "exact", "LOCKED_NEEDLE", "--repo", str(repo))
+    finally:
+        (repo / "locked").chmod(0o755)
+    if os.geteuid() == 0:  # root reads a folder with no permissions
+        return
+    assert result == {
+        "hits": [],
+        "lenses": [{"name": "exact", "status": "answered", "note": "could not read 1 file or folder; first: locked: Permission denied"}],
+    }
+    assert (code, out) == (0, "exact: could not read 1 file or folder; first: locked: Permission denied\nno hits\n")
 
 
 @needs_rg
@@ -416,6 +473,20 @@ def test_ripgrep_never_receives_the_key(monkeypatch, tmp_path, sample_repo):
     assert calls and set(calls) == {"absent"}
 
 
+def test_the_listing_and_the_search_share_one_time_budget(monkeypatch, tmp_path, sample_repo):
+    monkeypatch.setattr(exact, "TIMEOUT", 3)
+    fake_rg(monkeypatch, tmp_path, out=MATCH + "\n", list_sleep=2, sleep=2)  # each alone fits; both do not
+    assert find(sample_repo, "x")["lenses"][0]["status"] == "timeout"
+
+
+def test_a_failed_lens_keeps_only_the_first_hits_up_to_the_limit(monkeypatch, tmp_path, sample_repo):
+    out = match_line("lib/a.rb", 1) + match_line("lib/a.rb", 2) + match_line("lib/b.rb", 1)
+    fake_rg(monkeypatch, tmp_path, out=out, err=GLOB_ERROR, code=2)
+    result = find(sample_repo, "x", 1)
+    assert [(hit["path"], hit["start_line"]) for hit in result["hits"]] == [("lib/a.rb", 1)]
+    assert result["lenses"][0]["status"] == "failed"
+
+
 def test_a_failed_file_listing_fails_the_lens_before_the_search(monkeypatch, tmp_path, sample_repo):
     fake_rg(monkeypatch, tmp_path, out=MATCH + "\n", list_err=GLOB_ERROR, list_code=2)
     assert find(sample_repo, "x") == {"hits": [], "lenses": [{"name": "exact", "status": "failed", "reason": GLOB_ERROR.strip()}]}
@@ -487,7 +558,7 @@ def test_a_slow_file_listing_times_out_without_blaming_the_text(monkeypatch, tmp
     ]
 
 
-LISTING_TIMEOUT = "ripgrep could not list the repo's files in {} seconds; narrowing the text will not help"
+LISTING_TIMEOUT = "exact search could not list and check the repo's files in {} seconds; narrowing the text will not help"
 
 
 def test_a_slow_deny_check_stops_at_the_deadline_without_blaming_the_text(monkeypatch, tmp_path, sample_repo):

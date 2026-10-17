@@ -500,3 +500,16 @@ def test_ignore_case_reads_git_s_setting(sample_repo):
     for setting, expected in (("true", True), ("false", False)):
         git(sample_repo, "config", "core.ignoreCase", setting)
         assert walk.ignore_case(root) is expected
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can search any folder")
+def test_an_excludes_file_behind_a_folder_that_cannot_be_searched_is_none(tmp_path, sample_repo):
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    (locked / "excludes").write_text("*.tmp\n")
+    git(sample_repo, "config", "core.excludesFile", str(locked / "excludes"))
+    locked.chmod(0)
+    try:
+        assert walk.excludes_file(walk.repo_root(sample_repo)) is None
+    finally:
+        locked.chmod(0o755)

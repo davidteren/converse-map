@@ -88,14 +88,19 @@ codegrasp exact -- "--dry-run"
 
 It needs ripgrep on the PATH. It needs no index and no `OPENROUTER_API_KEY`. It sends nothing over the network, and it writes nothing in the repo.
 
-It searches the whole repo as git lists it, hidden files included. It reads the same ignore files as git, and matches them in any letter case when git's `core.ignoreCase` is on. There are three gaps. A tracked file that an ignore rule matches is listed by git, but ripgrep skips it. ripgrep reads braces in an ignore pattern, such as `{a,b}.txt`, as a choice between names. git reads them as plain characters. So the two can skip different files. ripgrep also searches the files inside a submodule or a nested repo. git does not list them. Exact search never searches:
+It searches the whole repo as git lists it, hidden files included. It reads the same ignore files as git, and matches them in any letter case when git's `core.ignoreCase` is on. Like git, it skips the inside of a submodule or a nested repo. Exact search and git can still disagree in two ways:
+
+- A tracked file that an ignore rule matches is listed by git, but ripgrep skips it.
+- ripgrep reads braces in an ignore pattern, such as `{a,b}.txt`, as a choice between names. git reads them as plain characters. So the two can skip different files.
+
+Exact search never searches:
 
 - the files on the deny list in "What CodeGrasp never reads", which covers `.git/` and `.codegrasp/`;
 - gitignored files;
 - symlinks;
 - binary files. ripgrep skips a file with a NUL byte in the first block it reads, and it stops reading a file at a later NUL byte. A file that starts with a UTF-16 byte-order mark is the exception: ripgrep converts it and searches it, though the index skips it as binary.
 
-The deny list keeps secrets out, not binary detection. ripgrep never opens a denied file, and CodeGrasp drops a hit in a denied file as well.
+The deny list is the only secret filter. It does not depend on ripgrep's binary check. ripgrep never opens a denied file, and CodeGrasp drops a hit in a denied file as well.
 
 Each hit is one line: `path`, `start_line` and `end_line` (the same line), `snippet` (the matched line), `found_by` (`["exact"]`), and `truncated`. A line longer than 300 characters is cut to a window that holds the first match. When the match is longer than the window, the window holds its start. Then `truncated` is true. Hits come in path order, then line order. `--limit N` sets the most hits, from 1 to 200 (default 20). When ripgrep finds more, the lens note says so.
 
@@ -234,6 +239,7 @@ Markdown splits on ATX headings (`#` to `######`) only. A setext heading, a line
 | Language | Python 3.12 or newer, with SQLite 3.42 or newer (FTS5 and its secure-delete option) |
 | Index store | One SQLite file in the target repo, gitignored |
 | Embeddings | OpenRouter, model `voyageai/voyage-code-4`, recorded in the index |
+| Exact search | ripgrep on the PATH, run as a child process; no index, no key, no network |
 | Mutation check | The separate Mutineer gem, run as a check, not copied into this repo |
 | Tests here | pytest |
 

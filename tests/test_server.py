@@ -159,8 +159,11 @@ async def test_a_server_started_outside_a_repo_names_the_folder(tmp_path):
         async with Client(child_server(cwd=tmp_path)) as client:
             instructions = client.instructions
             result = await client.call_tool("status", {})
+            exact_result = await client.call_tool("exact", {"text": "x"})
     assert result.is_error is True
     assert tool_message(result, "status") == server.outside(f"not a git repository: {folder}")
+    assert exact_result.is_error is True
+    assert tool_message(exact_result, "exact") == server.outside(f"not a git repository: {folder}")
     assert instructions == server.outside(f"not a git repository: {folder}")
 
 
@@ -582,7 +585,7 @@ async def test_a_server_asks_for_a_restart_after_codegrasp_changes_on_disk(
                 raise PackageNotFoundError("tree-sitter")
 
             monkeypatch.setattr(chunk, "installed_parser", gone)
-        for name, arguments in (("status", {}), ("search", {"question": "invoice"}), ("index", {})):
+        for name, arguments in (("status", {}), ("search", {"question": "invoice"}), ("index", {}), ("exact", {"text": "x"})):
             result = await client.call_tool(name, arguments)
             assert result.is_error is True
             assert tool_message(result, name) == server.RESTART

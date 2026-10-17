@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** Exact search with ripgrep works as a command and as a tool on the same server, in an open pull request (F-17, EP-07).
-**What you do next:** Review the exact search pull request, then merge it (F-17, EP-07).
+**What we finished:** Exact search with ripgrep works as a command and as a tool on the same server, in pull request #26 (F-17, EP-07).
+**What you do next:** Review pull request #26, then merge it (F-17, EP-07).
 
 ## Board
 

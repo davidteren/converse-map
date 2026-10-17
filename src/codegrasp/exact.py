@@ -26,8 +26,12 @@ NO_RIPGREP = (
 )
 # ripgrep's line for a file or folder it could not read, such as "rg: a.rb: Permission denied (os error 13)".
 _READ_ERROR = re.compile(r"rg: (?:\./)?(.+) \(os error \d+\)")
-# In an exclusion glob, a glob character is escaped. Whitespace goes in a class, because ripgrep trims it from the end.
 _GLOB_SPECIAL = re.compile(r"[\\*?\[\]{}!]|\s")
+
+
+def _literal(path: str) -> str:
+    """`path` as a glob that matches only itself. Whitespace goes in a class, because ripgrep trims it from the end."""
+    return _GLOB_SPECIAL.sub(lambda char: f"[{char[0]}]" if char[0].isspace() else f"\\{char[0]}", path)
 
 
 def _ripgrep() -> str | None:
@@ -88,10 +92,9 @@ def search(repo: str, text: str, limit: int = LIMIT) -> dict:
     if len(hits) > limit:
         shown = "the first match" if limit == 1 else f"the first {limit} matches"
         notes.append(f"showing {shown}; narrow the text" + ("" if limit == MAX_LIMIT else " or raise --limit"))
-    unread = _read_errors(found)
+    unread = _unread_note(found)
     if unread:
-        what = "file or folder" if len(unread) == 1 else "files or folders"
-        notes.append(f"could not read {len(unread)} {what}; first: {unread[0]}")
+        notes.append(unread)
     lens = {"name": "exact", "status": "answered"}
     if notes:
         lens["note"] = "; ".join(notes)
@@ -103,14 +106,16 @@ def _selection(command: str, root: Path, deadline: float) -> tuple[list[str], di
     failed or timed out, or it found no file to search.
 
     They pick the files git lists: hidden files too, but no `.git` (the folder, or the file of a worktree), nothing on
-    the deny list, nothing git's excludes file ignores, and no `.ignore`, `.rgignore`, or ignore file above the repo,
-    which git does not read either. Ignore rules match letter case the way git's core.ignoreCase says.
+    the deny list, nothing git's excludes file ignores, nothing inside a nested repo or a submodule, and no `.ignore`,
+    `.rgignore`, or ignore file above the repo, which git does not read either. Ignore rules match letter case the way
+    git's core.ignoreCase says.
     `--no-ignore-messages` keeps a bad line in an ignore file, which can sit in a denied folder, out of every reason.
     """
     timeout = {
         "name": "exact",
         "status": "timeout",
-        "reason": f"ripgrep could not list the repo's files in {TIMEOUT:g} seconds; narrowing the text will not help",
+        "reason": f"exact search could not list and check the repo's files in {TIMEOUT:g} seconds; "
+        "narrowing the text will not help",
     }
     select = [
         command, "--no-config", "--hidden", "--no-ignore-dot", "--no-ignore-parent", "--no-ignore-messages",
@@ -125,6 +130,12 @@ def _selection(command: str, root: Path, deadline: float) -> tuple[list[str], di
         select.append("--ignore-file-case-insensitive")
     for pattern, _ in walk.DENY:
         select += ["--iglob", f"!{pattern}"]
+    # git lists a nested repo or a submodule as one entry, and the walk reads nothing in it. ripgrep would search it,
+    # and without the outer repo's ignore rules.
+    for path in walk.list_files(root):
+        folder = path.rstrip("/")
+        if (root / folder).is_dir() and not (root / folder).is_symlink():
+            select += ["--glob", f"!/{_literal(folder)}/"]
     try:
         listed = _run([*select, "--files", "--null"], root, deadline)
     except subprocess.TimeoutExpired:
@@ -142,12 +153,13 @@ def _selection(command: str, root: Path, deadline: float) -> tuple[list[str], di
             return select, timeout
         path = os.fsdecode(raw)
         if walk.deny_match(path):
-            literal = _GLOB_SPECIAL.sub(lambda char: f"[{char[0]}]" if char[0].isspace() else f"\\{char[0]}", path)
-            select += ["--glob", f"!/{literal}"]
+            select += ["--glob", f"!/{_literal(path)}"]
         else:
             searchable = True
     if not searchable:  # ripgrep fails a search with no file to read, but nothing to search is an empty answer
-        return select, {"name": "exact", "status": "answered"}
+        answered = {"name": "exact", "status": "answered"}
+        unread = _unread_note(listed)  # an unreadable folder may have held the only files
+        return select, {**answered, "note": unread} if unread else answered
     return select, None
 
 
@@ -173,6 +185,15 @@ def _read_errors(done: subprocess.CompletedProcess) -> list[str]:
         return []
     matches = [_READ_ERROR.fullmatch(line) for line in _stderr(done)]
     return [match[1] for match in matches] if matches and all(matches) else []
+
+
+def _unread_note(done: subprocess.CompletedProcess) -> str | None:
+    """The note that names what ripgrep could not read, or None."""
+    unread = _read_errors(done)
+    if not unread:
+        return None
+    what = "file or folder" if len(unread) == 1 else "files or folders"
+    return f"could not read {len(unread)} {what}; first: {unread[0]}"
 
 
 def _problem(done: subprocess.CompletedProcess) -> dict | None:
