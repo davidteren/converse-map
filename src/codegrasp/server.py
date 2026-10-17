@@ -128,9 +128,11 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
 
     @server.tool(
         description="Find the lines that hold a literal, case-sensitive string, with ripgrep. "
-        "Each hit has a path, a line, and the matched line as its snippet. "
-        "It needs no index and no key, and it writes nothing. "
-        "It never searches the files on the deny list, the .git folder, gitignored files, or binary files. "
+        "The text is one line; a line break is an error. "
+        "Each hit has a path, a line, and the matched line as its snippet. Hits come in path and line order, "
+        "cut at the limit, not ranked. "
+        "It needs no index and no key, and it writes nothing. Hidden files are searched. "
+        "It never searches the files on the deny list, the .git folder, gitignored files, symlinks, or binary files. "
         "When ripgrep fails or times out, the result is an error that still holds the JSON with the lens reason. "
         "Without ripgrep on the PATH, the tool returns an error. "
         f"The limit defaults to {exact_core.LIMIT} and allows 1 to {exact_core.MAX_LIMIT}.",

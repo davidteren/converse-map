@@ -20,8 +20,9 @@ LIMIT, MAX_LIMIT = 20, 200  # exact hits are cheap, but a common string can matc
 TIMEOUT = 20  # seconds
 SNIPPET_CHARS = 300  # a longer matched line is cut to a window around the first match
 NO_RIPGREP = (
-    "ripgrep (rg) is not on the PATH; exact search needs it: install it, "
-    "for example with `brew install ripgrep` or `apt-get install ripgrep`"
+    "ripgrep (rg) is not on the PATH of the process that started CodeGrasp, and exact search needs it; "
+    "install it (for example with `brew install ripgrep` or `apt-get install ripgrep`) and run the command again, "
+    "or put it on the PATH of the shell that starts the agent and restart the agent"
 )
 # ripgrep's line for a file or folder it could not read, such as "rg: a.rb: Permission denied (os error 13)".
 _READ_ERROR = re.compile(r"rg: (?:\./)?(.+) \(os error \d+\)")
@@ -52,7 +53,7 @@ def search(repo: str, text: str, limit: int = LIMIT) -> dict:
     if "\0" in text:
         raise CodegraspError("the text holds a NUL byte, which exact search cannot match")
     try:
-        os.fsencode(text)
+        text.encode("utf-8")
     except UnicodeEncodeError:  # a lone surrogate, such as one an MCP client sent
         raise CodegraspError("the text holds a character that is not valid Unicode, which exact search cannot match") from None
     if not 1 <= limit <= MAX_LIMIT:
@@ -62,15 +63,20 @@ def search(repo: str, text: str, limit: int = LIMIT) -> dict:
     if command is None:
         raise CodegraspError(NO_RIPGREP)
     deadline = time.monotonic() + TIMEOUT
+    listing = True
     try:
         select, problem = _selection(command, root, deadline)
         if problem:
             return _result([], problem)
+        listing = False
         # NOTE: reads all of ripgrep's output before it sorts and cuts. Each file stops at limit + 1 matches. If a large
         # repo makes this slow, stream the output and stop early.
         found = _run([*select, "--json", "--fixed-strings", "--max-count", str(limit + 1), "-e", text], root, deadline)
     except subprocess.TimeoutExpired:
-        reason = f"ripgrep did not finish in {TIMEOUT:g} seconds; narrow the text"
+        if listing:  # the text played no part yet
+            reason = f"ripgrep could not list the repo's files in {TIMEOUT:g} seconds"
+        else:
+            reason = f"ripgrep did not finish in {TIMEOUT:g} seconds; narrow the text"
         return _result([], {"name": "exact", "status": "timeout", "reason": reason})
     problem = _problem(found)
     if problem and found.returncode != 2:  # killed, or an exit code ripgrep does not give: its output is not trusted
@@ -85,10 +91,12 @@ def search(repo: str, text: str, limit: int = LIMIT) -> dict:
         return _result(hits[:limit], problem)
     notes = []
     if len(hits) > limit:
-        notes.append(f"showing the first {limit} matches; narrow the text or raise --limit")
+        shown = "the first match" if limit == 1 else f"the first {limit} matches"
+        notes.append(f"showing {shown}; narrow the text or raise --limit")
     unread = _read_errors(found)
     if unread:
-        notes.append(f"could not read {len(unread)} file{'s' if len(unread) > 1 else ''}; first: {unread[0]}")
+        what = "file or folder" if len(unread) == 1 else "files or folders"
+        notes.append(f"could not read {len(unread)} {what}; first: {unread[0]}")
     lens = {"name": "exact", "status": "answered"}
     if notes:
         lens["note"] = "; ".join(notes)
@@ -145,7 +153,7 @@ def _stderr(done: subprocess.CompletedProcess) -> list[str]:
 
 
 def _read_errors(done: subprocess.CompletedProcess) -> list[str]:
-    """Each file ripgrep could not read, as "path: error", when every stderr line is a read error."""
+    """Each file or folder ripgrep could not read, as "path: error", when every stderr line is a read error."""
     if done.returncode != 2:
         return []
     matches = [_READ_ERROR.fullmatch(line) for line in _stderr(done)]
@@ -186,9 +194,11 @@ def _hits(stdout: bytes) -> list[dict]:
         raw = _raw(data["lines"]).removesuffix(b"\n").removesuffix(b"\r")
         snippet = raw.decode("utf-8", "replace")
         truncated = len(snippet) > SNIPPET_CHARS
-        if truncated:  # keep the first match, with some of the line before it
-            first = len(raw[: data["submatches"][0]["start"]].decode("utf-8", "replace"))
-            begin = max(0, min(first - 100, len(snippet) - SNIPPET_CHARS))
+        if truncated:  # keep the first match, and some of the line before it when the match leaves room
+            match = data["submatches"][0]
+            first = len(raw[: match["start"]].decode("utf-8", "replace"))
+            lead = min(100, max(0, SNIPPET_CHARS - len(raw[match["start"] : match["end"]].decode("utf-8", "replace"))))
+            begin = max(0, min(first - lead, len(snippet) - SNIPPET_CHARS))
             snippet = snippet[begin : begin + SNIPPET_CHARS]
         number = data["line_number"]
         hits.append(

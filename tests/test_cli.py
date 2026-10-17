@@ -85,6 +85,7 @@ def test_empty_counts_print_as_zero():
         ("index", ["OPENROUTER_API_KEY", "costs money", "Exits 0 when the run finished"]),
         ("status", ["never changes the index", "Exits 0 in every state"]),
         ("search", ["put -- before it", "Exits 0 when a lens answered", "only the question, to OpenRouter"]),
+        ("exact", ["put -- before it", "Exits 0 when ripgrep ran", "needs no index and no OPENROUTER_API_KEY"]),
     ],
 )
 def test_each_command_help_names_its_needs_and_its_exit_codes(capsys, command, phrases):

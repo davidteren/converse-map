@@ -140,7 +140,7 @@ Every plan follows these. A plan may add detail. It may not contradict them with
 Every command prints plain text by default, with no color and no layout that depends on the terminal width.
 
 - For `search`, `exact`, and `symbol`, problems come first: each lens that did not answer prints one line, `<lens> <status>: <reason>`, and each `note` prints one line, `<lens>: <note>`.
-- Then each hit prints a `path:start-end` line (a one-line hit prints `path:line`), then its snippet indented by two spaces. A lens may add one short label after the location, in parentheses, such as `(definition)` or `(reference)`. A cut snippet ends with the line `(snippet cut; the hit covers lines A to B)`.
+- Then each hit prints a `path:start-end` line (a one-line hit prints `path:line`), then its snippet indented by two spaces. A lens may add one short label after the location, in parentheses, such as `(definition)` or `(reference)`. A cut snippet ends with the line `(snippet cut; the hit covers lines A to B)`, or `(snippet cut; the hit is line A)` for a one-line hit.
 - No hits prints `no hits`.
 - `index` and `status` print one fact per line, as `label: value`. A problem or a needed step prints first.
 - On exit 2, stderr ends with the line `codegrasp: <message>`. `index` may print progress lines before that line: one before the first embedding request, one after each request, and one before the check request of a `--rebuild`. The other exception is argparse's own usage errors (no subcommand, an unknown flag), which print argparse's usage line and error to stderr, also with exit 2.

@@ -61,7 +61,7 @@ def format_status(report: dict) -> str:
         ]
     for lens in report["lenses"]:
         if lens["available"]:
-            state = "available"
+            state = f"available, {lens['command']}" if lens.get("command") else "available"
         elif lens["reason"] == report["reason"]:
             state = "unavailable"  # the reason line above says why
         else:
@@ -99,7 +99,8 @@ def format_result(result: dict) -> str:
         lines.append(f"{hit['path']}:{start}" if start == end else f"{hit['path']}:{start}-{end}")
         lines += [f"  {line}" if line else "" for line in hit["snippet"].split("\n")]
         if hit["truncated"]:
-            lines.append(f"(snippet cut; the hit covers lines {start} to {end})")
+            covers = f"is line {start}" if start == end else f"covers lines {start} to {end}"
+            lines.append(f"(snippet cut; the hit {covers})")
     if not result["hits"]:
         lines.append("no hits")
     return "\n".join(lines)
