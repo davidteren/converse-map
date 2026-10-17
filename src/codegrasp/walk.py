@@ -218,15 +218,18 @@ def list_files(root: Path) -> list[str]:
 
 
 def excludes_file(root: Path) -> Path | None:
-    """The ignore file that git's core.excludesFile names for `root`, when it exists, or None.
+    """The global ignore file git reads for `root`, when it exists, or None.
 
-    git reads it through includes and the repo's own config. ripgrep looks only in the user's
-    own config file, so exact search passes it on.
+    That is the file core.excludesFile names, from any config git reads (includes, the repo's own
+    config, GIT_CONFIG_GLOBAL), or git's default when nothing names one. ripgrep makes its own
+    pick, so exact search passes this one on instead.
     """
     result = _git(["config", "--path", "--get", "core.excludesFile"], root)
-    if result.returncode != 0:  # exit 1: not set
-        return None
-    path = root / os.fsdecode(result.stdout.rstrip(b"\n"))  # a relative path is relative to the repo
+    if result.returncode == 0:
+        path = root / os.fsdecode(result.stdout.rstrip(b"\n"))  # a relative path is relative to the repo
+    else:  # exit 1: not set, so git reads its default
+        config = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+        path = Path(config) / "git" / "ignore"
     return path if path.is_file() else None
 
 

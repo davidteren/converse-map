@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import pytest
 from mcp import Client
@@ -286,14 +287,43 @@ def test_files_that_git_s_excludes_file_ignores_never_match(tmp_path, sample_rep
 @needs_rg
 def test_the_repo_s_excludes_file_replaces_the_global_one(monkeypatch, tmp_path, sample_repo):
     # git reads only the excludes file the repo's config names; ripgrep on its own would read the global one too.
-    home = tmp_path / "home"
-    home.mkdir()
+    home = fake_home(monkeypatch, tmp_path)
     (home / "global-excludes").write_text("*.local.rb\n")
     (home / ".gitconfig").write_text(f"[core]\n\texcludesFile = {home / 'global-excludes'}\n")
-    monkeypatch.setenv("HOME", str(home))
-    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     (tmp_path / "repo-excludes").write_text("private_dir/\n")
     git(sample_repo, "config", "core.excludesFile", str(tmp_path / "repo-excludes"))
+    write_files(sample_repo, {"lib/a.local.rb": "GLOBAL_NEEDLE\n"})
+    assert "lib/a.local.rb" in walk.list_files(walk.repo_root(sample_repo))
+    assert [hit["path"] for hit in find(sample_repo, "GLOBAL_NEEDLE")["hits"]] == ["lib/a.local.rb"]
+
+
+def fake_home(monkeypatch, tmp_path, gitconfig: str = "") -> Path:
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".gitconfig").write_text(gitconfig)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.delenv("GIT_CONFIG_GLOBAL", raising=False)
+    return home
+
+
+@needs_rg
+def test_git_s_default_global_ignore_file_applies(monkeypatch, tmp_path, sample_repo):
+    home = fake_home(monkeypatch, tmp_path)  # no core.excludesFile anywhere
+    (home / ".config/git").mkdir(parents=True)
+    (home / ".config/git/ignore").write_text("*.xdg.rb\n")
+    write_files(sample_repo, {"lib/a.xdg.rb": "DEFAULT_NEEDLE\n", "lib/a.rb": "DEFAULT_NEEDLE\n"})
+    assert "lib/a.xdg.rb" not in walk.list_files(walk.repo_root(sample_repo))
+    assert [hit["path"] for hit in find(sample_repo, "DEFAULT_NEEDLE")["hits"]] == ["lib/a.rb"]
+
+
+@needs_rg
+def test_a_global_config_git_does_not_read_changes_nothing(monkeypatch, tmp_path, sample_repo):
+    home = fake_home(monkeypatch, tmp_path)
+    (home / "global-excludes").write_text("*.local.rb\n")
+    (home / ".gitconfig").write_text(f"[core]\n\texcludesFile = {home / 'global-excludes'}\n")
+    (tmp_path / "empty.gitconfig").write_text("")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "empty.gitconfig"))  # git reads this, not ~/.gitconfig
     write_files(sample_repo, {"lib/a.local.rb": "GLOBAL_NEEDLE\n"})
     assert "lib/a.local.rb" in walk.list_files(walk.repo_root(sample_repo))
     assert [hit["path"] for hit in find(sample_repo, "GLOBAL_NEEDLE")["hits"]] == ["lib/a.local.rb"]
