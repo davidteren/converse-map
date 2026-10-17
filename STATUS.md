@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** The agent connection, the local MCP server, is merged into `main` in pull request #24 (EP-05, F-11).
-**What you do next:** Build exact search with ripgrep, as a command and as a tool on the same server (F-17, EP-07).
+**What we finished:** Exact search with ripgrep works as a command and as a tool on the same server, in an open pull request (F-17, EP-07).
+**What you do next:** Review the exact search pull request, then merge it (F-17, EP-07).
 
 ## Board
 

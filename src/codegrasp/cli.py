@@ -6,7 +6,7 @@ import sqlite3
 import sys
 from importlib.metadata import version
 
-from codegrasp import CodegraspError, index, search, walk
+from codegrasp import CodegraspError, exact, index, search, walk
 
 
 def _print_json(data: dict) -> None:
@@ -105,14 +105,21 @@ def format_result(result: dict) -> str:
     return "\n".join(lines)
 
 
-def cmd_search(args: argparse.Namespace) -> int:
-    result = search.search(args.repo, " ".join(args.question), args.limit)
+def _print_result(args: argparse.Namespace, result: dict) -> int:
+    """Print a lens result. Exit 1 when no lens answered, so a failed search never reads as an empty one."""
     if args.json:
         _print_json(result)
     else:
         print(format_result(result))
-    # Exit 1 when no lens answered, so a failed search never reads as an empty one.
     return 0 if any(lens["status"] == "answered" for lens in result["lenses"]) else 1
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    return _print_result(args, search.search(args.repo, " ".join(args.question), args.limit))
+
+
+def cmd_exact(args: argparse.Namespace) -> int:
+    return _print_result(args, exact.search(args.repo, args.text, args.limit))
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -197,11 +204,30 @@ def build_parser() -> argparse.ArgumentParser:
     )
     search_cmd.set_defaults(handler=cmd_search)
 
+    exact_cmd = commands.add_parser(
+        "exact",
+        parents=[repo],
+        help="find a literal string with ripgrep; needs no index and no key",
+        description="Find the lines that hold a literal, case-sensitive string, with ripgrep. "
+        "It searches the files git lists, hidden files too, and never the files on the deny list, "
+        "the .git folder, gitignored files, or binary files. It needs no index and no OPENROUTER_API_KEY, "
+        "and it writes nothing.",
+        epilog="Exits 0 when ripgrep ran, even with no hits, 1 when ripgrep failed or timed out, "
+        "and 2 for bad use or bad setup, such as no ripgrep on the PATH.",
+    )
+    exact_cmd.add_argument(
+        "text", help="the exact string, on one line; quote it, and put -- before it when it starts with -"
+    )
+    exact_cmd.add_argument(
+        "--limit", type=int, default=exact.LIMIT, help=f"the most hits to return, 1 to {exact.MAX_LIMIT} (default {exact.LIMIT})"
+    )
+    exact_cmd.set_defaults(handler=cmd_exact)
+
     serve_cmd = commands.add_parser(
         "serve",
         help="run the local MCP server for one repo",
         description="Run a local MCP server over standard input and output. "
-        "Its index, search, and status tools return the same JSON as the commands. "
+        "Its index, search, exact, and status tools return the same JSON as the commands. "
         "With --repo, a bad folder exits 2. Without --repo, the server still starts. "
         "A folder that is not a git repo makes every tool name that folder. "
         "Any other failure to resolve the current folder is returned as its own message.",

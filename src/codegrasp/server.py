@@ -15,6 +15,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
 
 from codegrasp import CodegraspError, chunk
+from codegrasp import exact as exact_core
 from codegrasp import index as index_core
 from codegrasp import search as search_core
 
@@ -68,6 +69,11 @@ def _result(payload: dict, *, is_error: bool = False) -> CallToolResult:
     )
 
 
+def _lens_result(result: dict) -> CallToolResult:
+    """A lens result. It is an error when no lens answered, and it still holds each lens reason."""
+    return _result(result, is_error=not any(lens["status"] == "answered" for lens in result["lenses"]))
+
+
 def _from_core(fn):
     """Run a core call. A core error (exit 1 or 2) becomes a tool error that keeps the core message.
 
@@ -116,9 +122,20 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
         annotations=_SEARCH,
     )
     def search(question: str, limit: int = search_core.LIMIT) -> CallToolResult:
-        result = _from_core(lambda: search_core.search(bound(), question, limit))
-        answered = any(lens["status"] == "answered" for lens in result["lenses"])
-        return _result(result, is_error=not answered)
+        return _lens_result(_from_core(lambda: search_core.search(bound(), question, limit)))
+
+    @server.tool(
+        description="Find the lines that hold a literal, case-sensitive string, with ripgrep. "
+        "Each hit has a path, a line, and the matched line as its snippet. "
+        "It needs no index and no key, and it writes nothing. "
+        "It never searches the files on the deny list, the .git folder, gitignored files, or binary files. "
+        "When ripgrep fails or times out, the result is an error that still holds the JSON with the lens reason. "
+        "Without ripgrep on the PATH, the tool returns an error. "
+        f"The limit defaults to {exact_core.LIMIT} and allows 1 to {exact_core.MAX_LIMIT}.",
+        annotations=_READ_ONLY,
+    )
+    def exact(text: str, limit: int = exact_core.LIMIT) -> CallToolResult:
+        return _lens_result(_from_core(lambda: exact_core.search(bound(), text, limit)))
 
     @server.tool(
         description="Refresh an index that already exists. It sends changed chunks to the paid embedding API, "

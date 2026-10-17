@@ -235,7 +235,7 @@ async def test_a_failed_resolution_keeps_its_own_message(monkeypatch, error, mes
 async def test_the_tool_list_states_what_each_tool_does(sample_repo):
     async with Client(build_server(str(sample_repo))) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
-    assert set(tools) == {"status", "search", "index"}
+    assert set(tools) == {"status", "search", "index", "exact"}  # test_exact.py checks the exact tool
     assert all(tool.output_schema is None for tool in tools.values())
     status, search_tool, index_tool = tools["status"], tools["search"], tools["index"]
     assert status.input_schema["properties"] == {}

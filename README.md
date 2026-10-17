@@ -10,7 +10,7 @@
 
 ## Status
 
-Phase 1 is in progress. The `codegrasp index`, `codegrasp status`, and `codegrasp search` commands run, and `codegrasp serve` exposes those three to an agent. Exact search and symbol lookup are not built yet. The build order is in [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md).
+Phase 1 is in progress. The `codegrasp index`, `codegrasp status`, `codegrasp search`, and `codegrasp exact` commands run, and `codegrasp serve` exposes those four to an agent. Symbol lookup is not built yet. The build order is in [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md).
 
 The 2025 attempt is not this product. It tried to run a large embedding model on the Mac, then stopped. That history is on the branch `archive/2025-qodo-local-model`. Do not build on that code. The lesson is in the product requirements: use an embedding API, and split code by syntax.
 
@@ -18,7 +18,7 @@ The GitHub repo is private. The intended license, when David opens it, is MIT.
 
 ## Install
 
-CodeGrasp needs git and uv. uv finds or downloads Python 3.12. From a checkout of this repo:
+CodeGrasp needs git and uv. uv finds or downloads Python 3.12. Exact search also needs ripgrep (`brew install ripgrep`, or `apt-get install ripgrep`). From a checkout of this repo:
 
 ```sh
 uv tool install --editable .
@@ -76,9 +76,42 @@ Each lens reports a status:
 
 Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad use or bad setup, such as no index, an index that needs a rebuild, or a limit out of range. It never changes the index. If the model starts to return vectors of another length, and search meets that change first, only the vector lens fails, and it says to rebuild. Keyword hits still come back. Search never writes, so `status` keeps saying `ready` until an index run embeds a changed file and meets the new length.
 
+## Exact search
+
+```sh
+codegrasp exact "def total"
+codegrasp exact "RATE_LIMIT_EXCEEDED" --limit 50 --json
+codegrasp exact -- "--dry-run"
+```
+
+`exact` finds the lines that hold a string, with ripgrep. The string is literal and case-sensitive: `a.b*(c)` matches only those seven characters. There is no regex mode. The string must fit on one line. Quote it, and put `--` before it when it starts with `-`.
+
+It needs ripgrep on the PATH. It needs no index and no `OPENROUTER_API_KEY`. It sends nothing over the network, and it writes nothing in the repo.
+
+It searches the whole repo as git lists it, hidden files included. There are two gaps. A tracked file that a `.gitignore` rule matches is listed by git, but ripgrep skips it. And ripgrep also searches the files inside a submodule or a nested repo, which git does not list. Exact search never searches:
+
+- the files on the deny list in "What CodeGrasp never reads", which covers `.git/` and `.codegrasp/`;
+- gitignored files;
+- symlinks;
+- binary files, which ripgrep finds by a NUL byte in the first block it reads.
+
+The deny list keeps secrets out, not binary detection. ripgrep never opens a denied file, and CodeGrasp drops a hit in a denied file as well.
+
+Each hit is one line: `path`, `start_line` and `end_line` (the same line), `snippet` (the matched line), `found_by` (`["exact"]`), and `truncated`. A line longer than 300 characters is cut to a window that holds the first match, and `truncated` is true. Hits come in path order, then line order. `--limit N` sets the most hits, from 1 to 200 (default 20). When ripgrep finds more, the lens note says so.
+
+The one lens, `exact`, reports a status:
+
+| Status | Meaning |
+|---|---|
+| `answered` | ripgrep ran. Hits can be empty. A `note` says that more matches exist than the limit, or names the files ripgrep could not read. The hits from the other files stay. |
+| `timeout` | ripgrep did not finish in 20 seconds. |
+| `failed` | ripgrep reported another error, or printed output that CodeGrasp cannot read. The reason quotes it. |
+
+Exact search exits 0 when ripgrep ran, even with no hits. It exits 1 when ripgrep failed or timed out, and the result still prints with the reason. It exits 2 for bad use or bad setup: an empty string, a string with a line break or a NUL byte, a `--limit` outside 1 to 200, a folder outside a git repo, or no ripgrep on the PATH.
+
 ## Use from an agent
 
-An agent calls CodeGrasp through the local MCP server. The server has three tools, `index`, `search`, and `status`. Each one returns the same JSON as its command when the command finishes. When `index` stops partway, the tool returns the command's error sentence. That sentence says how far the run got and that the next run resumes. With `--json`, the command also prints the partial summary. The tool returns only the sentence, not that summary.
+An agent calls CodeGrasp through the local MCP server. The server has four tools, `index`, `search`, `exact`, and `status`. Each one returns the same JSON as its command when the command finishes. When `index` stops partway, the tool returns the command's error sentence. That sentence says how far the run got and that the next run resumes. With `--json`, the command also prints the partial summary. The tool returns only the sentence, not that summary.
 
 1. Install the command, as in the Install section.
 2. Export `OPENROUTER_API_KEY` in your terminal and in the shell that starts the client. The key stays in that environment. Do not put it in a config file.
@@ -111,7 +144,7 @@ For Grok, add one user-scope entry for that repo. Grok keeps one entry per name.
 grok mcp add codegrasp codegrasp -- serve --repo "$PWD"
 ```
 
-5. Ask the agent to call `status`. Check the served repo, the model name, and the `keyword` and `vector` entries before you rely on the connection.
+5. Ask the agent to call `status`. Check the served repo, the model name, and the `keyword`, `vector`, and `exact` entries before you rely on the connection. The `exact` tool needs ripgrep on the PATH of the process that starts the server, and its `status` entry names the ripgrep it found.
 
 A long refresh can outlast the client's wait. Call `status` after the client stops waiting. While a run still holds the lock, status says `indexing`.
 
@@ -129,10 +162,11 @@ The server exits 0 when the client closes it. If an `index` call is still runnin
 |---|---|
 | `codegrasp index [--repo PATH] [--rebuild] [--json]` | Builds the index, or brings it up to date. `--rebuild` first sends one tiny request, so a bad key, no credits, or no network deletes nothing. Then it deletes the index, builds it again, and re-embeds every chunk. |
 | `codegrasp search QUESTION [--repo PATH] [--limit N] [--json]` | Finds the places that answer a question, from the keyword and vector lenses. It never changes the index. |
+| `codegrasp exact TEXT [--repo PATH] [--limit N] [--json]` | Finds the lines that hold a literal, case-sensitive string, with ripgrep. It needs no index and writes nothing. |
 | `codegrasp status [--repo PATH] [--json]` | Reports the state of the index. It never changes the index. SQLite may add its `-wal` and `-shm` side files. |
 | `codegrasp serve [--repo PATH]` | Runs the local MCP server for one repo. Stdout carries only the protocol. |
 
-`--repo` takes any folder inside the repo. For `index`, `search`, and `status`, the default is the current folder. `--json` prints one JSON object for those three commands. Without `--json`, each of them prints one fact per line, as `label: value`. `serve` has no `--json` flag. Its stdout carries only the protocol.
+`--repo` takes any folder inside the repo. For `index`, `search`, `exact`, and `status`, the default is the current folder. `--json` prints one JSON object for those four commands. Without `--json`, `index` and `status` print one fact per line, as `label: value`, and `search` and `exact` print each hit with its snippet. `serve` has no `--json` flag. Its stdout carries only the protocol.
 
 `status` reports one state. Each state except `ready` has a reason that names the next step.
 
@@ -144,13 +178,13 @@ The server exits 0 when the client closes it. If an `index` call is still runnin
 | `needs_rebuild` | The index needs a rebuild when: it was built with another schema version, another embedding model, or other chunk rules; an index run found that the model now returns vectors of another length; it is not a readable index; or git tracks files under `.codegrasp/`. The reason names the cause and the next step. For a model, chunk-rule, or vector-length change, it also gives the size of the rebuild. A model change always needs `codegrasp index --rebuild`: CodeGrasp never mixes two models in one index. |
 | `ready` | The index is complete: the last index run that changed it finished. A later run that stopped before it changed anything leaves `ready`. If that run took the run lock, its own log says that it stopped. |
 
-`status` also names the embedding model and the vector length of the index, and gives one entry per lens, `keyword` and `vector`, each with `available` true or false and a reason when false. With `missing` or `needs_rebuild`, no lens can be asked, and neither can one while a run holds the lock before there is a readable index. `vector` is unavailable when `OPENROUTER_API_KEY` is not set. `status` finds all this out without a network call.
+`status` also names the embedding model and the vector length of the index, and gives one entry per lens, `keyword`, `vector`, and `exact`, each with `available` true or false and a reason when false. With `missing` or `needs_rebuild`, neither index lens can be asked, and neither can one while a run holds the lock before there is a readable index. `vector` is unavailable when `OPENROUTER_API_KEY` is not set. `exact` needs no index: it is available when ripgrep is on the PATH, and its `command` names that ripgrep. `status` finds all this out without a network call, and it never runs ripgrep.
 
 | Exit code | Meaning |
 |---|---|
 | 0 | The command ran. `status` exits 0 in each of its five states, `needs_rebuild` included. |
-| 1 | The command started and could not finish. For `index`, the run stopped, for example because OpenRouter kept failing or the disk is full. The message says how far the run got, as "stopped after 40 of 120 changed files", and can name the run log, and the next `codegrasp index` finishes the work. With `--json`, stdout also holds the counts so far. For `search`, no lens answered; the result still prints, with each lens's reason. |
-| 2 | Bad use or bad setup. For `index`, `search`, and `status`: a folder that is not in a git repo, a home folder, a `.codegrasp` that is a link or that git tracks, an index file that cannot be opened, or an index that needs a rebuild. For `serve`, `--repo` exits 2 when the folder cannot be resolved. That includes a folder that is not a git repo, the home folder, and a folder git cannot use. Without `--repo`, `serve` still starts and exits 0 when the client closes it, and every tool returns that failure. When the folder is not a git repo, the tool error names the folder. For `index`: no `OPENROUTER_API_KEY`, a key with a space or a line break in it, a key that OpenRouter rejects or a request that it refuses (HTTP 401 or 403), a `--rebuild` whose first check request fails (it deletes nothing), a SQLite older than 3.42 or without FTS5, a checkout that CodeGrasp cannot write to, or another index run in progress. For `search`: an empty question, a `--limit` outside 1 to 50, no index yet, or a run that has not made the index file yet. For `search`, a key that cannot be used fails only the vector lens. A question vector whose length does not match the index also fails only the vector lens, and the keyword hits still come back. `status` exits 2 only for bad setup, never for a state. Stderr ends with `codegrasp: <message>` (`index` may print its progress lines before it). Stdout is empty, also with `--json`, except when `index` stops after it has already done work because the key was rejected or the vector length changed. That message says the run stopped partway and what it spent, and can name the run log, and with `--json` stdout holds the partial summary. A usage error prints the usage line instead. |
+| 1 | The command started and could not finish. For `index`, the run stopped, for example because OpenRouter kept failing or the disk is full. The message says how far the run got, as "stopped after 40 of 120 changed files", and can name the run log, and the next `codegrasp index` finishes the work. With `--json`, stdout also holds the counts so far. For `search`, no lens answered; the result still prints, with each lens's reason. For `exact`, ripgrep failed or timed out; the result still prints, with the reason. |
+| 2 | Bad use or bad setup. For `index`, `search`, `exact`, and `status`: a folder that is not in a git repo, a home folder, a `.codegrasp` that is a link or that git tracks, an index file that cannot be opened, or an index that needs a rebuild. For `serve`, `--repo` exits 2 when the folder cannot be resolved. That includes a folder that is not a git repo, the home folder, and a folder git cannot use. Without `--repo`, `serve` still starts and exits 0 when the client closes it, and every tool returns that failure. When the folder is not a git repo, the tool error names the folder. For `index`: no `OPENROUTER_API_KEY`, a key with a space or a line break in it, a key that OpenRouter rejects or a request that it refuses (HTTP 401 or 403), a `--rebuild` whose first check request fails (it deletes nothing), a SQLite older than 3.42 or without FTS5, a checkout that CodeGrasp cannot write to, or another index run in progress. For `search`: an empty question, a `--limit` outside 1 to 50, no index yet, or a run that has not made the index file yet. For `exact`: an empty string, a string with a line break or a NUL byte, a `--limit` outside 1 to 200, or no ripgrep on the PATH. For `search`, a key that cannot be used fails only the vector lens. A question vector whose length does not match the index also fails only the vector lens, and the keyword hits still come back. `status` exits 2 only for bad setup, never for a state. Stderr ends with `codegrasp: <message>` (`index` may print its progress lines before it). Stdout is empty, also with `--json`, except when `index` stops after it has already done work because the key was rejected or the vector length changed. That message says the run stopped partway and what it spent, and can name the run log, and with `--json` stdout holds the partial summary. A usage error prints the usage line instead. |
 
 ## What CodeGrasp never reads and what the index skips
 
