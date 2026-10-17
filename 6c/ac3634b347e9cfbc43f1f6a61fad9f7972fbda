@@ -1,0 +1,21 @@
+STATUS.md
+  s_4662e1bef09fe6::t_71a0057c70ae9a 4-5,44-45
+docs/plans/INDEX-phase-1.md
+  s_4662e1bef09fe6::t_71a0057c70ae9a 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6cac3634b347e9cfbc43f1f6a61fad9f7972fbda",
+  "prompts": {},
+  "sessions": {
+    "s_4662e1bef09fe6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f37d51b9-1b4d-4788-9138-94c6a52b4076",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
