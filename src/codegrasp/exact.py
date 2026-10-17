@@ -118,8 +118,8 @@ def _selection(command: str, root: Path, deadline: float) -> tuple[list[str], di
         "--glob", "!.git",
     ]
     excludes = walk.excludes_file(root)
-    if excludes:
-        select += ["--ignore-file", str(excludes)]
+    if excludes:  # git reads this file and no other global one, so ripgrep must not read its own pick too
+        select += ["--no-ignore-global", "--ignore-file", str(excludes)]
     for pattern, _ in walk.DENY:
         select += ["--iglob", f"!{pattern}"]
     listed = _run([*select, "--files", "--null"], root, deadline)

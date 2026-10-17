@@ -284,6 +284,22 @@ def test_files_that_git_s_excludes_file_ignores_never_match(tmp_path, sample_rep
 
 
 @needs_rg
+def test_the_repo_s_excludes_file_replaces_the_global_one(monkeypatch, tmp_path, sample_repo):
+    # git reads only the excludes file the repo's config names; ripgrep on its own would read the global one too.
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "global-excludes").write_text("*.local.rb\n")
+    (home / ".gitconfig").write_text(f"[core]\n\texcludesFile = {home / 'global-excludes'}\n")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    (tmp_path / "repo-excludes").write_text("private_dir/\n")
+    git(sample_repo, "config", "core.excludesFile", str(tmp_path / "repo-excludes"))
+    write_files(sample_repo, {"lib/a.local.rb": "GLOBAL_NEEDLE\n"})
+    assert "lib/a.local.rb" in walk.list_files(walk.repo_root(sample_repo))
+    assert [hit["path"] for hit in find(sample_repo, "GLOBAL_NEEDLE")["hits"]] == ["lib/a.local.rb"]
+
+
+@needs_rg
 def test_a_git_file_is_not_searched(tmp_path):
     # A worktree or a submodule has a `.git` file that names a local path. The deny list covers only a `.git/` folder.
     repo = tmp_path / "work"
