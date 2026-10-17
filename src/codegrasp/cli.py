@@ -211,7 +211,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="find a literal string with ripgrep; needs no index and no key",
         description="Find the lines that hold a literal, case-sensitive string, with ripgrep. "
         "It searches the repo, hidden files too, and never the files on the deny list, "
-        "the .git folder, gitignored files, symlinks, or binary files. It needs no index and no OPENROUTER_API_KEY, "
+        "the .git folder, gitignored files, symlinks, or files that ripgrep finds to be binary. "
+        "It needs no index and no OPENROUTER_API_KEY, "
         "and it writes nothing.",
         epilog="Exits 0 when ripgrep ran, even with no hits, 1 when ripgrep failed or timed out, "
         "and 2 for bad use or bad setup, such as no ripgrep on the PATH.",

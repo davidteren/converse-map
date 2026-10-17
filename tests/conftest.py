@@ -72,6 +72,16 @@ def anyio_backend():
 
 
 @pytest.fixture(autouse=True)
+def own_git_config(monkeypatch, tmp_path_factory):
+    """Every test gets an empty home folder and no system git config, so this machine's global
+    ignore file or settings cannot change what git or ripgrep sees."""
+    monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.delenv("GIT_CONFIG_GLOBAL", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def no_key_no_network(monkeypatch):
     """Every test runs with no API key, no socket connects, and no name lookups."""
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)

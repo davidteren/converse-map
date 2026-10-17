@@ -217,6 +217,16 @@ def list_files(root: Path) -> list[str]:
     return [path for path in paths if os.path.lexists(root / path)]
 
 
+def _config(root: Path, *args: str) -> str | None:
+    """A git config value for `root`, or None when it is not set. Any other failure is an error."""
+    result = _git(["config", *args], root)
+    if result.returncode == 1:  # git's exit code for a key that is not set
+        return None
+    if result.returncode != 0:  # fail closed: an unanswered check is not a pass
+        raise CodegraspError(f"git could not read its config in {root}: {_stderr(result)}")
+    return os.fsdecode(result.stdout.rstrip(b"\n"))
+
+
 def excludes_file(root: Path) -> Path | None:
     """The global ignore file git reads for `root`, when it exists, or None.
 
@@ -224,13 +234,21 @@ def excludes_file(root: Path) -> Path | None:
     config, GIT_CONFIG_GLOBAL), or git's default when nothing names one. ripgrep makes its own
     pick, so exact search passes this one on instead.
     """
-    result = _git(["config", "--path", "--get", "core.excludesFile"], root)
-    if result.returncode == 0:
-        path = root / os.fsdecode(result.stdout.rstrip(b"\n"))  # a relative path is relative to the repo
-    else:  # exit 1: not set, so git reads its default
+    named = _config(root, "--path", "--get", "core.excludesFile")
+    if named is not None:
+        path = root / named  # a relative path is relative to the repo
+    else:  # git reads its default
         config = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
         path = Path(config) / "git" / "ignore"
-    return path if path.is_file() else None
+    try:
+        return path if path.is_file() else None
+    except OSError:  # a folder on the way cannot be searched, so git cannot read the file either
+        return None
+
+
+def ignore_case(root: Path) -> bool:
+    """Whether git matches ignore rules without regard to letter case (core.ignoreCase, set on macOS)."""
+    return _config(root, "--bool", "--get", "core.ignoreCase") == "true"
 
 
 def tracked_name(root: Path, folder: str) -> str | None:

@@ -88,7 +88,7 @@ codegrasp exact -- "--dry-run"
 
 It needs ripgrep on the PATH. It needs no index and no `OPENROUTER_API_KEY`. It sends nothing over the network, and it writes nothing in the repo.
 
-It searches the whole repo as git lists it, hidden files included. There are three gaps. A tracked file that a `.gitignore` rule matches is listed by git, but ripgrep skips it. ripgrep reads braces in a `.gitignore` pattern, such as `{a,b}.txt`, as a choice between names, while git reads them as plain characters, so the two can skip different files. And ripgrep also searches the files inside a submodule or a nested repo, which git does not list. Exact search never searches:
+It searches the whole repo as git lists it, hidden files included. It reads the same ignore files as git, and matches them in any letter case when git's `core.ignoreCase` is on. There are three gaps. A tracked file that an ignore rule matches is listed by git, but ripgrep skips it. ripgrep reads braces in an ignore pattern, such as `{a,b}.txt`, as a choice between names. git reads them as plain characters. So the two can skip different files. ripgrep also searches the files inside a submodule or a nested repo. git does not list them. Exact search never searches:
 
 - the files on the deny list in "What CodeGrasp never reads", which covers `.git/` and `.codegrasp/`;
 - gitignored files;
@@ -97,17 +97,17 @@ It searches the whole repo as git lists it, hidden files included. There are thr
 
 The deny list keeps secrets out, not binary detection. ripgrep never opens a denied file, and CodeGrasp drops a hit in a denied file as well.
 
-Each hit is one line: `path`, `start_line` and `end_line` (the same line), `snippet` (the matched line), `found_by` (`["exact"]`), and `truncated`. A line longer than 300 characters is cut to a window that holds the first match, or its start when the match is longer than the window, and `truncated` is true. Hits come in path order, then line order. `--limit N` sets the most hits, from 1 to 200 (default 20). When ripgrep finds more, the lens note says so.
+Each hit is one line: `path`, `start_line` and `end_line` (the same line), `snippet` (the matched line), `found_by` (`["exact"]`), and `truncated`. A line longer than 300 characters is cut to a window that holds the first match. When the match is longer than the window, the window holds its start. Then `truncated` is true. Hits come in path order, then line order. `--limit N` sets the most hits, from 1 to 200 (default 20). When ripgrep finds more, the lens note says so.
 
 The one lens, `exact`, reports a status:
 
 | Status | Meaning |
 |---|---|
 | `answered` | ripgrep ran. Hits can be empty. A `note` says that more matches exist than the limit, or names the files or folders ripgrep could not read. The hits from the other files stay. |
-| `timeout` | ripgrep did not finish in 20 seconds. When the search ran out of time, the reason says to narrow the text. When listing the files did, the repo is too large for one exact search. |
+| `timeout` | ripgrep did not finish in 20 seconds. When the search ran out of time, the reason says to narrow the text. When listing and checking the files did, narrowing the text will not help. |
 | `failed` | ripgrep reported another error, or printed output that CodeGrasp cannot read. The reason quotes it. |
 
-Exact search exits 0 when ripgrep ran, even with no hits. It exits 1 when ripgrep failed or timed out, and the result still prints with the reason. It exits 2 for bad use or bad setup: an empty string, a string with a line break, a NUL byte, or a character that is not valid Unicode, a `--limit` outside 1 to 200, a folder outside a git repo, a home folder, or no ripgrep on the PATH.
+Exact search exits 0 when ripgrep ran, even with no hits, and when the repo has no file to search. It exits 1 when ripgrep failed or timed out, and the result still prints with the reason. It exits 2 for bad use or bad setup: an empty string, a string with a line break, a NUL byte, or a character that is not valid Unicode, a `--limit` outside 1 to 200, a folder outside a git repo, a home folder, or no ripgrep on the PATH.
 
 ## Use from an agent
 

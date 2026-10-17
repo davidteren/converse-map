@@ -1,6 +1,6 @@
 """Exact text search (F-17): ripgrep finds a literal, case-sensitive string. No index, no key.
 
-It returns the INDEX result shape with one lens, `exact`. ripgrep never opens a file on the
+It returns the INDEX result shape with one lens, `exact`. ripgrep never searches a file on the
 walk module's deny list, and the lens drops any hit on that list as well.
 """
 
@@ -63,22 +63,15 @@ def search(repo: str, text: str, limit: int = LIMIT) -> dict:
     if command is None:
         raise CodegraspError(NO_RIPGREP)
     deadline = time.monotonic() + TIMEOUT
-    listing = True
+    select, ended = _selection(command, root, deadline)
+    if ended:
+        return _result([], ended)
     try:
-        select, problem = _selection(command, root, deadline)
-        if problem:
-            return _result([], problem)
-        if time.monotonic() >= deadline:  # checking a very large listing against the deny list used up the time
-            raise subprocess.TimeoutExpired(command, TIMEOUT)
-        listing = False
         # NOTE: reads all of ripgrep's output before it sorts and cuts. Each file stops at limit + 1 matches. If a large
         # repo makes this slow, stream the output and stop early.
         found = _run([*select, "--json", "--fixed-strings", "--max-count", str(limit + 1), "-e", text], root, deadline)
     except subprocess.TimeoutExpired:
-        if listing:  # the text played no part yet
-            reason = f"ripgrep could not list the repo's files in {TIMEOUT:g} seconds"
-        else:
-            reason = f"ripgrep did not finish in {TIMEOUT:g} seconds; narrow the text"
+        reason = f"ripgrep did not finish in {TIMEOUT:g} seconds; narrow the text"
         return _result([], {"name": "exact", "status": "timeout", "reason": reason})
     problem = _problem(found)
     if problem and found.returncode != 2:  # killed, or an exit code ripgrep does not give: its output is not trusted
@@ -106,13 +99,19 @@ def search(repo: str, text: str, limit: int = LIMIT) -> dict:
 
 
 def _selection(command: str, root: Path, deadline: float) -> tuple[list[str], dict | None]:
-    """The ripgrep arguments that pick the files to search, and the failed lens entry when listing them failed.
+    """The ripgrep arguments that pick the files to search, and the lens entry when the search ends here: the listing
+    failed or timed out, or it found no file to search.
 
     They pick the files git lists: hidden files too, but no `.git` (the folder, or the file of a worktree), nothing on
     the deny list, nothing git's excludes file ignores, and no `.ignore`, `.rgignore`, or ignore file above the repo,
-    which git does not read either.
+    which git does not read either. Ignore rules match letter case the way git's core.ignoreCase says.
     `--no-ignore-messages` keeps a bad line in an ignore file, which can sit in a denied folder, out of every reason.
     """
+    timeout = {
+        "name": "exact",
+        "status": "timeout",
+        "reason": f"ripgrep could not list the repo's files in {TIMEOUT:g} seconds; narrowing the text will not help",
+    }
     select = [
         command, "--no-config", "--hidden", "--no-ignore-dot", "--no-ignore-parent", "--no-ignore-messages",
         "--glob", "!.git",
@@ -122,9 +121,14 @@ def _selection(command: str, root: Path, deadline: float) -> tuple[list[str], di
     excludes = walk.excludes_file(root)
     if excludes:
         select += ["--ignore-file", str(excludes)]
+    if walk.ignore_case(root):  # git's default on macOS: `Secrets/` falls under a `secrets/` rule
+        select.append("--ignore-file-case-insensitive")
     for pattern, _ in walk.DENY:
         select += ["--iglob", f"!{pattern}"]
-    listed = _run([*select, "--files", "--null"], root, deadline)
+    try:
+        listed = _run([*select, "--files", "--null"], root, deadline)
+    except subprocess.TimeoutExpired:
+        return select, timeout
     problem = _problem(listed)
     if problem:
         return select, problem
@@ -132,11 +136,18 @@ def _selection(command: str, root: Path, deadline: float) -> tuple[list[str], di
     # deny list still covers gets its own exclusion, and ripgrep never opens it.
     # NOTE: checks every listed path, about 8 seconds per 100,000 paths, inside the timeout. If a repo that large needs
     # it, check only the paths that are not ASCII, where --iglob and casefold can differ.
-    for raw in listed.stdout.split(b"\0"):
+    searchable = False
+    for raw in filter(None, listed.stdout.split(b"\0")):
+        if time.monotonic() >= deadline:
+            return select, timeout
         path = os.fsdecode(raw)
-        if raw and walk.deny_match(path):
+        if walk.deny_match(path):
             literal = _GLOB_SPECIAL.sub(lambda char: f"[{char[0]}]" if char[0].isspace() else f"\\{char[0]}", path)
             select += ["--glob", f"!/{literal}"]
+        else:
+            searchable = True
+    if not searchable:  # ripgrep fails a search with no file to read, but nothing to search is an empty answer
+        return select, {"name": "exact", "status": "answered"}
     return select, None
 
 

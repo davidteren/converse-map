@@ -132,7 +132,9 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
         "Each hit has a path, a line, and the matched line as its snippet. Hits come in path and line order, "
         "cut at the limit, not ranked. "
         "It needs no index and no key, and it writes nothing. Hidden files are searched. "
-        "It never searches the files on the deny list, the .git folder, gitignored files, symlinks, or binary files. "
+        "It never searches the files on the deny list (secret-shaped files such as .env*, *.key and database.yml, "
+        "dependency and build folders, and tool folders), the .git folder, gitignored files, symlinks, "
+        "or files that ripgrep finds to be binary. "
         "When ripgrep fails or times out, the result is an error that still holds the JSON with the lens reason. "
         "Without ripgrep on the PATH, the tool returns an error. "
         f"The limit defaults to {exact_core.LIMIT} and allows 1 to {exact_core.MAX_LIMIT}.",

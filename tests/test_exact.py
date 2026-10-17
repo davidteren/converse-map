@@ -61,9 +61,11 @@ def find(repo, text, limit=exact.LIMIT) -> dict:
     return exact.search(str(repo), text, limit)
 
 
-def fake_rg(monkeypatch, tmp_path, out="", err="", code=0, sleep=0.0, list_err="", list_code=0, list_sleep=0.0):
+def fake_rg(
+    monkeypatch, tmp_path, out="", err="", code=0, sleep=0.0, list_out="lib/a.rb\0", list_err="", list_code=0, list_sleep=0.0
+):
     """A script named rg, first on the PATH. It logs whether it got the key. The file listing prints
-    `list_err` and exits `list_code`; the search prints `out` and `err`, then exits `code`."""
+    `list_out` and `list_err` and exits `list_code`; the search prints `out` and `err`, then exits `code`."""
     folder = tmp_path / "fake-bin"
     folder.mkdir(exist_ok=True)
     script = folder / "rg"
@@ -74,6 +76,7 @@ def fake_rg(monkeypatch, tmp_path, out="", err="", code=0, sleep=0.0, list_err="
         "    log.write(os.environ.get('OPENROUTER_API_KEY', 'absent') + '\\n')\n"
         "if '--files' in sys.argv:\n"
         f"    time.sleep({list_sleep})\n"
+        f"    sys.stdout.write({list_out!r})\n"
         f"    sys.stderr.write({list_err!r})\n"
         f"    sys.exit({list_code})\n"
         f"time.sleep({sleep})\n"
@@ -287,29 +290,25 @@ def test_files_that_git_s_excludes_file_ignores_never_match(tmp_path, sample_rep
 @needs_rg
 def test_the_repo_s_excludes_file_replaces_the_global_one(monkeypatch, tmp_path, sample_repo):
     # git reads only the excludes file the repo's config names; ripgrep on its own would read the global one too.
-    home = fake_home(monkeypatch, tmp_path)
+    home = fake_home()
     (home / "global-excludes").write_text("*.local.rb\n")
     (home / ".gitconfig").write_text(f"[core]\n\texcludesFile = {home / 'global-excludes'}\n")
     (tmp_path / "repo-excludes").write_text("private_dir/\n")
     git(sample_repo, "config", "core.excludesFile", str(tmp_path / "repo-excludes"))
-    write_files(sample_repo, {"lib/a.local.rb": "GLOBAL_NEEDLE\n"})
+    write_files(sample_repo, {"lib/a.local.rb": "GLOBAL_NEEDLE\n", "private_dir/b.rb": "GLOBAL_NEEDLE\n"})
     assert "lib/a.local.rb" in walk.list_files(walk.repo_root(sample_repo))
+    # The repo's file applies, and the global one does not.
     assert [hit["path"] for hit in find(sample_repo, "GLOBAL_NEEDLE")["hits"]] == ["lib/a.local.rb"]
 
 
-def fake_home(monkeypatch, tmp_path, gitconfig: str = "") -> Path:
-    home = tmp_path / "home"
-    home.mkdir()
-    (home / ".gitconfig").write_text(gitconfig)
-    monkeypatch.setenv("HOME", str(home))
-    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
-    monkeypatch.delenv("GIT_CONFIG_GLOBAL", raising=False)
-    return home
+def fake_home() -> Path:
+    """The empty home folder that conftest gives every test."""
+    return Path(os.environ["HOME"])
 
 
 @needs_rg
 def test_git_s_default_global_ignore_file_applies(monkeypatch, tmp_path, sample_repo):
-    home = fake_home(monkeypatch, tmp_path)  # no core.excludesFile anywhere
+    home = fake_home()  # no core.excludesFile anywhere
     (home / ".config/git").mkdir(parents=True)
     (home / ".config/git/ignore").write_text("*.xdg.rb\n")
     write_files(sample_repo, {"lib/a.xdg.rb": "DEFAULT_NEEDLE\n", "lib/a.rb": "DEFAULT_NEEDLE\n"})
@@ -319,7 +318,7 @@ def test_git_s_default_global_ignore_file_applies(monkeypatch, tmp_path, sample_
 
 @needs_rg
 def test_a_global_config_git_does_not_read_changes_nothing(monkeypatch, tmp_path, sample_repo):
-    home = fake_home(monkeypatch, tmp_path)
+    home = fake_home()
     (home / "global-excludes").write_text("*.local.rb\n")
     (home / ".gitconfig").write_text(f"[core]\n\texcludesFile = {home / 'global-excludes'}\n")
     (tmp_path / "empty.gitconfig").write_text("")
@@ -484,21 +483,52 @@ def test_a_slow_file_listing_times_out_without_blaming_the_text(monkeypatch, tmp
     monkeypatch.setattr(exact, "TIMEOUT", 0.5)
     fake_rg(monkeypatch, tmp_path, list_sleep=5)
     assert find(sample_repo, "x")["lenses"] == [
-        {"name": "exact", "status": "timeout", "reason": "ripgrep could not list the repo's files in 0.5 seconds"}
+        {"name": "exact", "status": "timeout", "reason": LISTING_TIMEOUT.format(0.5)}
     ]
 
 
-def test_time_spent_on_the_listing_is_not_blamed_on_the_text(monkeypatch, tmp_path, sample_repo):
-    fake_rg(monkeypatch, tmp_path, out=MATCH + "\n")
-    real = exact._selection
+LISTING_TIMEOUT = "ripgrep could not list the repo's files in {} seconds; narrowing the text will not help"
 
-    def slow_selection(*args):
-        selected = real(*args)
-        monkeypatch.setattr(exact.time, "monotonic", lambda: float("inf"))  # the deny check took all the time
-        return selected
 
-    monkeypatch.setattr(exact, "_selection", slow_selection)
-    assert find(sample_repo, "x")["lenses"][0]["reason"] == f"ripgrep could not list the repo's files in {exact.TIMEOUT} seconds"
+def test_a_slow_deny_check_stops_at_the_deadline_without_blaming_the_text(monkeypatch, tmp_path, sample_repo):
+    fake_rg(monkeypatch, tmp_path, out=MATCH + "\n", list_out="lib/a.rb\0lib/b.rb\0lib/c.rb\0")
+    real = walk.deny_match
+    checked = []
+
+    def slow(path):
+        checked.append(path)
+        monkeypatch.setattr(exact.time, "monotonic", lambda: float("inf"))  # this check used up the time
+        return real(path)
+
+    monkeypatch.setattr(walk, "deny_match", slow)
+    assert find(sample_repo, "x")["lenses"] == [
+        {"name": "exact", "status": "timeout", "reason": LISTING_TIMEOUT.format(exact.TIMEOUT)}
+    ]
+    assert checked == ["lib/a.rb"]  # the loop stopped at the deadline, and the search never ran
+
+
+@needs_rg
+@pytest.mark.parametrize("files", [{}, {".env": f"TOKEN={FAKE_SECRET}\n"}])
+def test_a_repo_with_nothing_to_search_is_an_empty_answer(capsys, tmp_path, files):
+    repo = tmp_path / "bare"
+    repo.mkdir()
+    git(repo, "-c", "init.defaultBranch=main", "init", "-q")
+    write_files(repo, files)
+    assert find(repo, "TOKEN") == {"hits": [], "lenses": [{"name": "exact", "status": "answered"}]}
+    assert run_cli(capsys, "exact", "TOKEN", "--repo", str(repo)) == (0, "no hits\n", "")
+
+
+@needs_rg
+def test_ignore_rules_follow_git_s_letter_case_setting(sample_repo):
+    # git sets core.ignoreCase on macOS, and then a rule matches any letter case.
+    (sample_repo / ".gitignore").write_text("ignored_dir/\n*.private\n")
+    write_files(sample_repo, {"lib/notes.PRIVATE": "CASE_NEEDLE\n", "lib/a.rb": "CASE_NEEDLE\n"})
+    root = walk.repo_root(sample_repo)
+    for setting, private_listed in (("true", False), ("false", True)):
+        git(sample_repo, "config", "core.ignoreCase", setting)
+        assert ("lib/notes.PRIVATE" in walk.list_files(root)) is private_listed
+        hits = [hit["path"] for hit in find(sample_repo, "CASE_NEEDLE")["hits"]]
+        assert hits == (["lib/a.rb", "lib/notes.PRIVATE"] if private_listed else ["lib/a.rb"])
 
 
 @pytest.mark.parametrize(
