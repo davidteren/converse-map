@@ -1,17 +1,20 @@
 """The SQLite index under `.codegrasp/`: open it, lock it, and write one file at a time.
 
-This module does SQLite work only. `index.py` walks, reads, chunks, and calls it.
+This module does the SQLite work and owns every file in `.codegrasp/`: the index, its
+`.gitignore`, the run lock, and the run logs. `index.py` walks, reads, chunks, and calls it.
 The index is a cache: a schema change needs `codegrasp index --rebuild`, and
 there are no migrations.
 """
 
 import fcntl
+import os
 import sqlite3
 import stat
 import struct
 import time
 from collections.abc import Iterable, Iterator, Sequence
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import IO
 
@@ -23,6 +26,9 @@ SCHEMA_VERSION = 2
 FOLDER = ".codegrasp"
 DB_NAME = "index.sqlite"
 LOCK_NAME = "index.lock"
+LOGS = "logs"  # one log for each index run that takes the lock, named by its UTC start time
+LOG_NAME_FORMAT = "%Y-%m-%dT%H-%M-%SZ.log"  # fixed width, so name order is time order
+KEEP_LOGS = 10  # a new log removes the oldest, so this many stay
 REBUILD = "run `codegrasp index --rebuild`"
 BUSY = (
     "an index run is still going in this repo (it may be an earlier call that timed out); "
@@ -66,6 +72,105 @@ def folder(root: Path) -> Path:
     return root / FOLDER
 
 
+def logs_folder(root: Path) -> Path:
+    return folder(root) / LOGS
+
+
+def _open_logs(root: Path) -> int:
+    """The logs folder, opened without following a link at it. Raises OSError, also when a link is there."""
+    return os.open(logs_folder(root), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+
+
+def _log_time(name: str) -> datetime | None:
+    """The time in a run log's name, or None for a name that CodeGrasp does not make."""
+    with suppress(ValueError):
+        when = datetime.strptime(name, LOG_NAME_FORMAT).replace(tzinfo=UTC)
+        if when.strftime(LOG_NAME_FORMAT) == name:  # the exact form: no short field, no non-ASCII digit
+            return when
+    return None
+
+
+def _run_logs(names: Iterable[str]) -> list[str]:
+    """The run log names among `names`, oldest first."""
+    return sorted(name for name in names if _log_time(name))
+
+
+@contextmanager
+def new_log(root: Path, begun: datetime) -> Iterator[tuple[IO[str], Path] | tuple[None, None]]:
+    """This index run's own log and its path, or None twice when it cannot be made. Call it under the lock.
+
+    The name is the UTC start time `begun`, or one second after the newest log when that is not earlier, so names
+    sort in run order even for two runs in one second or after the clock moves back. Once the log is made, the
+    oldest logs go, so `KEEP_LOGS` stay.
+
+    No link is followed. A link or a file at the logs folder is removed, and the folder is opened with no-follow.
+    The log is created at a new name, so no old file is opened. Pruning removes a link, never its target.
+    """
+    logs = logs_folder(root)
+    log = path = None
+    with suppress(OSError, OverflowError):  # OverflowError: a newest log named in the year 9999
+        with suppress(FileNotFoundError):
+            if not stat.S_ISDIR(logs.lstat().st_mode):
+                logs.unlink()
+        logs.mkdir(exist_ok=True)
+        folder_fd = _open_logs(root)
+        try:
+            old = _run_logs(os.listdir(folder_fd))
+            when = max(begun, _log_time(old[-1]) + timedelta(seconds=1)) if old else begun
+            name = when.strftime(LOG_NAME_FORMAT)
+            # O_CREAT | O_EXCL, in the folder opened above: a link that appears at the name fails the create.
+            log = open(
+                name, "x", encoding="utf-8", errors="backslashreplace", buffering=1,
+                opener=lambda name, flags: os.open(name, flags, 0o666, dir_fd=folder_fd),
+            )
+            path = logs / name
+            for stale in old[: -(KEEP_LOGS - 1)]:  # all but the newest 9, so 10 stay with this one
+                with suppress(OSError):  # a folder with a log's name stays
+                    os.unlink(stale, dir_fd=folder_fd)
+        finally:
+            os.close(folder_fd)
+    try:
+        yield log, path
+    finally:
+        if log is not None:
+            with suppress(OSError):
+                log.close()
+
+
+def latest_log(root: Path) -> Path | None:
+    """The newest run log that is a file, or None. It only looks: it makes no folder and follows no link."""
+    with suppress(OSError):
+        folder_fd = _open_logs(root)
+        try:
+            for name in reversed(_run_logs(os.listdir(folder_fd))):
+                with suppress(OSError):  # gone since the listing: try the next one
+                    if stat.S_ISREG(os.stat(name, dir_fd=folder_fd, follow_symlinks=False).st_mode):
+                        return logs_folder(root) / name
+        finally:
+            os.close(folder_fd)
+    return None
+
+
+def names_log(log: IO[str] | None, path: Path | None) -> bool:
+    """True while `path` still holds this open log, so a message may name it. After a move or a replace during
+    the run, the path no longer shows this run's lines."""
+    if log is None or path is None:
+        return False
+    with suppress(OSError):
+        return os.path.samestat(os.fstat(log.fileno()), os.lstat(path))
+    return False
+
+
+def write_log(log: IO[str] | None, text: str) -> bool:
+    """Write to the run log, and say whether it worked. Best effort: a log never changes how a run ends."""
+    if log is None:
+        return False
+    with suppress(OSError):
+        log.write(text)
+        return True
+    return False
+
+
 def db_path(root: Path) -> Path:
     return root / FOLDER / DB_NAME
 
@@ -85,6 +190,7 @@ def check_folder(root: Path) -> None:
     A repo can commit such links. Following them would read and write outside the repo.
     """
     path = folder(root)
+    # Not the logs folder: `new_log` removes a link or a file there, and never follows it.
     names = (".gitignore", LOCK_NAME, DB_NAME, f"{DB_NAME}-wal", f"{DB_NAME}-shm")
     if path.is_symlink() or (path.exists() and not path.is_dir()) or any(_linked(path / n) for n in names):
         raise CodegraspError(

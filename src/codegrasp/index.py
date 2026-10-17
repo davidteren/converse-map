@@ -5,6 +5,7 @@ tools will return them as they are.
 """
 
 import contextlib
+import json
 import os
 import shlex
 import sqlite3
@@ -21,12 +22,20 @@ MISSING = (
     "(it sends this repo's code to OpenRouter)"
 )
 INDEXING = "an index run is in progress; wait for it to finish"
-INCOMPLETE = "the last index run stopped early; run `codegrasp index` to finish it"
 
 
-def incomplete(cause: str | None) -> str:
-    """The `incomplete` reason, with the cause the stopped run recorded when there is one."""
-    return f"the last index run stopped early ({cause}); run `codegrasp index` to finish it" if cause else INCOMPLETE
+def incomplete(cause: str | None, log: Path | None) -> str:
+    """The `incomplete` reason, with the cause the stopped run recorded, and the latest run log, when there are ones.
+
+    The log is the latest run's, which is not always the run whose cause is shown: a later run can stop before
+    it clears that cause. The log's first line says which run it is.
+    """
+    detail = f" ({cause})" if cause else ""
+    reason = f"an index run stopped early{detail}; run `codegrasp index` to finish it"
+    return f"{reason}; the latest run log is at {log}" if log else reason
+
+
+INCOMPLETE = incomplete(None, None)
 
 
 def chunk_rules(conn: sqlite3.Connection) -> str:
@@ -83,16 +92,45 @@ def run(repo: str, rebuild: bool = False, progress: Callable[[str], None] | None
         except (embed.KeyRejected, embed.CallFailed, embed.TimedOut) as error:
             raise CodegraspError(f"the rebuild stopped before it deleted anything: {error.message}") from None
     store.ensure_folder(root)
-    with store.run_lock(root):
-        # List again under the lock: a run that held it first may have indexed new files.
-        paths = walk.list_files(root)
-        if rebuild:
-            store.delete_index(root)
-        conn = store.connect(root)
+    begun = datetime.now(UTC)  # names this run's log
+    # The log is made only under the lock, so a run that finds another run going makes none. Making it removes the
+    # oldest logs, so 10 stay.
+    with store.run_lock(root), store.new_log(root, begun) as (log_file, log_path):
+        command = f"codegrasp index{' --rebuild' if rebuild else ''} --repo {shlex.quote(str(root))}"
+        store.write_log(log_file, f"{begun.isoformat(timespec='seconds')} {command}\n")
+
+        def logged(line: str) -> None:
+            progress(line)
+            store.write_log(log_file, f"{_now()} {line}\n")
+
         try:
-            return _Run(conn, root, client, progress, started).run(paths)
-        finally:
-            conn.close()
+            # List again under the lock: a run that held it first may have indexed new files.
+            paths = walk.list_files(root)
+            if rebuild:
+                store.delete_index(root)
+            conn = store.connect(root)
+            try:
+                report = _Run(conn, root, client, logged, started).run(paths)
+            finally:
+                conn.close()
+        except CodegraspError as error:
+            ended = store.write_log(log_file, _ending(f"stopped with exit {error.exit_code}: {error.message}", error.report))
+            # The run did work, its log says how it ended, and the path still shows that log.
+            if error.report is not None and ended and store.names_log(log_file, log_path):
+                # Changed in place: a new error of the same type does not fit `KeyRejected`, which takes no exit code.
+                error.message = f"{error.message}; the log of this run is at {log_path}"
+                error.args = (error.message,)
+            raise
+        except BaseException as error:  # Ctrl-C or a bug: the type only, since the text could hold anything
+            store.write_log(log_file, _ending(f"stopped: {type(error).__name__}", None))
+            raise
+        store.write_log(log_file, _ending("finished", report))
+        return report
+
+
+def _ending(outcome: str, report: dict | None) -> str:
+    """How the run ended, then its report."""
+    return f"{_now()} {outcome}\n" + ("" if report is None else json.dumps(report, indent=2) + "\n")
 
 
 class _Run:
@@ -342,7 +380,8 @@ def _status(root: Path) -> dict:
             if store.lock_held(root):  # a run started after the first probe
                 result.update(state="indexing", reason=INDEXING)
             else:
-                result.update(state="incomplete", reason=incomplete(store.get_meta(conn, "stop_cause")))
+                log = store.latest_log(root)  # it only looks: status never writes a log
+                result.update(state="incomplete", reason=incomplete(store.get_meta(conn, "stop_cause"), log))
     except sqlite3.Error as error:
         problem = store.index_error(store.db_path(root), error)
         if not isinstance(problem, store.NeedsRebuild):

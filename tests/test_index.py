@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 
@@ -14,6 +15,11 @@ from conftest import FAKE_SECRET, SECRET_FILES, git
 def openrouter(fake_openrouter):
     """`index` needs the key, so every test here runs with the fake OpenRouter."""
     return fake_openrouter
+
+
+def log_note(repo) -> str:
+    """How the message of a run that stopped after it did work ends: it names the run's log, the newest one."""
+    return f"; the log of this run is at {store.latest_log(walk.repo_root(str(repo)))}"
 
 
 def run_cli(capsys, *args):
@@ -113,7 +119,9 @@ def test_secrets_appear_nowhere_in_the_index_or_the_report(capsys, sample_repo):
     assert FAKE_SECRET not in out
     for name in SECRET_FILES:
         assert name not in out  # the report counts; it lists no path
-    for path in (sample_repo / ".codegrasp").iterdir():
+    files = [path for path in (sample_repo / ".codegrasp").rglob("*") if path.is_file()]
+    assert any(path.parent.name == "logs" for path in files)  # the run log is read too
+    for path in files:
         assert FAKE_SECRET.encode() not in path.read_bytes(), path.name
 
 
@@ -141,7 +149,7 @@ def test_a_run_that_stops_early_exits_1_leaves_incomplete_and_resumes(capsys, sa
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
     assert code == 1
     reason = f"stopped after 1 of {changed} changed files: OSError: [Errno 28] No space left on device"
-    assert err.splitlines()[-1] == f"codegrasp: {reason}; run `codegrasp index` again to resume"
+    assert err.splitlines()[-1] == f"codegrasp: {reason}; run `codegrasp index` again to resume" + log_note(sample_repo)
     report = json.loads(out)
     assert report["stopped_early"] == reason
     assert report["files"]["new"] == 1
@@ -276,9 +284,7 @@ def test_a_second_run_is_refused_while_the_lock_is_held(capsys, sample_repo):
 
 def test_deleting_the_index_folder_rebuilds_from_scratch(capsys, sample_repo):
     first = index_json(capsys, sample_repo)
-    for path in sorted((sample_repo / ".codegrasp").iterdir()):
-        path.unlink()
-    (sample_repo / ".codegrasp").rmdir()
+    shutil.rmtree(sample_repo / ".codegrasp")
     again = index_json(capsys, sample_repo)
     assert again["files"]["new"] == first["files"]["new"]
     assert again["chunks"]["total"] == first["chunks"]["total"]
