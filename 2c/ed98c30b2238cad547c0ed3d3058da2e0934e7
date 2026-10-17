@@ -1,0 +1,37 @@
+docs/plans/INDEX-phase-1.md
+  s_4662e1bef09fe6::t_e8cfc107b13fda 143
+src/codegrasp/index.py
+  s_4662e1bef09fe6::t_e8cfc107b13fda 323,328
+docs/plans/2026-09-28-004-feat-f-17-exact-search-plan.md
+  s_4662e1bef09fe6::t_e8cfc107b13fda 94,110,163
+src/codegrasp/exact.py
+  s_4662e1bef09fe6::t_e8cfc107b13fda 23-25,56,66,71,76-79,94-95,98-99,156,197-201
+tests/test_cli.py
+  s_4662e1bef09fe6::t_e8cfc107b13fda 88
+src/codegrasp/server.py
+  s_4662e1bef09fe6::t_e8cfc107b13fda 131-135
+README.md
+  s_4662e1bef09fe6::t_e8cfc107b13fda 100,106-107,110,118,187
+tests/test_exact.py
+  s_4662e1bef09fe6::t_fde0bf8bbabbbe 425-426,430
+  s_4662e1bef09fe6::t_e8cfc107b13fda 48,63,75,126,132,138,144,157,168,173-187,190,198,205,221,242,258,268,278,288,298,305,311,318,324,333,351,397,413,434-441,480,496,504,510,527,532,580,588-589,606,645,679
+src/codegrasp/cli.py
+  s_4662e1bef09fe6::t_e8cfc107b13fda 64
+  s_4662e1bef09fe6::t_4eb2291ba11ed1 102-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2ced98c30b2238cad547c0ed3d3058da2e0934e7",
+  "prompts": {},
+  "sessions": {
+    "s_4662e1bef09fe6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f37d51b9-1b4d-4788-9138-94c6a52b4076",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
