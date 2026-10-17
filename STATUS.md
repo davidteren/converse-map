@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** The agent connection branch now has the run logs from `main`, and its tests pass (EP-05, F-11).
-**What you do next:** Try `codegrasp serve` in Claude Code and Grok, then merge pull request #24 (EP-05, F-11).
+**What we finished:** The agent connection, the local MCP server, is merged into `main` in pull request #24 (EP-05, F-11).
+**What you do next:** Build exact search with ripgrep, as a command and as a tool on the same server (F-17, EP-07).
 
 ## Board
 
@@ -41,6 +41,6 @@ This replaces the log file and its link rule in the 2026-09-30 decision on issue
 ## Open questions for David
 
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
-- Pull request #24: the plan asks for a recorded Claude Code and Grok client check in the README. Nobody has run it yet.
-- Pull request #24 now also refuses a first build that stopped early, and a server asks for a restart after an upgrade (issue #13). Say if either should change.
+- EP-05 (merged in pull request #24): the plan asks for a recorded Claude Code and Grok client check in the README. Nobody has run it or recorded it yet.
+- EP-05 (merged in pull request #24) also refuses a first build that stopped early, and a server asks for a restart after an upgrade (issue #13). Say if either should change.
 - Issue #12 is still a design call.
