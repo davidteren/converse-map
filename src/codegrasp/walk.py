@@ -217,6 +217,19 @@ def list_files(root: Path) -> list[str]:
     return [path for path in paths if os.path.lexists(root / path)]
 
 
+def excludes_file(root: Path) -> Path | None:
+    """The ignore file that git's core.excludesFile names for `root`, when it exists, or None.
+
+    git reads it through includes and the repo's own config. ripgrep looks only in the user's
+    own config file, so exact search passes it on.
+    """
+    result = _git(["config", "--path", "--get", "core.excludesFile"], root)
+    if result.returncode != 0:  # exit 1: not set
+        return None
+    path = root / os.fsdecode(result.stdout.rstrip(b"\n"))  # a relative path is relative to the repo
+    return path if path.is_file() else None
+
+
 def tracked_name(root: Path, folder: str) -> str | None:
     """The name under which git tracks `folder` itself or files in it, or None: the repo committed them.
 

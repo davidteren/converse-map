@@ -45,11 +45,6 @@ GLOB_ERROR = "rg: error parsing glob '!{bad': unclosed alternate group\n"
 READ_ERROR = "rg: secret.txt: Permission denied (os error 13)\n"
 
 
-@pytest.fixture
-def anyio_backend():
-    return "asyncio"
-
-
 def add(repo, files: dict) -> None:
     """Write files into the temporary repo. A bytes value is written as it is."""
     for path, content in files.items():
@@ -65,9 +60,9 @@ def find(repo, text, limit=exact.LIMIT) -> dict:
     return exact.search(str(repo), text, limit)
 
 
-def fake_rg(monkeypatch, tmp_path, out="", err="", code=0, sleep=0.0):
-    """A script named rg, first on the PATH. It logs whether it got the key, lists no files,
-    and for the search prints `out` and `err`, then exits `code`."""
+def fake_rg(monkeypatch, tmp_path, out="", err="", code=0, sleep=0.0, list_err="", list_code=0):
+    """A script named rg, first on the PATH. It logs whether it got the key. The file listing prints
+    `list_err` and exits `list_code`; the search prints `out` and `err`, then exits `code`."""
     folder = tmp_path / "fake-bin"
     folder.mkdir(exist_ok=True)
     script = folder / "rg"
@@ -77,10 +72,14 @@ def fake_rg(monkeypatch, tmp_path, out="", err="", code=0, sleep=0.0):
         f"with open({str(tmp_path / 'rg-env.log')!r}, 'a') as log:\n"
         "    log.write(os.environ.get('OPENROUTER_API_KEY', 'absent') + '\\n')\n"
         "if '--files' in sys.argv:\n"
-        "    sys.exit(0)\n"
+        f"    sys.stderr.write({list_err!r})\n"
+        f"    sys.exit({list_code})\n"
         f"time.sleep({sleep})\n"
         f"sys.stdout.write({out!r})\n"
         f"sys.stderr.write({err!r})\n"
+        "sys.stdout.flush()\n"
+        f"if {code} < 0:\n"
+        f"    os.kill(os.getpid(), {-code})  # killed by a signal\n"
         f"sys.exit({code})\n"
     )
     script.chmod(0o755)
@@ -102,6 +101,14 @@ def listed_by_ripgrep(root) -> set[str]:
     assert problem is None
     done = subprocess.run([*select, "--files"], cwd=root, stdin=subprocess.DEVNULL, capture_output=True, check=True)
     return {os.fsdecode(line) for line in done.stdout.splitlines()}
+
+
+def match_line(path: str, line: int = 1) -> str:
+    """One ripgrep JSON match line, for a fake ripgrep to print."""
+    message = json.loads(MATCH)
+    message["data"]["path"] = {"text": path}
+    message["data"]["line_number"] = line
+    return json.dumps(message) + "\n"
 
 
 def denied_path(pattern: str) -> str:
@@ -179,8 +186,10 @@ def test_bytes_that_are_not_utf8_become_replacement_characters(sample_repo):
 
 @needs_rg
 def test_secret_files_never_match(sample_repo):
-    add(sample_repo, {"sub/.env.local": f"TOKEN={FAKE_SECRET}\n"})
-    assert find(sample_repo, FAKE_SECRET)["hits"] == []
+    add(sample_repo, {"sub/.env.local": f"TOKEN={FAKE_SECRET}\n", "lib/control.rb": f"# {FAKE_SECRET}\n"})
+    result = find(sample_repo, FAKE_SECRET)
+    assert [hit["path"] for hit in result["hits"]] == ["lib/control.rb"]  # the search ran, and only this file is allowed
+    assert result["lenses"] == [{"name": "exact", "status": "answered"}]
 
 
 @needs_rg
@@ -192,17 +201,100 @@ def test_every_deny_pattern_keeps_its_files_out(sample_repo):
         files[path] = files[path.upper()] = f"deny-marker {pattern}\n"
         if pattern.startswith("**/") or "/" not in pattern.rstrip("/"):  # any depth
             files[f"nested/{path}"] = f"deny-marker {pattern}\n"
+    files["lib/control.rb"] = "deny-marker control\n"
     add(sample_repo, files)
-    assert find(sample_repo, "deny-marker", exact.MAX_LIMIT)["hits"] == []
+    result = find(sample_repo, "deny-marker", exact.MAX_LIMIT)
+    assert [hit["path"] for hit in result["hits"]] == ["lib/control.rb"]
+    assert result["lenses"] == [{"name": "exact", "status": "answered"}]
+    # The --iglob patterns alone keep these out: no path needed its own exclusion.
+    select, _ = exact._selection(shutil.which("rg"), walk.repo_root(sample_repo), time.monotonic() + 20)
+    assert [value for flag, value in zip(select, select[1:]) if flag == "--glob"] == ["!.git"]
     assert find(sample_repo, "cg-vendored-marker")["hits"] == []  # the fixture's root vendor/ file
+
+
+FOLDED = (  # ripgrep's --iglob does not fold a long s or a sharp s; the walk's casefold does
+    "config/\u017fecrets.yml",
+    ".htpa\u00dfwd",
+    ".\u00dfh/key\t",  # ripgrep trims whitespace from the end of a glob unless it is escaped
+    "dir [1] {a,b}/\u017fecrets.yml",
+    "!x/back\\slash *?/\u017fecrets.yml",
+)
 
 
 @needs_rg
 def test_names_that_fold_onto_a_deny_pattern_are_never_opened(sample_repo):
-    # ripgrep's --iglob does not fold a long s or a sharp s; the walk's casefold does.
-    add(sample_repo, {"config/\u017fecrets.yml": "fold-marker\n", ".htpa\u00dfwd": "fold-marker\n"})
-    assert find(sample_repo, "fold-marker")["hits"] == []
-    assert not {"config/\u017fecrets.yml", ".htpa\u00dfwd"} & listed_by_ripgrep(walk.repo_root(sample_repo))
+    add(sample_repo, {path: "fold-marker\n" for path in FOLDED})
+    for path in FOLDED:
+        (sample_repo / path).chmod(0)  # opening it would print a read error
+    try:
+        result = find(sample_repo, "fold-marker")
+        listed = listed_by_ripgrep(walk.repo_root(sample_repo))
+    finally:
+        for path in FOLDED:
+            (sample_repo / path).chmod(0o644)
+    assert result == {"hits": [], "lenses": [{"name": "exact", "status": "answered"}]}  # no read-error note
+    assert not set(FOLDED) & listed
+
+
+@needs_rg
+def test_a_bad_ignore_line_in_a_denied_folder_stays_out_of_the_result(sample_repo):
+    # ripgrep would warn about the bad line, and quote it, beside a read error that is real.
+    add(sample_repo, {".\u00dfh/.gitignore": "TOPSECRET{unclosed\n", "lib/locked.rb": "LOCKED_NEEDLE\n", "lib/a.rb": "LOCKED_NEEDLE\n"})
+    (sample_repo / "lib/locked.rb").chmod(0)
+    try:
+        result = find(sample_repo, "LOCKED_NEEDLE")
+    finally:
+        (sample_repo / "lib/locked.rb").chmod(0o644)
+    assert "TOPSECRET" not in json.dumps(result)
+    assert [hit["path"] for hit in result["hits"]] == ["lib/a.rb"]
+    if os.geteuid() != 0:  # root reads a file with no permissions
+        assert result["lenses"] == [
+            {"name": "exact", "status": "answered", "note": "could not read 1 file; first: lib/locked.rb: Permission denied"}
+        ]
+
+
+@needs_rg
+def test_files_that_git_s_excludes_file_ignores_never_match(tmp_path, sample_repo):
+    # Set in the repo's own config, which ripgrep does not read: git still ignores the folder.
+    excludes = tmp_path / "excludes"
+    excludes.write_text("private_dir/\n")
+    git(sample_repo, "config", "core.excludesFile", str(excludes))
+    add(sample_repo, {"private_dir/notes.rb": "EXCLUDED_NEEDLE\n", "lib/a.rb": "EXCLUDED_NEEDLE\n"})
+    assert "private_dir/notes.rb" not in walk.list_files(walk.repo_root(sample_repo))
+    assert [hit["path"] for hit in find(sample_repo, "EXCLUDED_NEEDLE")["hits"]] == ["lib/a.rb"]
+
+
+@needs_rg
+def test_a_git_file_is_not_searched(tmp_path):
+    # A worktree or a submodule has a `.git` file that names a local path. The deny list covers only a `.git/` folder.
+    repo = tmp_path / "work"
+    subprocess.run(["git", "init", "-q", f"--separate-git-dir={tmp_path / 'git-dir'}", str(repo)], check=True)
+    add(repo, {"lib/a.rb": "gitdir: control\n"})
+    assert (repo / ".git").is_file()
+    assert [hit["path"] for hit in find(repo, "gitdir:")["hits"]] == ["lib/a.rb"]
+
+
+@needs_rg
+def test_a_ripgrep_config_file_changes_nothing(monkeypatch, tmp_path, sample_repo):
+    config = tmp_path / "ripgreprc"
+    config.write_text("--ignore-case\n--follow\n")
+    monkeypatch.setenv("RIPGREP_CONFIG_PATH", str(config))
+    add(sample_repo, {"lib/rates.rb": RATES})
+    assert find(sample_repo, "rate_pattern")["hits"] == []
+    assert find(sample_repo, OUTSIDE_MARKER)["hits"] == []  # --follow would read the linked file outside the repo
+
+
+@needs_rg
+def test_a_carriage_return_is_not_part_of_the_snippet(sample_repo):
+    add(sample_repo, {"lib/crlf.rb": b"CRLF_NEEDLE here\r\nnext\r\n"})
+    assert [hit["snippet"] for hit in find(sample_repo, "CRLF_NEEDLE")["hits"]] == ["CRLF_NEEDLE here"]
+
+
+@needs_rg
+def test_the_snippet_window_counts_characters_not_bytes(sample_repo):
+    add(sample_repo, {"lib/mb.rb": "\u00e9" * 1000 + "MBNEEDLE" + "y" * 3000 + "\n"})
+    (hit,) = find(sample_repo, "MBNEEDLE")["hits"]
+    assert "MBNEEDLE" in hit["snippet"] and len(hit["snippet"]) <= exact.SNIPPET_CHARS
 
 
 @needs_rg
@@ -256,7 +348,38 @@ def test_ripgrep_never_receives_the_key(monkeypatch, tmp_path, sample_repo):
     monkeypatch.setenv("OPENROUTER_API_KEY", "sk-test-sentinel")
     fake_rg(monkeypatch, tmp_path, code=1)
     find(sample_repo, "x")
-    assert (tmp_path / "rg-env.log").read_text().splitlines() == ["absent", "absent"]  # the listing and the search
+    calls = (tmp_path / "rg-env.log").read_text().splitlines()
+    assert calls and set(calls) == {"absent"}
+
+
+def test_a_failed_file_listing_fails_the_lens_before_the_search(monkeypatch, tmp_path, sample_repo):
+    fake_rg(monkeypatch, tmp_path, out=MATCH + "\n", list_err=GLOB_ERROR, list_code=2)
+    assert find(sample_repo, "x") == {"hits": [], "lenses": [{"name": "exact", "status": "failed", "reason": GLOB_ERROR.strip()}]}
+    assert (tmp_path / "rg-env.log").read_text().splitlines() == ["absent"]  # only the listing ran
+
+
+def test_a_hit_in_a_denied_file_is_dropped_before_the_cut(monkeypatch, tmp_path, sample_repo):
+    out = match_line(".env") + match_line("config/\u017fecrets.yml") + match_line("lib/a.rb")
+    fake_rg(monkeypatch, tmp_path, out=out)
+    result = find(sample_repo, "x", 1)
+    assert [hit["path"] for hit in result["hits"]] == ["lib/a.rb"]
+    assert result["lenses"] == [{"name": "exact", "status": "answered"}]  # no limit note: the denied hits do not count
+
+
+def test_hits_are_sorted_by_path_then_line(monkeypatch, tmp_path, sample_repo):
+    fake_rg(monkeypatch, tmp_path, out=match_line("lib/b.rb", 2) + match_line("lib/b.rb", 1) + match_line("lib/a.rb", 5))
+    hits = find(sample_repo, "x")["hits"]
+    assert [(hit["path"], hit["start_line"]) for hit in hits] == [("lib/a.rb", 5), ("lib/b.rb", 1), ("lib/b.rb", 2)]
+
+
+def test_two_notes_join_and_count_every_unreadable_file(monkeypatch, tmp_path, sample_repo):
+    second = "rg: ./locked: Permission denied (os error 13)\n"  # a folder ripgrep could not read
+    fake_rg(monkeypatch, tmp_path, out=match_line("lib/a.rb", 1) + match_line("lib/a.rb", 2), err=READ_ERROR + second, code=2)
+    assert find(sample_repo, "x", 1)["lenses"] == [{
+        "name": "exact",
+        "status": "answered",
+        "note": "showing the first 1 matches; narrow the text or raise --limit; could not read 2 files; first: locked: Permission denied",
+    }]
 
 
 def test_a_glob_error_fails_the_lens(monkeypatch, tmp_path, sample_repo):
@@ -288,7 +411,7 @@ def test_a_slow_ripgrep_times_out(monkeypatch, tmp_path, sample_repo):
     result = find(sample_repo, "x")
     assert result == {
         "hits": [],
-        "lenses": [{"name": "exact", "status": "timeout", "reason": "ripgrep did not finish in 0.5 seconds"}],
+        "lenses": [{"name": "exact", "status": "timeout", "reason": "ripgrep did not finish in 0.5 seconds; narrow the text"}],
     }
 
 
@@ -297,6 +420,8 @@ def test_a_slow_ripgrep_times_out(monkeypatch, tmp_path, sample_repo):
     [
         ("not json\n", 0, "ripgrep printed output that is not its JSON lines"),
         ("", 3, "ripgrep exited with code 3"),
+        (MATCH + "\n", -9, "ripgrep exited with code -9"),  # killed: its output is not trusted, even when it parses
+        ('{"type": "match"}\n', 0, "ripgrep printed output that is not its JSON lines"),
     ],
 )
 def test_output_or_an_exit_code_that_ripgrep_does_not_give_fails_the_lens(
@@ -327,6 +452,7 @@ def test_without_ripgrep_the_lens_cannot_run(monkeypatch, tmp_path, sample_repo)
         ("a\nb", 20, "line break"),
         ("a\rb", 20, "line break"),
         ("a\0b", 20, "NUL byte"),
+        ("a\ud800b", 20, "not valid Unicode"),  # a lone surrogate, which an MCP client can send
         ("x", 0, "from 1 to 200, not 0"),
         ("x", 201, "from 1 to 200, not 201"),
     ],
@@ -413,6 +539,22 @@ def test_a_folder_outside_a_repo_exits_2(capsys, tmp_path):
 def test_bad_input_exits_2(capsys, sample_repo, args, words):
     code, out, err = run_cli(capsys, "exact", *args, "--repo", str(sample_repo))
     assert (code, out) == (2, "") and words in err
+
+
+def test_ripgrep_found_through_a_relative_path_entry_still_runs(monkeypatch, tmp_path, sample_repo):
+    script = fake_rg(monkeypatch, tmp_path, out=MATCH + "\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", f"fake-bin{os.pathsep}{os.environ['PATH']}")
+    command = exact.ripgrep_status()["command"]
+    assert os.path.isabs(command) and os.path.samefile(command, script)
+    assert [hit["path"] for hit in find(sample_repo, "x")["hits"]] == ["lib/a.rb"]  # run from inside the repo
+
+
+@needs_rg
+def test_text_after_a_double_dash_starts_with_a_dash(capsys, sample_repo):
+    add(sample_repo, {"lib/flags.rb": "run --flag-like now\n"})
+    code, out, err = run_cli(capsys, "exact", "--repo", str(sample_repo), "--", "--flag-like")
+    assert (code, out.splitlines()[0]) == (0, "lib/flags.rb:1")
 
 
 def test_status_names_ripgrep_and_never_runs_it(capsys, monkeypatch, tmp_path, sample_repo):

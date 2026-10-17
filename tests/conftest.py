@@ -65,6 +65,12 @@ def sample_repo(tmp_path) -> Path:
     return make_repo(tmp_path)
 
 
+@pytest.fixture
+def anyio_backend():
+    """The MCP tests run on asyncio."""
+    return "asyncio"
+
+
 @pytest.fixture(autouse=True)
 def no_key_no_network(monkeypatch):
     """Every test runs with no API key, no socket connects, and no name lookups."""

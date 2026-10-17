@@ -41,6 +41,6 @@ This replaces the log file and its link rule in the 2026-09-30 decision on issue
 ## Open questions for David
 
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
-- EP-05 (merged in pull request #24): the plan asks for a recorded Claude Code and Grok client check in the README. Nobody has run it or recorded it yet.
-- EP-05 (merged in pull request #24) also refuses a first build that stopped early, and a server asks for a restart after an upgrade (issue #13). Say if either should change.
+- EP-05 The agent connection (merged in pull request #24): the plan asks for a recorded Claude Code and Grok client check in the README. Nobody has run it or recorded it yet.
+- EP-05 The agent connection (merged in pull request #24) also refuses a first build that stopped early, and a server asks for a restart after an upgrade (issue #13). Say if either should change.
 - Issue #12 is still a design call.

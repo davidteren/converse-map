@@ -108,7 +108,7 @@ ripgrep outcomes map to lens status and exit code like this:
 | Exit 0 (matches) | `answered` | sorted, cut to `limit` | 0 | result |
 | Exit 1 (no match) | `answered` | empty | 0 | result |
 | Exit 2, and every stderr line is a per-file read error | `answered`, with the note "could not read N files; first: <path>: <error>" | the matches it printed, sorted and cut | 0 | result |
-| Exit 2 with any other error (for example a glob error) | `failed`, reason is the first stderr line that is not a read error | any matches it printed are kept | 1 | result with `isError` true |
+| Exit 2 with any other error (for example a glob error) | `failed`, reason is the first stderr line, in sorted order, that is not a read error | any matches it printed are kept | 1 | result with `isError` true |
 | Any other exit code, or output that is not ripgrep JSON | `failed`, reason says so | none | 1 | result with `isError` true |
 | Still running at the timeout | `timeout`, reason names the seconds | none | 1 | result with `isError` true |
 
@@ -268,7 +268,7 @@ The JSON lines that matter have `"type": "match"`. Each has `data.path.text`, `d
 ## Sources and Research
 
 - ripgrep 15.1.0 on this machine, checked in scratch git repos on 2026-09-28:
-  - `--hidden` alone searches `.git/config`, and `--glob '!.git/'` stops that.
+  - `--hidden` alone searches `.git/config`, and `--glob '!.git/'` stops that. The lens uses `!.git`, which also skips the `.git` file of a worktree or a submodule.
   - Exclusion globs follow gitignore rules. A pattern with a slash inside it is anchored (`!config/master.key` excludes only the root path). A bare folder name (`!node_modules/`, `!.bundle/`) excludes it at any depth. A leading slash anchors a folder to the root: `!/vendor/` excludes `vendor/lib/v.rb` and keeps `app/controllers/vendor/pay.rb`. The first scratch check used patterns close to EP-03's list; the implementation test runs EP-03's actual list.
   - A file whose first block holds a NUL is skipped as binary during a directory walk.
   - Exit 1 means no match.
@@ -276,6 +276,7 @@ The JSON lines that matter have `"type": "match"`. Each has `data.path.text`, `d
   - A `\n` in the pattern gives exit 2 with "the literal \"\\n\" is not allowed in a regex".
   - `-e` accepts text that starts with a dash.
   - With no path argument, ripgrep searches stdin when stdin is a pipe, such as the MCP server's protocol channel. So the lens runs ripgrep with stdin closed (found while building, 2026-10-17).
+  - `--no-ignore-messages` keeps ripgrep from printing a bad line of an ignore file, which can sit in a denied folder, as a warning that would fail the lens or reach its reason (found in review, 2026-10-17).
   - `--iglob` folds neither a long s (`ſecrets.yml`) nor a sharp s (`.htpaßwd`) onto the deny patterns, so the exact-path exclusions cover both (checked 2026-10-17).
   - `--no-config`, `--no-ignore-dot`, and `--no-ignore-parent` exist.
 - docs/PRD.md: F-6, F-17, the data table in section 5, and risk R8.

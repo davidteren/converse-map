@@ -26,11 +26,6 @@ from test_search import lens, small_repo
 HERE = Path(__file__).parent
 
 
-@pytest.fixture
-def anyio_backend():
-    return "asyncio"
-
-
 def tool_text(result) -> str:
     assert result.structured_content is None
     assert len(result.content) == 1

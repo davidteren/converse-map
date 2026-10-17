@@ -24,13 +24,20 @@ NO_RIPGREP = (
     "for example with `brew install ripgrep` or `apt-get install ripgrep`"
 )
 # ripgrep's line for a file or folder it could not read, such as "rg: a.rb: Permission denied (os error 13)".
-_READ_ERROR = re.compile(r"rg: (.+) \(os error \d+\)")
-_GLOB_SPECIAL = re.compile(r"([\\*?\[\]{}! ])")
+_READ_ERROR = re.compile(r"rg: (?:\./)?(.+) \(os error \d+\)")
+# In an exclusion glob, a glob character is escaped. Whitespace goes in a class, because ripgrep trims it from the end.
+_GLOB_SPECIAL = re.compile(r"[\\*?\[\]{}!]|\s")
+
+
+def _ripgrep() -> str | None:
+    """The absolute path of ripgrep on the PATH, or None. A relative PATH entry would not hold in the repo folder."""
+    command = shutil.which("rg")
+    return None if command is None else os.path.abspath(command)
 
 
 def ripgrep_status() -> dict:
     """The `exact` entry for `status`. It looks ripgrep up on the PATH and never runs it."""
-    command = shutil.which("rg")
+    command = _ripgrep()
     if command is None:
         return {"name": "exact", "available": False, "reason": NO_RIPGREP}
     return {"name": "exact", "available": True, "command": command}
@@ -44,10 +51,14 @@ def search(repo: str, text: str, limit: int = LIMIT) -> dict:
         raise CodegraspError("the text holds a line break; exact search matches within one line, so search for one line")
     if "\0" in text:
         raise CodegraspError("the text holds a NUL byte, which exact search cannot match")
+    try:
+        os.fsencode(text)
+    except UnicodeEncodeError:  # a lone surrogate, such as one an MCP client sent
+        raise CodegraspError("the text holds a character that is not valid Unicode, which exact search cannot match") from None
     if not 1 <= limit <= MAX_LIMIT:
         raise CodegraspError(f"--limit must be from 1 to {MAX_LIMIT}, not {limit}")
     root = walk.repo_root(repo)
-    command = shutil.which("rg")
+    command = _ripgrep()
     if command is None:
         raise CodegraspError(NO_RIPGREP)
     deadline = time.monotonic() + TIMEOUT
@@ -59,13 +70,17 @@ def search(repo: str, text: str, limit: int = LIMIT) -> dict:
         # repo makes this slow, stream the output and stop early.
         found = _run([*select, "--json", "--fixed-strings", "--max-count", str(limit + 1), "-e", text], root, deadline)
     except subprocess.TimeoutExpired:
-        return _result([], {"name": "exact", "status": "timeout", "reason": f"ripgrep did not finish in {TIMEOUT:g} seconds"})
+        reason = f"ripgrep did not finish in {TIMEOUT:g} seconds; narrow the text"
+        return _result([], {"name": "exact", "status": "timeout", "reason": reason})
+    problem = _problem(found)
+    if problem and found.returncode != 2:  # killed, or an exit code ripgrep does not give: its output is not trusted
+        return _result([], problem)
     try:
         hits = sorted(_hits(found.stdout), key=lambda hit: (hit["path"], hit["start_line"]))
     except (ValueError, LookupError, TypeError, AttributeError):  # not JSON, bad base64, or a missing field
         return _result([], _failed("ripgrep printed output that is not its JSON lines"))
-    hits = [hit for hit in hits if walk.deny_match(hit["path"]) is None]  # never trust a glob alone
-    problem = _problem(found)
+    denied = {path for path in {hit["path"] for hit in hits} if walk.deny_match(path)}  # never trust a glob alone
+    hits = [hit for hit in hits if hit["path"] not in denied]
     if problem:
         return _result(hits[:limit], problem)
     notes = []
@@ -84,9 +99,17 @@ def _selection(command: str, root: Path, deadline: float) -> tuple[list[str], di
     """The ripgrep arguments that pick the files to search, and the failed lens entry when listing them failed.
 
     They pick the files git lists: hidden files too, but no `.git` (the folder, or the file of a worktree), nothing on
-    the deny list, and no `.ignore`, `.rgignore`, or ignore file above the repo, which git does not read either.
+    the deny list, nothing git's excludes file ignores, and no `.ignore`, `.rgignore`, or ignore file above the repo,
+    which git does not read either.
+    `--no-ignore-messages` keeps a bad line in an ignore file, which can sit in a denied folder, out of every reason.
     """
-    select = [command, "--no-config", "--hidden", "--no-ignore-dot", "--no-ignore-parent", "--glob", "!.git"]
+    select = [
+        command, "--no-config", "--hidden", "--no-ignore-dot", "--no-ignore-parent", "--no-ignore-messages",
+        "--glob", "!.git",
+    ]
+    excludes = walk.excludes_file(root)
+    if excludes:
+        select += ["--ignore-file", str(excludes)]
     for pattern, _ in walk.DENY:
         select += ["--iglob", f"!{pattern}"]
     listed = _run([*select, "--files", "--null"], root, deadline)
@@ -95,10 +118,13 @@ def _selection(command: str, root: Path, deadline: float) -> tuple[list[str], di
         return select, problem
     # `--iglob` folds letter case less than the walk does (`.htpaßwd`, `ſecrets.yml`), so each listed path that the
     # deny list still covers gets its own exclusion, and ripgrep never opens it.
+    # NOTE: checks every listed path, about 8 seconds per 100,000 paths, inside the timeout. If a repo that large needs
+    # it, check only the paths that are not ASCII, where --iglob and casefold can differ.
     for raw in listed.stdout.split(b"\0"):
         path = os.fsdecode(raw)
         if raw and walk.deny_match(path):
-            select += ["--glob", "!/" + _GLOB_SPECIAL.sub(r"\\\1", path)]
+            literal = _GLOB_SPECIAL.sub(lambda char: f"[{char[0]}]" if char[0].isspace() else f"\\{char[0]}", path)
+            select += ["--glob", f"!/{literal}"]
     return select, None
 
 

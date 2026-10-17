@@ -104,7 +104,8 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
 
     @server.tool(
         description="Report the index state for this repo, including the embedding model and the time of the last index. "
-        "Its repo field names the repo this server serves. "
+        "Its repo field names the repo this server serves, and its lenses list says whether keyword, vector, "
+        "and exact search can be asked. "
         "A person runs a first build or a rebuild in a terminal; an agent reports the reason. "
         "It never changes the index and calls no network.",
         annotations=_READ_ONLY,
@@ -118,6 +119,7 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
         "The vector lens sends the question, and only the question, to OpenRouter, and needs OPENROUTER_API_KEY. "
         "Without the key, or when the vector length does not match the index, keyword hits still come back. "
         "When no lens answers, the result is an error that still holds the JSON with each lens reason. "
+        "Without an index, the exact tool still finds a literal string. "
         f"The limit defaults to {search_core.LIMIT} and allows 1 to {search_core.MAX_LIMIT}.",
         annotations=_SEARCH,
     )
