@@ -400,7 +400,12 @@ async def test_an_index_that_stops_early_says_how_far_it_got_and_that_it_resumes
     fake_openrouter.requests.clear()
     message = command_message(capsys, "index", "--repo", str(twin), code=1)
     assert result.is_error is True
-    assert tool_message(result, "index") == message
+    # Each run names its own log, under its own repo and start time, so compare the rest word for word.
+    tool, tool_log = tool_message(result, "index").split("; the log of this run is at ")
+    message, command_log = message.split("; the log of this run is at ")
+    assert tool == message
+    assert Path(tool_log).parent == repo / ".codegrasp/logs" and Path(tool_log).is_file()
+    assert Path(command_log).parent == twin / ".codegrasp/logs" and Path(command_log).is_file()
     assert "stopped after 1 of 2 changed files" in message and "again to resume" in message
     fake_openrouter.every = None  # a refresh that stopped is not a first build: the tool finishes it
     async with Client(build_server(str(repo))) as client:
@@ -541,6 +546,8 @@ async def test_the_index_tool_refuses_under_the_lock_when_no_run_finished(capsys
         result = await client.call_tool("index", {})
     assert tool_message(result, "index") == index.UNFINISHED
     assert fake_openrouter.requests == []
+    newest = max((sample_repo / ".codegrasp/logs").glob("*.log"))  # names sort in run order
+    assert f"stopped with exit 2: {index.UNFINISHED}" in newest.read_text()  # a refusal under the lock logs (issue #22)
 
 
 @pytest.mark.anyio

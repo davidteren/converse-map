@@ -194,9 +194,9 @@ def test_after_a_run_that_stopped_early_each_answered_lens_says_so(capsys, index
         conn.execute("UPDATE meta SET value = 'running' WHERE key = 'run_state'")
     result = search_json(capsys, indexed, "where is the invoice total")
     assert lens(result, "keyword")["note"] == (
-        "left out the question words: where, is, the; the last index run stopped early; results may miss files"
+        "left out the question words: where, is, the; an index run stopped early; results may miss files"
     )
-    assert lens(result, "vector")["note"] == "the last index run stopped early; results may miss files"
+    assert lens(result, "vector")["note"] == "an index run stopped early; results may miss files"
 
 
 def test_search_never_changes_the_index(capsys, indexed):
@@ -206,8 +206,8 @@ def test_search_never_changes_the_index(capsys, indexed):
         # A read may add SQLite's -shm file (shared memory) and an empty -wal file. A write in
         # WAL mode would land in the -wal file, so a -wal file that holds anything counts.
         return {
-            path.name: hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in folder.iterdir()
+            str(path.relative_to(folder)): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in folder.rglob("*")  # the run logs in `logs/` too
             if path.is_file() and not path.name.endswith("-shm") and not (path.name.endswith("-wal") and not path.stat().st_size)
         }
 
