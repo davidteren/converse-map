@@ -288,7 +288,7 @@ def test_files_that_git_s_excludes_file_ignores_never_match(tmp_path, sample_rep
 
 
 @needs_rg
-def test_the_repo_s_excludes_file_replaces_the_global_one(monkeypatch, tmp_path, sample_repo):
+def test_the_repo_s_excludes_file_replaces_the_global_one(tmp_path, sample_repo):
     # git reads only the excludes file the repo's config names; ripgrep on its own would read the global one too.
     home = fake_home()
     (home / "global-excludes").write_text("*.local.rb\n")
@@ -307,7 +307,7 @@ def fake_home() -> Path:
 
 
 @needs_rg
-def test_git_s_default_global_ignore_file_applies(monkeypatch, tmp_path, sample_repo):
+def test_git_s_default_global_ignore_file_applies(sample_repo):
     home = fake_home()  # no core.excludesFile anywhere
     (home / ".config/git").mkdir(parents=True)
     (home / ".config/git/ignore").write_text("*.xdg.rb\n")

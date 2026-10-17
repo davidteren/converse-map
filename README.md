@@ -93,7 +93,7 @@ It searches the whole repo as git lists it, hidden files included. It reads the 
 - the files on the deny list in "What CodeGrasp never reads", which covers `.git/` and `.codegrasp/`;
 - gitignored files;
 - symlinks;
-- binary files. ripgrep skips a file with a NUL byte in the first block it reads, and it stops reading a file at a later NUL byte.
+- binary files. ripgrep skips a file with a NUL byte in the first block it reads, and it stops reading a file at a later NUL byte. A file that starts with a UTF-16 byte-order mark is the exception: ripgrep converts it and searches it, though the index skips it as binary.
 
 The deny list keeps secrets out, not binary detection. ripgrep never opens a denied file, and CodeGrasp drops a hit in a denied file as well.
 
