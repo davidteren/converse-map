@@ -222,6 +222,7 @@ This is not a Rails app. It does not own an application database.
 1. **Phase 1.** Meaning search, exact search, and symbol lookup, on one machine.
 2. **Phase 2.** Lint, tests, and Mutineer, plus a finding stored against a file.
 3. **Phase 3.** A shared index that updates when a branch is merged, and the same gate in GitHub.
+4. **Phase 4 (proposed).** Review-tool value, a shift-left retrospective, and production feedback from APM and exception trackers.
 
 ## What you do next
 

@@ -222,6 +222,87 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 ---
 
+## EP-09. Review tool value (Phase 4, proposed)
+
+**What.** Count what each review tool posts on a pull request, classify it, and report its value and its noise.
+
+**Why.** Several review tools run on the same work. Keeping, tuning, or dropping one needs numbers, not a one-off audit.
+
+**How.** Read review comments from GitHub, read-only. Store one row per finding. Classify severity, category, and outcome. Report per tool and per pair of tools.
+
+**Features.** F-22, F-23, F-24
+
+**Stories.**
+
+| Size | Story |
+|---|---|
+| M | Collect findings from cubic, Qodo, Devin, and Copilot for a range, from recorded responses in tests. |
+| M | Map each tool's severity label, then a rubric, and parse outcomes from replies. |
+| S | Check cited fix commits against the pull request. |
+| M | Report per tool, and compare two tools on the pull requests where both ran. |
+
+**Depends on.** F-20, for the finding store.
+
+**Done when.** A fixture range gives the expected rows, classes, and report numbers, with no network.
+
+**Out of scope.** A dashboard. Deciding which tool to drop.
+
+---
+
+## EP-10. Shift-left retrospective (Phase 4, proposed)
+
+**What.** Say which earlier harness stage could have caught each finding, and suggest the change.
+
+**Why.** The PRD's shift-left aim needs a list of which repeat findings are rules the harness should hold.
+
+**How.** Map a category to a candidate stage. Use CodeGrasp's own search to check whether the repo already covers it. Print a suggestion with evidence.
+
+**Features.** F-25, F-26
+
+**Stories.**
+
+| Size | Story |
+|---|---|
+| M | Assign a stage to each finding, and mark the classes already covered, with the covering file. |
+| S | Report counts by class and stage, including "covered but still caught". |
+| M | Print a suggested change, with evidence, for each uncovered class. Write nothing in the target repo. |
+
+**Depends on.** EP-09. Phase 1 search (F-10, F-17).
+
+**Done when.** A fixture repo with one covered rule and one gap gives one note and one suggestion, and git status stays clean.
+
+**Out of scope.** Editing a skill or an instruction file.
+
+---
+
+## EP-11. Production feedback (Phase 4, proposed)
+
+**What.** Pull errors and performance incidents from APM and exception trackers, link each to the change that likely caused it, and measure what an earlier stage could have caught.
+
+**Why.** Incidents are the misses that got past every review. They are the real test of shift-left.
+
+**How.** One adapter interface. AppSignal first, then Sentry and Honeybadger. Link an incident by revision and stack frame to a commit and a pull request. Report by stage.
+
+**Features.** F-27, F-28, F-29
+
+**Stories.**
+
+| Size | Story |
+|---|---|
+| M | Define the adapter interface and the record, with contract tests and a fake adapter. |
+| M | Build the AppSignal adapter on recorded responses. |
+| M | Build the Sentry and Honeybadger adapters on the same contract tests. |
+| M | Link an incident to a commit and a pull request, or say `unknown`. |
+| S | Report production shift-left by stage, with reverts and incidents as the guardrail. |
+
+**Depends on.** EP-09 for the review side. EP-10 for the stage table.
+
+**Done when.** A fixture incident links to a known bad commit, and the report counts it under the right stage.
+
+**Out of scope.** Alerting, paging, a listening webhook service, and writing back to a tracker.
+
+---
+
 ## Coverage
 
 Every feature has one primary epic.
@@ -249,3 +330,11 @@ Every feature has one primary epic.
 | F-19 Shared index | EP-08 |
 | F-20 Findings tied to a file | EP-02 |
 | F-21 The Augment comparison | EP-04 |
+| F-22 Review findings collected (proposed) | EP-09 |
+| F-23 Finding classification (proposed) | EP-09 |
+| F-24 Review tool report (proposed) | EP-09 |
+| F-25 Shift-left retrospective (proposed) | EP-10 |
+| F-26 Harness change suggestions (proposed) | EP-10 |
+| F-27 Incident source adapters (proposed) | EP-11 |
+| F-28 Incident linked to a change (proposed) | EP-11 |
+| F-29 Production shift-left measure (proposed) | EP-11 |

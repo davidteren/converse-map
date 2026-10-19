@@ -10,9 +10,9 @@ Use only these ids. They live in `docs/PRD.md`, `docs/EPICS.md`, and `docs/ROADM
 
 | Id | Meaning |
 |---|---|
-| F-1 to F-21 | Features in the product requirements. F-21 is the Augment comparison. |
-| EP-01 to EP-08 | Epics |
-| Phase 1, Phase 2, Phase 3 | Build order in the roadmap |
+| F-1 to F-29 | Features in the product requirements. F-21 is the Augment comparison. F-22 to F-29 are proposed for Phase 4. |
+| EP-01 to EP-11 | Epics. EP-09 to EP-11 are proposed for Phase 4. |
+| Phase 1, Phase 2, Phase 3, Phase 4 | Build order in the roadmap. Phase 4 is a proposal. |
 
 The Phase 1 plans use these ids. Their worklist, in build order, is `docs/plans/INDEX-phase-1.md`.
 
@@ -37,6 +37,10 @@ These replace the 2026-09-29 decisions on issues #18 and #20.
 This replaces the log file and its link rule in the 2026-09-30 decision on issue #20.
 
 - Issue #22: each `codegrasp index` run that takes the run lock writes its own log. This includes a run refused after the lock. The path is `.codegrasp/logs/<UTC start time>.log`. When that name is not later than the newest log's name, the log takes one second after it. So names sort in run order. A new log removes the oldest, so the newest 10 stay. A stop message names that run's own log. A retry cannot remove it: it goes only when 10 newer logs exist. A stopped log describes only its own run. When the index is `incomplete`, `status` names the latest log, the newest one that is a file. A run refused before the lock still writes no log: no key, a failed `--rebuild` key check, or another run going. Issue #25 (tokens, cost, and commit for each run and search) is separate.
+
+## Decisions on 2026-10-19
+
+- Review-tool value, shift-left retrospective, and production feedback become new epics in this repo, not a sibling tool: EP-09, EP-10, and EP-11, features F-22 to F-29, in a proposed Phase 4. Issue #25 is related, and its scope does not change.
 
 ## Open questions for David
 

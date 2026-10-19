@@ -48,12 +48,26 @@ Build EP-06 and EP-08.
 
 ---
 
+## Phase 4. Review and production feedback (proposal)
+
+**About three weekends. Proposed on 2026-10-19.**
+
+Build EP-09, EP-10, and EP-11.
+
+Needs a GitHub token in the environment for review comments, and a tracker key for each incident adapter. The default test suite uses recorded responses and needs neither.
+
+**Why this is fourth.** Phases 1 to 3 give the agent the repo and a gate. This phase measures what still got through, at review and in production, and points each miss at the stage that should have caught it. Starting it early would build past the current phase (AGENTS.md rule 1).
+
+**Exit.** You can report each review tool's findings, outcomes, and noise for a range. You can see which repeat findings an earlier stage could have caught, with a suggested change. You can link a production incident to the change that let it through, or see `unknown`.
+
+---
+
 ## Not in these phases
 
 - Editing the skills of a lifecycle. Compound Engineering and spec-driven development are two examples. Other agentic lifecycles count too. Those skills stay outside this repo. They may read findings stored against a file (F-20 in docs/PRD.md).
 - The agent's internal harness. A model update can change its reasoning, its built-in skills, and its workflows. This repo does not pin that behaviour.
-- Accounts, billing, or a public server.
-- Documents outside the target repo, until the PRD gives that lens a feature id. The destination can use a ticket or a requirements file when a person provides it.
+- Accounts, billing, a public server, or a dashboard.
+- Documents outside the target repo in Phases 1 to 3. The destination can use a ticket or a requirements file when a person provides it. Phase 4 (proposed) reads only two outside sources, read-only: review comments on GitHub (F-22) and APM or exception tracker incidents (F-27).
 - Embedding IntelliJ. Symbol lookup is a language server only, until the PRD gives IDE-grade facts a feature id. The destination still wants those facts.
 - Copying Mutineer into this repo.
 - Reviving the 2025 local Qodo model.
