@@ -4,4 +4,5 @@ version: 1
 reviews:
   # Automatic AI reviews are off to save the shared review quota.
   # Ask for one on a PR with: @cubic-dev-ai review
+  # Later, "@cubic-dev-ai incremental review" covers only the new commits.
   enabled: false

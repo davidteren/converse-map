@@ -49,7 +49,7 @@ Before `gh pr create`, on the exact commit that will be the pull request head:
 
 Fix findings between steps. A later commit voids the gate. Run it again.
 
-After the pull request is open: wait for CI and review bots, reply on every thread, and do not merge unless David asks. A fix reply names the commit. A deferral names a GitHub issue. Do not resolve a thread before the reply exists.
+After the pull request is open: wait for CI and review bots, reply on every thread, and do not merge unless David asks. cubic does not review this repo on its own (see `cubic.yaml`), so do not wait for it. Ask with `@cubic-dev-ai review` only when a cloud review is needed. A fix reply names the commit. A deferral names a GitHub issue. Do not resolve a thread before the reply exists.
 
 GitHub comments start with `**Grok:**` or the name of the agent that wrote them.
 
