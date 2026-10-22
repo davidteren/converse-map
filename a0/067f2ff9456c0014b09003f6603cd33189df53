@@ -1,0 +1,19 @@
+AGENTS.md
+  s_bb728227ba1107::t_0c8db02e236288 52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a0067f2ff9456c0014b09003f6603cd33189df53",
+  "prompts": {},
+  "sessions": {
+    "s_bb728227ba1107": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "426df8b0-e4a9-428e-9e4a-ef119955aad9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
