@@ -1,0 +1,19 @@
+docs/research/2026-10-22-embedding-models-coir.md
+  s_13a90a0f91f4a7::t_bdfef00229c108 1-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dbe1faa06e3a943de12c532378339fec348b84e8",
+  "prompts": {},
+  "sessions": {
+    "s_13a90a0f91f4a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "47d511fb-9f5e-4918-b850-5d91467607f0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
