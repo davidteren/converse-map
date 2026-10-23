@@ -22,6 +22,8 @@ Substitute the absolute path of that checkout everywhere `{{TARGET_REPO}}` appea
 
 CodeGrasp does not claim Rails route or callback facts that only RubyMine can see (F-18). A language server is thinner than RubyMine (risk R6). Syntax chunks miss callbacks and `send` (risk R2). Say so when a result pretends otherwise.
 
+SonarLint is an optional hygiene track in [matrix.md](matrix.md), beside the seven navigation configs, not a fourth way to find a symbol. Cost and self-host notes stay on the research board. They do not belong here, and they do not block the twelve navigation scenarios.
+
 ## Configs
 
 Seven configs. The matrix is [matrix.md](matrix.md). Slugs are the filename token.

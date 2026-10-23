@@ -17,3 +17,15 @@ Claude Code's own Grep, Glob, and Bash stay off for every row, including baselin
 | `all` | All three | Only to see whether the third source changes the answer | Nothing the better pair missed, until a result says otherwise | More tools, more tokens, and the heavier setup. Prefer this row only when a pair ties on a gold the third source could break |
 
 `rename_refactoring` stays disabled in every JetBrains row. The rename scenario asks for a list. It does not ask for an edit.
+
+## Optional hygiene track
+
+Static analysis only. Not code navigation, and not a replacement for RubyMine MCP, Ruby LSP, or CodeGrasp. Sonar does not resolve symbols. Any row here can sit beside any of the seven nav configs. None of them is a filename token, and none of them blocks or changes the twelve scenarios. No Sonar scenario is written yet.
+
+When a scenario is written later, leave room for sonar-ruby and for SonarJS / TypeScript, including whether analysis flags Stimulus (Hotwire) controllers and `data-*` wiring in a Rails app or stays silent on them.
+
+| Row | What is on | When to note it | What it is for |
+|---|---|---|---|
+| SonarLint connected | SonarLint talking to a SonarQube server | The server is already up, and you want its issues while a nav config runs | Issues already computed for the project. A file and a rule. Not a definition, a caller, or a route |
+| SonarLint standalone | SonarLint with no server | You want a local issue list and you are not standing up SonarQube | Whatever the local analyzer reports. Still an issue list, not navigation |
+| None | No SonarLint and no SonarQube | The twelve nav scenarios as they are | The default. Run the nav matrix with nothing from this track |
