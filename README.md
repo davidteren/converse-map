@@ -97,6 +97,14 @@ Grok:
 grok mcp add codegrasp codegrasp -- serve
 ```
 
+Codex:
+
+```sh
+codex mcp add codegrasp -- codegrasp serve
+```
+
+That command registers the server only. It does not forward `OPENROUTER_API_KEY`. The Codex subsection below does.
+
 Do not pass the key with `--env` or `-e`. The client would store it in plain text. Do not use project scope. Project scope writes a file into the repo.
 
 If a client starts the server outside the project, register that repo on its own. For Claude Code, run this inside the repo. Local scope lives in `~/.claude.json`, not in the repo.
@@ -111,6 +119,30 @@ For Grok, add one user-scope entry for that repo. Grok keeps one entry per name.
 grok mcp add codegrasp codegrasp -- serve --repo "$PWD"
 ```
 
+### Codex
+
+Codex keeps MCP servers in `~/.codex/config.toml`, at user level, outside the repo. Do not add a `.codex/config.toml` in the repo.
+
+The `codex mcp add` command above is enough when Codex starts inside the repo. When Codex starts outside the repo, register that repo on its own. Codex keeps one entry per name. A second repo needs its own name, or the command that passes no `--repo`, while Codex is inside that repo.
+
+```sh
+codex mcp add codegrasp -- codegrasp serve --repo "$PWD"
+```
+
+`codex mcp add` writes the command only. Codex starts the server with a few variables, such as `PATH` and `HOME`, and it does not copy the rest of the environment. Add the key's name on that server's entry, and set the tool timeout in the note below. You can write the whole entry and skip the command. When Codex starts inside the repo, `args` is `["serve"]`.
+
+```toml
+[mcp_servers.codegrasp]
+command = "codegrasp"   # or the absolute path, e.g. ~/.local/bin/codegrasp, if Codex's PATH lacks it
+args = ["serve", "--repo", "/path/to/repo"]
+env_vars = ["OPENROUTER_API_KEY"]
+tool_timeout_sec = 6000
+```
+
+`env_vars` forwards `OPENROUTER_API_KEY` from the environment that launches Codex. The key stays in that environment. Do not pass the key with `codex mcp add --env`. Do not put the key in an `env = { ... }` table. Codex would store the value in plain text.
+
+In Codex, run `/mcp` to confirm the server connected. Then ask it to call `status`.
+
 5. Ask the agent to call `status`. Check the served repo, the model name, and the `keyword` and `vector` entries before you rely on the connection.
 
 A long refresh can outlast the client's wait. Call `status` after the client stops waiting. While a run still holds the lock, status says `indexing`.
@@ -118,6 +150,8 @@ A long refresh can outlast the client's wait. Call `status` after the client sto
 Claude Code aborts a stdio tool that sends no progress for 30 minutes. That window is `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`, in milliseconds. Set it to `0` to turn the check off. `MCP_TOOL_TIMEOUT` is a separate limit. Its default is about 28 hours, so raising it does not change the idle window. A per-server `timeout`, in milliseconds, is a hard cap on one call. On Claude Code 2.1.203 or later, a value of at least 1000 also keeps the idle check from ending the call sooner than that cap. This server sends no progress.
 
 Grok's `tool_timeout_sec` for that server defaults to 6000 seconds. Set it on the server entry in `~/.grok/config.toml`.
+
+Codex's `tool_timeout_sec` for that server defaults to 60 seconds. `codex mcp add` leaves that default. Set it to 6000 on the server entry in `~/.codex/config.toml`. A long index call needs the longer window.
 
 After you upgrade CodeGrasp, or change the checkout you installed it from (a pull, a branch switch, or an edit under `src/codegrasp/`), restart the client. Until then, every tool returns an error that asks for the restart, because the running server still holds the old code.
 
