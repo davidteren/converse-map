@@ -1,0 +1,19 @@
+src/codegrasp/server.py
+  s_4662e1bef09fe6::t_37ec4205c376b3 123-126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "13fd636e5ac9acb00bcc45f518df1991ad76e62e",
+  "prompts": {},
+  "sessions": {
+    "s_4662e1bef09fe6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f37d51b9-1b4d-4788-9138-94c6a52b4076",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
