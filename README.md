@@ -151,7 +151,7 @@ Claude Code aborts a stdio tool that sends no progress for 30 minutes. That wind
 
 Grok's `tool_timeout_sec` for that server defaults to 6000 seconds. Set it on the server entry in `~/.grok/config.toml`.
 
-Codex's `tool_timeout_sec` for that server defaults to 60 seconds. `codex mcp add` leaves that default. Set it to 6000 on the server entry in `~/.codex/config.toml`. A long index call needs the longer window.
+The Codex docs set `tool_timeout_sec` for that server to 60 seconds by default. `codex mcp add` leaves the default. Set it to 6000 on the server entry in `~/.codex/config.toml`. A long index call needs the longer window.
 
 After you upgrade CodeGrasp, or change the checkout you installed it from (a pull, a branch switch, or an edit under `src/codegrasp/`), restart the client. Until then, every tool returns an error that asks for the restart, because the running server still holds the old code.
 
