@@ -123,17 +123,17 @@ grok mcp add codegrasp codegrasp -- serve --repo "$PWD"
 
 Codex keeps MCP servers in `~/.codex/config.toml`, at user level, outside the repo. Do not add a `.codex/config.toml` in the repo.
 
-The `codex mcp add` command above is enough when Codex starts inside the repo. When Codex starts outside the repo, register that repo on its own. Codex keeps one entry per name. A second repo needs its own name, or the command that passes no `--repo`, while Codex is inside that repo.
+When Codex starts inside the repo, use the `codex mcp add` command above, with no `--repo`. When Codex starts outside the repo, register that repo on its own. Codex keeps one entry per name. A second repo needs its own name, or the command that passes no `--repo`, while Codex is inside that repo. Run the command before you edit the file. A later `codex mcp add` for the same name replaces the whole entry.
 
 ```sh
 codex mcp add codegrasp -- codegrasp serve --repo "$PWD"
 ```
 
-`codex mcp add` writes the command only. Codex starts the server with a few variables, such as `PATH` and `HOME`, and it does not copy the rest of the environment. Add the key's name on that server's entry, and set the tool timeout in the note below. You can write the whole entry and skip the command. When Codex starts inside the repo, `args` is `["serve"]`.
+`codex mcp add` writes the command only. Codex starts the server with a few variables, such as `PATH` and `HOME`, and it does not copy the rest of the environment. Add the key's name on that server's entry, and set the tool timeout in the note below. You can write the whole entry and skip the command. When Codex starts inside the repo, `args` is `["serve"]`. Codex does not expand `~` in `command`. If `codegrasp` is not on the `PATH` Codex forwards, use the full path.
 
 ```toml
 [mcp_servers.codegrasp]
-command = "codegrasp"   # or the absolute path, e.g. ~/.local/bin/codegrasp, if Codex's PATH lacks it
+command = "codegrasp"   # or the full path, for example /home/you/.local/bin/codegrasp, if Codex's PATH lacks it
 args = ["serve", "--repo", "/path/to/repo"]
 env_vars = ["OPENROUTER_API_KEY"]
 tool_timeout_sec = 6000
