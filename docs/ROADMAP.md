@@ -61,6 +61,12 @@ Build EP-06 and EP-08.
 
 ---
 
+## Harness comparison
+
+`evals/` compares RubyMine's MCP, Ruby LSP, and CodeGrasp on the same Rails questions, alone and combined. David uses that record to choose the code-intel stack for the harness. It is not a phase, and it does not add a feature.
+
+---
+
 ## Revisit when
 
 | Trigger | Look again at |
