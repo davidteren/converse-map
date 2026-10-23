@@ -249,6 +249,11 @@ async def test_the_tool_list_states_what_each_tool_does(sample_repo):
     assert "repo" not in search_tool.input_schema["properties"]
     assert "defaults to 8" in search_tool.description and "1 to 50" in search_tool.description
     assert "OpenRouter" in search_tool.description and "keyword hits still come back" in search_tool.description
+    assert (
+        "Prefer one focused question that names the behavior you need. "
+        "If the first hits miss, ask at most one tighter follow-up, then fall back to grep or reading files. "
+        "Do not skip `search` for a blind multi-grep thrash on “where is this handled” questions."
+    ) in search_tool.description
     assert "needs a rebuild" in index_tool.description and "indexing" in index_tool.description
     assert "stopped early" in index_tool.description
     assert index_tool.annotations.read_only_hint is False

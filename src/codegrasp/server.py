@@ -112,7 +112,10 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
         "The vector lens sends the question, and only the question, to OpenRouter, and needs OPENROUTER_API_KEY. "
         "Without the key, or when the vector length does not match the index, keyword hits still come back. "
         "When no lens answers, the result is an error that still holds the JSON with each lens reason. "
-        f"The limit defaults to {search_core.LIMIT} and allows 1 to {search_core.MAX_LIMIT}.",
+        f"The limit defaults to {search_core.LIMIT} and allows 1 to {search_core.MAX_LIMIT}. "
+        "Prefer one focused question that names the behavior you need. "
+        "If the first hits miss, ask at most one tighter follow-up, then fall back to grep or reading files. "
+        "Do not skip `search` for a blind multi-grep thrash on “where is this handled” questions.",
         annotations=_SEARCH,
     )
     def search(question: str, limit: int = search_core.LIMIT) -> CallToolResult:
