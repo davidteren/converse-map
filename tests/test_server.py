@@ -557,6 +557,58 @@ async def test_the_index_tool_refuses_a_second_rebuild_of_a_stopped_first_build(
 
 
 @pytest.mark.anyio
+async def test_a_rejected_key_during_index_does_not_say_only_to_resume(sample_repo, fake_openrouter):
+    fake_openrouter.every = failing(lambda: http_error(401, "User not found"))
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("index", {})
+    payload = tool_payload(result)
+    assert result.is_error is True
+    assert "HTTP 401" in payload["message"]
+    assert payload["next"] == server.NEXT_KEY
+
+
+@pytest.mark.anyio
+async def test_an_account_with_no_credits_is_not_told_to_resume(sample_repo, fake_openrouter):
+    fake_openrouter.every = failing(lambda: http_error(402, "Insufficient credits"))
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("index", {})
+    payload = tool_payload(result)
+    assert result.is_error is True
+    assert payload["next"] == server.NEXT_CREDITS
+
+
+@pytest.mark.anyio
+async def test_search_while_a_first_build_runs_says_to_search_again(sample_repo, monkeypatch):
+    monkeypatch.delenv(embed.KEY, raising=False)
+    store.ensure_folder(sample_repo)
+    with store.run_lock(sample_repo):
+        async with Client(build_server(str(sample_repo))) as client:
+            result = await client.call_tool("search", {"question": "invoice"})
+    assert result.is_error is True
+    assert tool_message(result, "search") == index.INDEXING
+    assert tool_payload(result)["next"] == server.NEXT_SEARCH_LATER
+
+
+@pytest.mark.anyio
+async def test_a_stale_status_cannot_rebuild_over_paid_chunks(capsys, sample_repo, fake_openrouter, monkeypatch):
+    index_json(capsys, sample_repo)
+    with db(sample_repo) as conn:
+        conn.execute("DELETE FROM meta WHERE key = 'last_indexed_at'")
+    missing = {
+        "state": "missing",
+        "reason": index.MISSING,
+        "last_indexed_at": None,
+    }
+    monkeypatch.setattr(index, "status", lambda _repo: missing)
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("index", {"rebuild": True, "confirm": server.CONFIRM})
+    assert tool_payload(result)["next"] == server.NEXT_RESUME_NOT_REBUILD
+    with db(sample_repo) as conn:
+        assert store.get_meta(conn, "model") == embed.MODEL
+        assert store.chunk_count(conn) > 0
+
+
+@pytest.mark.anyio
 async def test_the_index_tool_says_wait_while_a_first_build_runs(sample_repo, fake_openrouter, monkeypatch):
     monkeypatch.delenv(embed.KEY)  # the wait comes before the key check
     store.ensure_folder(sample_repo)

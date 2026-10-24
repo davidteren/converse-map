@@ -725,6 +725,19 @@ def test_with_no_index_the_model_fields_are_null_and_no_lens_can_be_asked(capsys
     assert all(lens["reason"] == index.MISSING for lens in report["lenses"])
 
 
+def test_rough_size_does_not_follow_a_symlink(sample_repo, tmp_path):
+    before = index.rough_size(str(sample_repo))
+    outside = tmp_path / "outside.txt"
+    outside.write_bytes(b"x" * 5000)
+    link = sample_repo / "docs" / "linked.md"
+    link.symlink_to(outside)
+    git(sample_repo, "add", "docs/linked.md")
+    after = index.rough_size(str(sample_repo))
+    assert after["files"] == before["files"] + 1
+    assert after["bytes"] == before["bytes"]
+    assert after["unreadable"] == before["unreadable"] + 1
+
+
 def test_the_key_appears_in_no_status_output(capsys, sample_repo, monkeypatch):
     sentinel = "sk-or-sentinel-4444444444"
     index_json(capsys, sample_repo)

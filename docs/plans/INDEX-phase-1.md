@@ -124,7 +124,7 @@ Every plan follows these. A plan may add detail. It may not contradict them with
 - `found_by` on a hit lists the lenses that found it. The top-level `lenses` list holds one status entry per lens.
 - Lens names: `keyword`, `vector`, `exact`, `symbol`. Lens status: `answered`, `skipped`, `timeout`, or `failed`. Every status except `answered` carries a `reason`.
 - An `answered` lens may carry a `note`: one plain sentence that says what it left out or what the reader should know, such as "showing the first 20 matches", "left out 2 locations outside the repo", or "an index run stopped early; results may miss files".
-- `skipped` appears only inside a multi-lens result (today, the vector lens in `search`). A command whose only lens cannot run exits 2 with no result, its MCP tool raises a tool error, and `status` shows the lens as unavailable.
+- `skipped` appears only inside a multi-lens result (today, the vector lens in `search`). A command whose only lens cannot run exits 2 with no result. Its MCP tool returns an error result with `message` and `next`. `status` shows the lens as unavailable.
 - A plan may add fields to a hit (such as `name`, `kind`, `role`, or `truncated`) or to a lens entry. An added field is present on every hit or entry of that lens, and holds false or null when it does not apply. `name` is the most qualified name the lens knows. A plan may not rename or drop the base fields.
 - This is the "Place" and "Lenses" part of the packet in [docs/CONTEXT.md](../CONTEXT.md). Phase 1 does not build the one call.
 

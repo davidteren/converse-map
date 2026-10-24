@@ -1,7 +1,7 @@
 """The index run and the status report.
 
-Both return plain dictionaries. The commands print them, and the MCP tools in
-`server.py` return them as they are.
+Both return plain dictionaries. The commands print them. The MCP index tool
+passes a finished or stopped report through `present_report` before it returns it.
 """
 
 import contextlib
@@ -9,6 +9,7 @@ import json
 import os
 import shlex
 import sqlite3
+import stat
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -22,6 +23,9 @@ MISSING = (
     "(it sends this repo's code to OpenRouter)"
 )
 INDEXING = "an index run is in progress; wait for it to finish"
+PAID_INCOMPLETE = (
+    "an index run stopped before any run finished; another rebuild would delete chunks already paid for"
+)
 # Status adds this when there is no index. It is a size, not a bill: OpenRouter's price is not pinned here.
 ESTIMATE_NOTE = (
     "files and bytes come from git's listing, before the deny list and the skip rules. "
@@ -104,10 +108,20 @@ def rough_size(repo: str) -> dict:
     total = 0
     unreadable = 0
     for path in paths:
+        parts = path.split("/")
+        # The same boundary as walk.read_file: a link, or a path that leaves the repo, is not sized.
+        if ".." in parts or "" in parts or path.startswith("/"):
+            unreadable += 1
+            continue
         try:
-            total += (root / path).stat().st_size
+            info = (root / path).lstat()
         except OSError:
             unreadable += 1
+            continue
+        if not stat.S_ISREG(info.st_mode):
+            unreadable += 1
+            continue
+        total += info.st_size
     return {
         "files": len(paths),
         "bytes": total,
@@ -116,6 +130,29 @@ def rough_size(repo: str) -> dict:
         "cost": "unknown",
         "note": ESTIMATE_NOTE,
     }
+
+
+def unfinished_paid_run(root: Path) -> bool:
+    """True when a rebuild would delete chunks from a run that never finished.
+
+    Checked again under the run lock. A status read from before that lock can be stale.
+    """
+    try:
+        conn = store.open_readonly(root)
+    except (CodegraspError, sqlite3.Error, OSError):
+        return False
+    if conn is None:
+        return False
+    try:
+        if store.get_meta(conn, "last_indexed_at"):
+            return False
+        if rebuild_reason(conn):
+            return False
+        return store.chunk_count(conn) > 0
+    except (CodegraspError, sqlite3.Error, OSError):
+        return False
+    finally:
+        conn.close()
 
 
 def run(
@@ -160,6 +197,8 @@ def run(
         try:
             # List again under the lock: a run that held it first may have indexed new files.
             paths = walk.list_files(root)
+            if rebuild and unfinished_paid_run(root):
+                raise CodegraspError(PAID_INCOMPLETE)
             if rebuild:
                 store.delete_index(root)
             conn = store.connect(root)

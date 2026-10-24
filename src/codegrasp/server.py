@@ -53,6 +53,11 @@ NEXT_BAD_KEY = (
     "then restart the client and call index again."
 )
 NEXT_WAIT = "Wait, then call status. When state is not indexing, call index again."
+NEXT_SEARCH_LATER = "Wait, then call status. When state is not indexing, call search again."
+NEXT_CREDITS = (
+    "Add credits to the OpenRouter account, then call index again. "
+    "Read report when this attempt embedded any chunks."
+)
 NEXT_REBUILD = (
     'Call index again with rebuild set to true and confirm set to the exact string "rebuild". '
     "That deletes this index and re-embeds every chunk, which sends the repo's code to OpenRouter and costs money. "
@@ -151,11 +156,18 @@ def _failure(message: str, nxt: str, report: dict | None = None) -> CallToolResu
 def _classify(error: CodegraspError, tool: str) -> str:
     """The next call for a core error. The message stays the core's, word for word."""
     message = error.message
-    if message == embed.NO_KEY:
+    if embed.NO_KEY in message:
         return NEXT_KEY
-    if message == embed.BAD_KEY:
+    if embed.BAD_KEY in message:
         return NEXT_BAD_KEY
-    if message in (index_core.INDEXING, store.BUSY):
+    if "no credits" in message or "HTTP 402" in message:
+        return NEXT_CREDITS
+    # A rejected key mid-run still says "run again to resume". Credits and the key come first.
+    if isinstance(error, embed.KeyRejected) or "HTTP 401" in message or "HTTP 403" in message or "rejected the key" in message:
+        return NEXT_KEY
+    if message == index_core.INDEXING:
+        return NEXT_SEARCH_LATER if tool == "search" else NEXT_WAIT
+    if message == store.BUSY:
         return NEXT_WAIT
     if message == index_core.MISSING:
         return NEXT_SEARCH_INDEX if tool == "search" else NEXT_SETUP
@@ -167,6 +179,8 @@ def _classify(error: CodegraspError, tool: str) -> str:
         return NEXT_PASS_REPO
     if message.startswith("no such folder") or message.startswith("git cannot use"):
         return NEXT_PASS_REPO
+    if index_core.PAID_INCOMPLETE in message:
+        return NEXT_RESUME_NOT_REBUILD
     if "git rm" in message:
         return NEXT_UNTRACK
     if isinstance(error, store.NeedsRebuild) or "codegrasp index --rebuild" in message:
@@ -329,24 +343,23 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
             except Exception:
                 return
 
-        try:
-            root = _call(lambda: resolve(repo), "index")
-            report = _call(lambda: index_core.status(root), "index")
+        def prepare_and_run():
+            # Status, the size estimate, and the run all block. They run off the event loop so one
+            # repo's walk cannot stall progress for another call on this server.
+            root = resolve(repo)
+            report = index_core.status(root)
             if report["state"] == "indexing" and report["last_indexed_at"] is None:
                 # A first build holds the lock. Say so before the key check, which would hide it.
-                return _failure(report["reason"], NEXT_WAIT)
+                raise _ToolFailure(report["reason"], NEXT_WAIT)
             # A second rebuild would delete chunks already paid for. Resume instead.
             if rebuild and report["state"] == "incomplete" and report["last_indexed_at"] is None:
-                return _failure(
-                    "an index run stopped before any run finished; another rebuild would delete chunks already paid for",
-                    NEXT_RESUME_NOT_REBUILD,
-                )
+                raise _ToolFailure(index_core.PAID_INCOMPLETE, NEXT_RESUME_NOT_REBUILD)
             if report["state"] == "needs_rebuild" and not rebuild:
                 # A tracked index needs `git rm` before a rebuild can help. Confirm alone does not.
                 nxt = NEXT_UNTRACK if "git rm" in (report["reason"] or "") else NEXT_REBUILD
-                return _failure(report["reason"], nxt)
+                raise _ToolFailure(report["reason"], nxt)
             if rebuild and confirm != CONFIRM:
-                return _failure(
+                raise _ToolFailure(
                     "rebuild deletes this index and re-embeds every chunk, which sends the repo's code to OpenRouter and costs money",
                     NEXT_CONFIRM,
                 )
@@ -356,15 +369,14 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
                 except (CodegraspError, OSError):
                     size = None
                 if size is not None:
-                    await _tell(
-                        ctx,
-                        steps,
+                    on_line(
                         f"first build: {size['files']} files, {size['bytes']} bytes; "
-                        "the result reports tokens and cost in USD, or unknown when OpenRouter does not",
+                        "the result reports tokens and cost in USD, or unknown when OpenRouter does not"
                     )
-            built = await anyio.to_thread.run_sync(
-                lambda: _call(lambda: index_core.run(root, rebuild=rebuild, progress=on_line), "index")
-            )
+            return index_core.run(root, rebuild=rebuild, progress=on_line)
+
+        try:
+            built = await anyio.to_thread.run_sync(lambda: _call(prepare_and_run, "index"))
         except _ToolFailure as error:
             return _failure(error.message, error.nxt, error.report)
         return _result(index_core.present_report(built))
