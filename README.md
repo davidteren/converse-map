@@ -78,7 +78,7 @@ Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad u
 
 ## Use from an agent
 
-An agent calls CodeGrasp through the local MCP server. The server has three tools, `index`, `search`, and `status`. Each one returns the same JSON as its command when the command finishes, as one compact text block and the same object in `structuredContent`. An error sets `isError` and adds `message` and `next`. `message` is the command's sentence. `next` is the exact next call. When `index` stops partway, `message` says how far the run got and that the next run resumes, and `report` holds the partial summary, including tokens and cost.
+An agent calls CodeGrasp through the local MCP server. The server has three tools, `index`, `search`, and `status`. Each one returns one compact JSON text block and the same object in `structuredContent`. `search`, when a lens answers, matches `codegrasp search --json`. `status` matches `codegrasp status --json`, and adds `estimate` when the index is missing. `index` adds `cost`, and uses the string `unknown` for tokens and cost when OpenRouter did not report them. An error sets `isError` and adds `message` and `next`. `message` is the command's sentence, except a search where no lens answered, which says `no lens answered`. `next` is the exact next call. When `index` stops partway, `message` says how far the run got and that the next run resumes, and `report` holds the partial summary, including tokens and cost.
 
 1. Install the command, as in the Install section.
 2. Export `OPENROUTER_API_KEY` in your terminal and in the shell that starts the client. The key stays in that environment. Do not put it in a config file.

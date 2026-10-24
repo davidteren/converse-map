@@ -139,8 +139,8 @@ def unfinished_paid_run(root: Path) -> bool:
     """
     try:
         conn = store.open_readonly(root)
-    except (CodegraspError, sqlite3.Error, OSError):
-        return False
+    except store.NeedsRebuild:
+        return False  # the file cannot be used; a rebuild is allowed to delete it
     if conn is None:
         return False
     try:
@@ -149,8 +149,6 @@ def unfinished_paid_run(root: Path) -> bool:
         if rebuild_reason(conn):
             return False
         return store.chunk_count(conn) > 0
-    except (CodegraspError, sqlite3.Error, OSError):
-        return False
     finally:
         conn.close()
 

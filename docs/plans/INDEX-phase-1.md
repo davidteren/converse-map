@@ -134,6 +134,7 @@ Every plan follows these. A plan may add detail. It may not contradict them with
 - `lenses` holds one entry per lens: `name`, `available` (true or false), and a `reason` when false. `available` means the lens can be asked; `status` started nothing and called nothing to find out. An entry may add a `command` (the program the lens would run) or a `note`.
 - `status` runs the same schema and model check that `search` runs. With `missing` or `needs_rebuild`, the `keyword` and `vector` entries are unavailable with that reason. With `indexing` or `incomplete`, they stay available, and `search` adds a `note`.
 - `status` never starts a tool, never calls the network, and never changes the index.
+- The MCP `status` tool, when `state` is `missing`, adds `estimate`: `files`, `bytes`, `unreadable`, `tokens` (`unknown`), `cost` (`unknown`), and `note`. `codegrasp status --json` does not add it. The estimate is a size, not a price.
 
 ### Text output
 
