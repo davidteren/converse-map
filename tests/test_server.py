@@ -1,6 +1,5 @@
 """The stdio MCP server (F-11): the tools match the commands."""
 
-import contextlib
 import hashlib
 import json
 import os
@@ -18,9 +17,8 @@ from mcp import Client, StdioServerParameters
 
 from codegrasp import CodegraspError, chunk, cli, embed, index, search, server, store, walk
 from codegrasp.server import build_server
-from conftest import failing, http_error
+from conftest import FAKE_SECRET, failing, git, http_error
 from test_index import db, index_json, run_cli, status_json
-from test_index_embed import run_log
 from test_search import lens, small_repo
 
 HERE = Path(__file__).parent
@@ -31,17 +29,27 @@ def anyio_backend():
     return "asyncio"
 
 
-def tool_text(result) -> str:
-    assert result.structured_content is None
+def tool_payload(result) -> dict:
     assert len(result.content) == 1
+    text = result.content[0].text
+    parsed = json.loads(text)
+    assert "\n" not in text and text == json.dumps(parsed, separators=(",", ":"))
+    assert result.structured_content == parsed
+    return parsed
+
+
+def tool_text(result) -> str:
+    tool_payload(result)
     return result.content[0].text
 
 
 def tool_message(result, name: str) -> str:
-    text = tool_text(result)
-    prefix = f"Error executing tool {name}: "
-    assert text.startswith(prefix), text
-    return text.removeprefix(prefix)
+    """The core message on an error result. `name` stays so a failure says which tool."""
+    payload = tool_payload(result)
+    assert result.is_error is True, payload
+    assert payload["message"] and payload["next"], payload
+    assert name
+    return payload["message"]
 
 
 def command_message(capsys, *args, code=2) -> str:
@@ -91,6 +99,10 @@ async def test_status_with_no_index_is_a_normal_result(sample_repo):
     assert result.is_error is False
     parsed = json.loads(tool_text(result))
     assert parsed["state"] == "missing" and "codegrasp index" in parsed["reason"]
+    estimate = parsed["estimate"]
+    assert estimate["files"] >= 1 and estimate["bytes"] > 0
+    assert estimate["tokens"] == "unknown" and estimate["cost"] == "unknown"
+    assert "does not guess a price" in estimate["note"]
 
 
 @pytest.mark.anyio
@@ -238,15 +250,19 @@ async def test_the_tool_list_states_what_each_tool_does(sample_repo):
     assert set(tools) == {"status", "search", "index"}
     assert all(tool.output_schema is None for tool in tools.values())
     status, search_tool, index_tool = tools["status"], tools["search"], tools["index"]
-    assert status.input_schema["properties"] == {}
-    assert "repo field" in status.description and "A person runs a first build or a rebuild" in status.description
+    assert set(status.input_schema["properties"]) == {"repo"}
+    assert "repo" not in status.input_schema.get("required", [])
+    assert "repo field" in status.description and "estimate" in status.description
+    assert "A person runs a first build" not in status.description
     assert status.annotations.read_only_hint is True
     assert status.annotations.idempotent_hint is True
     assert status.annotations.open_world_hint is False
     assert search_tool.annotations.read_only_hint is True
     assert search_tool.annotations.idempotent_hint is True
     assert search_tool.annotations.open_world_hint is True
-    assert "repo" not in search_tool.input_schema["properties"]
+    assert set(search_tool.input_schema["properties"]) == {"question", "limit", "repo"}
+    assert search_tool.input_schema["required"] == ["question"]
+    assert "ctx" not in index_tool.input_schema["properties"]
     assert "defaults to 8" in search_tool.description and "1 to 50" in search_tool.description
     assert "OpenRouter" in search_tool.description and "keyword hits still come back" in search_tool.description
     assert (
@@ -255,12 +271,14 @@ async def test_the_tool_list_states_what_each_tool_does(sample_repo):
         "Do not skip `search` for a blind multi-grep thrash on “where is this handled” questions."
     ) in search_tool.description
     assert "needs a rebuild" in index_tool.description and "indexing" in index_tool.description
-    assert "stopped early" in index_tool.description
+    assert "first build is allowed" in index_tool.description
+    assert 'exact string "rebuild"' in index_tool.description
     assert index_tool.annotations.read_only_hint is False
     assert index_tool.annotations.destructive_hint is False
     assert index_tool.annotations.idempotent_hint is True
     assert index_tool.annotations.open_world_hint is True
-    assert index_tool.input_schema["properties"] == {}
+    assert set(index_tool.input_schema["properties"]) == {"repo", "rebuild", "confirm"}
+    assert index_tool.input_schema.get("required", []) == []
 
 
 @pytest.mark.anyio
@@ -274,7 +292,7 @@ async def test_search_through_the_server_matches_the_command(capsys, sample_repo
     parsed = json.loads(text)
     command = json.loads(run_cli(capsys, "search", question, "--repo", str(sample_repo), "--json")[1])
     assert parsed["hits"] == command["hits"]
-    assert "\n" not in text and result.structured_content is None
+    assert "\n" not in text and result.structured_content == parsed
 
 
 @pytest.mark.anyio
@@ -326,15 +344,23 @@ async def test_search_is_an_error_when_no_lens_answered(capsys, sample_repo, fak
     parsed = json.loads(tool_text(result))
     assert lens(parsed, "keyword")["status"] == "failed" and lens(parsed, "keyword")["reason"]
     assert lens(parsed, "vector")["status"] == "skipped" and lens(parsed, "vector")["reason"]
+    assert parsed["message"] == "no lens answered" and parsed["next"] == server.NEXT_NO_LENS
 
 
 @pytest.mark.anyio
-async def test_the_index_tool_refuses_a_first_build(sample_repo, fake_openrouter):
+async def test_the_index_tool_builds_the_first_index_and_reports_the_cost(capsys, sample_repo, fake_openrouter):
     async with Client(build_server(str(sample_repo))) as client:
         result = await client.call_tool("index", {})
-    assert result.is_error is True
-    assert tool_message(result, "index") == index.MISSING
-    assert not (sample_repo / ".codegrasp").exists()
+    assert result.is_error is False
+    report = tool_payload(result)
+    assert report["files"]["new"] >= 1 and report["chunks_embedded"] >= 1
+    assert report["tokens"] == report["chunks_embedded"] * 10
+    assert report["cost_usd"] == pytest.approx(report["chunks_embedded"] * 1e-6)
+    assert report["cost"] == f"${report['cost_usd']:.6f}"
+    assert report["stopped_early"] is None
+    assert "OPENROUTER_API_KEY=" not in tool_text(result)
+    assert FAKE_SECRET not in tool_text(result)
+    assert status_json(capsys, sample_repo)["state"] == "ready"
 
 
 @pytest.mark.anyio
@@ -342,12 +368,15 @@ async def test_the_index_tool_names_a_rebuild_when_the_key_is_missing(capsys, sa
     index_json(capsys, sample_repo)
     plant_model(sample_repo)
     monkeypatch.delenv("OPENROUTER_API_KEY")
+    fake_openrouter.requests.clear()
     async with Client(build_server(str(sample_repo))) as client:
         result = await client.call_tool("index", {})
     assert result.is_error is True
-    message = tool_message(result, "index")
-    assert "codegrasp index --rebuild" in message
-    assert "OPENROUTER_API_KEY" not in message
+    payload = tool_payload(result)
+    assert "codegrasp index --rebuild" in payload["message"]
+    assert payload["next"] == server.NEXT_REBUILD
+    assert "OPENROUTER_API_KEY" not in tool_text(result)
+    assert fake_openrouter.requests == []
 
 
 @pytest.mark.anyio
@@ -371,7 +400,9 @@ async def test_the_index_tool_refuses_a_first_build_with_no_key(sample_repo):
     async with Client(build_server(str(sample_repo))) as client:
         result = await client.call_tool("index", {})
     assert result.is_error is True
-    assert tool_message(result, "index") == index.MISSING
+    payload = tool_payload(result)
+    assert payload["message"] == embed.NO_KEY and payload["next"] == server.NEXT_KEY
+    assert "report" not in payload
     assert not (sample_repo / ".codegrasp").exists()
 
 
@@ -413,6 +444,9 @@ async def test_an_index_that_stops_early_says_how_far_it_got_and_that_it_resumes
     assert Path(tool_log) == store.latest_log(walk.repo_root(str(repo)))  # this run's log, not the earlier one
     assert Path(command_log) == store.latest_log(walk.repo_root(str(twin)))
     assert "stopped after 1 of 2 changed files" in message and "again to resume" in message
+    stopped = tool_payload(result)
+    assert stopped["report"]["tokens"] == 10 and stopped["report"]["cost"] == "$0.000001"
+    assert stopped["next"] == server.NEXT_RESUME
     fake_openrouter.every = None  # a refresh that stopped is not a first build: the tool finishes it
     async with Client(build_server(str(repo))) as client:
         result = await client.call_tool("index", {})
@@ -489,26 +523,16 @@ def plant_model(repo):
         conn.execute("UPDATE meta SET value = 'openai/text-embedding-3-small' WHERE key = 'model'")
 
 
-def test_a_refresh_only_run_refuses_an_index_deleted_before_it_took_the_lock(capsys, sample_repo, fake_openrouter, monkeypatch):
-    # The index tool checks status first. This check, under the lock, covers an index deleted after that.
-    index_json(capsys, sample_repo)
-    fake_openrouter.requests.clear()
-    real_lock = store.run_lock
-
-    @contextlib.contextmanager
-    def lock_then_delete(root):
-        with real_lock(root):
-            store.delete_index(root)
-            yield
-
-    monkeypatch.setattr(store, "run_lock", lock_then_delete)
-    with pytest.raises(CodegraspError) as raised:
-        index.run(str(sample_repo), refresh_only=True)
-    assert raised.value.message == index.MISSING
-    assert not (sample_repo / ".codegrasp/index.sqlite").exists()
-    assert fake_openrouter.requests == []
-    log = run_log(sample_repo)
-    assert f"stopped with exit 2: {index.MISSING}" in log  # a refusal under the lock logs (issue #22)
+@pytest.mark.anyio
+async def test_a_first_build_that_stopped_resumes_through_the_index_tool(capsys, sample_repo, fake_openrouter):
+    stop_the_first_build(capsys, sample_repo, fake_openrouter)
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("index", {})
+    assert result.is_error is False
+    report = tool_payload(result)
+    assert report["tokens"] == report["chunks_embedded"] * 10
+    assert report["cost"] == f"${report['cost_usd']:.6f}"
+    assert status_json(capsys, sample_repo)["state"] == "ready"
 
 
 def stop_the_first_build(capsys, repo, fake_openrouter):
@@ -522,13 +546,13 @@ def stop_the_first_build(capsys, repo, fake_openrouter):
 
 
 @pytest.mark.anyio
-async def test_the_index_tool_refuses_a_first_build_that_stopped_early(capsys, sample_repo, fake_openrouter, monkeypatch):
+async def test_the_index_tool_refuses_a_second_rebuild_of_a_stopped_first_build(capsys, sample_repo, fake_openrouter):
     stop_the_first_build(capsys, sample_repo, fake_openrouter)
-    monkeypatch.delenv(embed.KEY)  # the refusal comes before the key check, as for a missing index
     async with Client(build_server(str(sample_repo))) as client:
-        result = await client.call_tool("index", {})
+        result = await client.call_tool("index", {"rebuild": True, "confirm": server.CONFIRM})
     assert result.is_error is True
-    assert tool_message(result, "index") == index.UNFINISHED
+    payload = tool_payload(result)
+    assert payload["next"] == server.NEXT_RESUME_NOT_REBUILD
     assert fake_openrouter.requests == []
 
 
@@ -545,17 +569,19 @@ async def test_the_index_tool_says_wait_while_a_first_build_runs(sample_repo, fa
 
 
 @pytest.mark.anyio
-async def test_the_index_tool_refuses_under_the_lock_when_no_run_finished(capsys, sample_repo, fake_openrouter, monkeypatch):
-    # Status said ready, then a stopped first build took its place: the run itself still refuses.
+async def test_the_index_tool_resumes_when_status_was_read_before_the_stop(capsys, sample_repo, fake_openrouter, monkeypatch):
+    # Status said ready, then a stopped first build took its place. The run resumes that build.
     stop_the_first_build(capsys, sample_repo, fake_openrouter)
-    ready = index.status(str(sample_repo)) | {"state": "ready", "last_indexed_at": "2026-10-16T00:00:00+00:00"}
+    real_status = index.status
+    ready = real_status(str(sample_repo)) | {"state": "ready", "last_indexed_at": "2026-10-16T00:00:00+00:00"}
     monkeypatch.setattr(index, "status", lambda _repo: ready)
     async with Client(build_server(str(sample_repo))) as client:
         result = await client.call_tool("index", {})
-    assert tool_message(result, "index") == index.UNFINISHED
-    assert fake_openrouter.requests == []
-    log = run_log(sample_repo)
-    assert f"stopped with exit 2: {index.UNFINISHED}" in log  # a refusal under the lock logs (issue #22)
+    monkeypatch.setattr(index, "status", real_status)
+    assert result.is_error is False
+    assert tool_payload(result)["chunks_embedded"] >= 1
+    assert fake_openrouter.requests
+    assert real_status(str(sample_repo))["state"] == "ready"
 
 
 @pytest.mark.anyio
@@ -571,7 +597,10 @@ async def test_a_server_asks_for_a_restart_after_codegrasp_changes_on_disk(
     (source / "walk.py").write_text("DENY = ()\n")
     monkeypatch.setattr(server, "_SOURCE", source)
     async with Client(build_server(str(sample_repo))) as client:
-        assert client.instructions == f"CodeGrasp for the git repo at {sample_repo}."
+        assert client.instructions == (
+            f"CodeGrasp for the git repo at {sample_repo}. "
+            "Pass repo on index, search, or status to use a different git repo on this machine."
+        )
         (source / ".#walk.py").symlink_to(source / "gone")  # an editor's lock file is not code
         assert (await client.call_tool("status", {})).is_error is False
         if change == "source":  # an upgrade replaced the code this server loaded
@@ -596,4 +625,143 @@ async def test_a_server_asks_for_a_restart_after_codegrasp_changes_on_disk(
             result = await client.call_tool(name, arguments)
             assert result.is_error is True
             assert tool_message(result, name) == server.RESTART
+            assert tool_payload(result)["next"] == server.NEXT_RESTART
     assert fake_openrouter.requests == []
+
+
+@pytest.mark.anyio
+async def test_a_tracked_index_asks_for_git_rm_before_a_rebuild(capsys, sample_repo, fake_openrouter):
+    index_json(capsys, sample_repo)
+    git(sample_repo, "add", "-f", ".codegrasp/index.sqlite")
+    fake_openrouter.requests.clear()
+    async with Client(build_server(str(sample_repo))) as client:
+        refused = await client.call_tool("index", {})
+        confirmed = await client.call_tool("index", {"rebuild": True, "confirm": server.CONFIRM})
+    assert tool_payload(refused)["next"] == server.NEXT_UNTRACK
+    assert "git rm" in tool_message(confirmed, "index")
+    assert tool_payload(confirmed)["next"] == server.NEXT_UNTRACK
+    assert fake_openrouter.requests == []
+
+
+@pytest.mark.anyio
+async def test_a_call_can_name_another_repo(sample_repo, tmp_path, fake_openrouter):
+    other = two_file_repo(tmp_path)
+    async with Client(build_server(str(sample_repo))) as client:
+        other_status = await client.call_tool("status", {"repo": str(other)})
+        built = await client.call_tool("index", {"repo": str(other)})
+        found = await client.call_tool("search", {"question": "alpha", "repo": str(other)})
+        home = await client.call_tool("status", {})
+    root = str(walk.repo_root(other))
+    assert tool_payload(other_status)["repo"] == root and tool_payload(other_status)["state"] == "missing"
+    assert tool_payload(built)["repo"] == root and tool_payload(built)["files"]["new"] >= 1
+    assert any(hit["path"] == "lib/a.rb" for hit in tool_payload(found)["hits"])
+    assert tool_payload(home)["repo"] == str(walk.repo_root(sample_repo))
+    assert not (sample_repo / ".codegrasp").exists()
+
+
+@pytest.mark.anyio
+async def test_a_server_with_no_repo_indexes_the_folder_a_call_names(tmp_path, fake_openrouter):
+    other = two_file_repo(tmp_path)
+    problem = server.outside("not a git repository: /tmp/none")
+    async with Client(build_server(None, problem)) as client:
+        missing = await client.call_tool("status", {})
+        blank = await client.call_tool("status", {"repo": "  "})
+        built = await client.call_tool("index", {"repo": str(other)})
+    assert tool_message(missing, "status") == problem and tool_payload(missing)["next"] == server.NEXT_PASS_REPO
+    assert tool_message(blank, "status") == problem
+    assert tool_payload(built)["files"]["new"] >= 1 and tool_payload(built)["cost"].startswith("$")
+
+
+@pytest.mark.anyio
+async def test_a_blank_repo_uses_the_server_repo(sample_repo):
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("status", {"repo": "  "})
+    assert result.is_error is False
+    assert tool_payload(result)["repo"] == str(walk.repo_root(sample_repo))
+
+
+@pytest.mark.anyio
+async def test_a_repo_argument_that_is_not_a_git_repo_names_the_folder(tmp_path, sample_repo):
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("status", {"repo": str(tmp_path)})
+    assert result.is_error is True
+    assert f"not a git repository: {os.path.realpath(tmp_path)}" in tool_message(result, "status")
+    assert tool_payload(result)["next"] == server.NEXT_PASS_REPO
+
+
+@pytest.mark.anyio
+async def test_a_call_refuses_the_home_folder(sample_repo, monkeypatch):
+    monkeypatch.setenv("HOME", str(sample_repo))
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("index", {"repo": str(sample_repo)})
+    assert result.is_error is True
+    assert "home folder" in tool_message(result, "index")
+    assert tool_payload(result)["next"] == server.NEXT_PASS_REPO
+    assert not (sample_repo / ".codegrasp").exists()
+
+
+@pytest.mark.anyio
+async def test_rebuild_runs_only_when_confirm_is_the_word(capsys, sample_repo, fake_openrouter):
+    index_json(capsys, sample_repo)
+    plant_model(sample_repo)
+    fake_openrouter.requests.clear()
+    async with Client(build_server(str(sample_repo))) as client:
+        wrong = await client.call_tool("index", {"rebuild": True, "confirm": "yes"})
+        assert tool_payload(wrong)["next"] == server.NEXT_CONFIRM
+        with db(sample_repo) as conn:
+            assert store.get_meta(conn, "model") == "openai/text-embedding-3-small"
+        assert fake_openrouter.requests == []
+        rebuilt = await client.call_tool("index", {"rebuild": True, "confirm": server.CONFIRM})
+    assert rebuilt.is_error is False
+    report = tool_payload(rebuilt)
+    assert isinstance(report["tokens"], int) and report["tokens"] > 0
+    assert report["cost"] == f"${report['cost_usd']:.6f}"
+    ready = status_json(capsys, sample_repo)
+    assert ready["state"] == "ready" and ready["model"] == embed.MODEL
+
+
+@pytest.mark.anyio
+async def test_the_index_tool_says_unknown_when_usage_is_missing(sample_repo, fake_openrouter):
+    fake_openrouter.every = lambda reply: {key: value for key, value in reply.items() if key != "usage"}
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("index", {})
+    report = tool_payload(result)
+    assert report["tokens"] == "unknown" and report["cost_usd"] == "unknown" and report["cost"] == "unknown"
+
+
+@pytest.mark.anyio
+async def test_index_sends_increasing_progress_when_the_client_asks(capsys, tmp_path, fake_openrouter, monkeypatch):
+    repo = two_file_repo(tmp_path)
+    index_json(capsys, repo)
+    for name in ("lib/a.rb", "lib/b.rb"):
+        path = repo / name
+        path.write_text(path.read_text().replace("end", "end # edited"))
+    monkeypatch.setattr(embed, "BATCH", 1)
+    seen = []
+
+    async def collect(progress, total, message):
+        seen.append((progress, total, message))
+
+    async with Client(build_server(str(repo))) as client:
+        result = await client.call_tool("index", {}, progress_callback=collect)
+    assert result.is_error is False and seen
+    assert [item[0] for item in seen] == [float(n) for n in range(1, len(seen) + 1)]
+    assert all(total is None for _, total, _ in seen)
+    assert seen[0][2].startswith("embedding ")
+    assert any(message.startswith("embedded ") for _, _, message in seen)
+
+
+@pytest.mark.anyio
+async def test_a_first_build_reports_its_size_before_it_embeds(sample_repo, fake_openrouter):
+    seen = []
+
+    async def collect(progress, total, message):
+        seen.append((progress, message))
+
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("index", {}, progress_callback=collect)
+    assert result.is_error is False
+    assert seen[0][0] == 1.0 and seen[0][1].startswith("first build: ")
+    assert "bytes" in seen[0][1]
+    assert [progress for progress, _ in seen] == [float(n) for n in range(1, len(seen) + 1)]
+    assert any(message.startswith("embedding ") for _, message in seen)

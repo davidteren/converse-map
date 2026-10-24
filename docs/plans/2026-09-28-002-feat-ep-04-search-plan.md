@@ -544,7 +544,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 
 **Approach.**
 
-- Open the index read-only. No index exits 2 with the INDEX message: "no index yet: a person builds the first index in a terminal with `codegrasp index` (it sends this repo's code to OpenRouter)". A version or model mismatch exits 2 with the rebuild message.
+- Open the index read-only. No index exits 2 with the INDEX message: "no index yet: call the index tool, or run `codegrasp index` (it sends this repo's code to OpenRouter)". A version or model mismatch exits 2 with the rebuild message.
 - The question is trimmed. An empty question exits 2. `--limit` accepts 1 to 50 and defaults to 8. Any other value exits 2.
 - The keyword lens builds its query as described in Key Technical Decisions, runs an FTS5 match ranked by bm25, and keeps the top 50. Its `note` names any dropped question words. An SQLite error makes the lens `failed`, with the error text as the reason.
 - The vector lens is `skipped` when the key is not set, with the INDEX key wording as the reason. Otherwise it embeds the question with the query prefix and the search retry budget, then scans every stored vector and keeps the top 50. A timeout makes the lens `timeout` with the seconds. Any other failed call makes it `failed` with the cause. A query vector of another length makes the vector lens `failed` with the rebuild message, and the keyword hits stay.

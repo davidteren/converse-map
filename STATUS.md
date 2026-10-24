@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** The agent connection branch now has the run logs from `main`, and its tests pass (EP-05, F-11).
-**What you do next:** Try `codegrasp serve` in Claude Code and Grok, then merge pull request #24 (EP-05, F-11).
+**What we finished:** The MCP tools take a repo path per call, the index tool can build and resume, and the result includes tokens and cost (EP-05, F-11).
+**What you do next:** Review the open pull request for that change. David merges.
 
 ## Board
 
@@ -38,9 +38,15 @@ This replaces the log file and its link rule in the 2026-09-30 decision on issue
 
 - Issue #22: each `codegrasp index` run that takes the run lock writes its own log. This includes a run refused after the lock. The path is `.codegrasp/logs/<UTC start time>.log`. When that name is not later than the newest log's name, the log takes one second after it. So names sort in run order. A new log removes the oldest, so the newest 10 stay. A stop message names that run's own log. A retry cannot remove it: it goes only when 10 newer logs exist. A stopped log describes only its own run. When the index is `incomplete`, `status` names the latest log, the newest one that is a file. A run refused before the lock still writes no log: no key, a failed `--rebuild` key check, or another run going. Issue #25 (tokens, cost, and commit for each run and search) is separate.
 
+## Decisions on 2026-10-23
+
+- The MCP tools `index`, `search`, and `status` take an optional repo path, so one server can serve any git repo. The home-folder refusal, the deny list, and the run lock stay. The key is never stored or printed.
+- The index tool may run a first build and may resume a stopped build. A rebuild runs only when `rebuild` is true and `confirm` is the exact string `rebuild`.
+- A tool result is one compact JSON text block and the same object as `structuredContent`. An error has `message` and `next`. An index result includes tokens and cost, or `unknown`.
+
 ## Open questions for David
 
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
 - Pull request #24: the plan asks for a recorded Claude Code and Grok client check in the README. Nobody has run it yet.
-- Pull request #24 now also refuses a first build that stopped early, and a server asks for a restart after an upgrade (issue #13). Say if either should change.
+- A server asks for a restart after an upgrade (issue #13). Say if that should change.
 - Issue #12 is still a design call.

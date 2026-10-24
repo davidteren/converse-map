@@ -18,14 +18,16 @@ from pathlib import Path
 from codegrasp import CodegraspError, chunk, embed, store, walk
 
 MISSING = (
-    "no index yet: a person builds the first index in a terminal with `codegrasp index` "
-    "(it sends this repo's code to OpenRouter)"
-)
-UNFINISHED = (
-    "no index run has finished yet: a person finishes the build in a terminal with `codegrasp index` "
+    "no index yet: call the index tool, or run `codegrasp index` "
     "(it sends this repo's code to OpenRouter)"
 )
 INDEXING = "an index run is in progress; wait for it to finish"
+# Status adds this when there is no index. It is a size, not a bill: OpenRouter's price is not pinned here.
+ESTIMATE_NOTE = (
+    "files and bytes come from git's listing, before the deny list and the skip rules. "
+    "tokens and cost stay unknown until an index run, because CodeGrasp does not guess a price. "
+    "Call the index tool to build. Its result reports tokens and cost in USD, or unknown when OpenRouter does not."
+)
 
 
 def incomplete(cause: str | None, log: Path | None) -> str:
@@ -73,14 +75,56 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def summary_cost(value: float | None) -> str:
+    """The cost figure in the CLI summary, in USD. "unknown" when the API omitted it, never zero."""
+    return "unknown" if value is None else f"${value:.6f}"
+
+
+def present_report(report: dict) -> dict:
+    """The index report an agent reads. The numbers match the CLI summary.
+
+    `tokens` and `cost_usd` keep their numbers when OpenRouter reported them, and are the string
+    "unknown" when it did not. `cost` is the summary's cost figure, such as "$0.000001".
+    """
+    shown = dict(report)
+    tokens, cost = report["tokens"], report["cost_usd"]
+    shown["tokens"] = "unknown" if tokens is None else tokens
+    shown["cost_usd"] = "unknown" if cost is None else cost
+    shown["cost"] = summary_cost(cost)
+    return shown
+
+
+def rough_size(repo: str) -> dict:
+    """How big a first build looks, from git's file list and each file's size. No file is read.
+
+    Cheap enough to put on `status` when the index is missing. It is not a price.
+    """
+    root = walk.repo_root(repo)
+    paths = walk.list_files(root)
+    total = 0
+    unreadable = 0
+    for path in paths:
+        try:
+            total += (root / path).stat().st_size
+        except OSError:
+            unreadable += 1
+    return {
+        "files": len(paths),
+        "bytes": total,
+        "unreadable": unreadable,
+        "tokens": "unknown",
+        "cost": "unknown",
+        "note": ESTIMATE_NOTE,
+    }
+
+
 def run(
-    repo: str, rebuild: bool = False, progress: Callable[[str], None] | None = None, refresh_only: bool = False
+    repo: str, rebuild: bool = False, progress: Callable[[str], None] | None = None
 ) -> dict:
     """Walk the repo, chunk and embed new and changed files, and store them. Returns the report.
 
-    `refresh_only` refuses to start when no run has ever finished: no index, or a first build or a
-    rebuild that stopped early. It checks under the run lock, so an index deleted after an earlier
-    check still cannot start a paid first build.
+    A first build and a resume both start here. `rebuild` deletes the index after one small key
+    check, then builds it again.
 
     `progress` gets one line before the first embedding request and one after each request.
     """
@@ -116,14 +160,10 @@ def run(
         try:
             # List again under the lock: a run that held it first may have indexed new files.
             paths = walk.list_files(root)
-            if refresh_only and not store.db_path(root).exists():
-                raise CodegraspError(MISSING)
             if rebuild:
                 store.delete_index(root)
             conn = store.connect(root)
             try:
-                if refresh_only and store.get_meta(conn, "last_indexed_at") is None:  # set when a run finishes
-                    raise CodegraspError(UNFINISHED)
                 report = _Run(conn, root, client, logged, started).run(paths)
             finally:
                 conn.close()
@@ -265,7 +305,7 @@ class _Run:
     def partway(self, changed_count: int, detail: str) -> str:
         """What a run spent before an exit-2 stop, then the cause."""
         tokens = "unknown" if self.tokens is None else format(self.tokens, "g")
-        cost = "unknown" if self.cost is None else f"${self.cost:.6f}"
+        cost = summary_cost(self.cost)
         return (
             f"the run stopped partway, after {self.committed} of {changed_count} changed files, "
             f"with {self.embedded} chunks embedded, {tokens} tokens, and a cost of {cost}: {detail}"

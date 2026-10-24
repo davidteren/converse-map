@@ -209,7 +209,7 @@ erDiagram
 | Check | State | Reason |
 |---|---|---|
 | The run lock is held | `indexing` | "an index run is in progress; wait for it to finish" |
-| No `index.sqlite` | `missing` | "no index yet: a person builds the first index in a terminal with `codegrasp index`" |
+| No `index.sqlite` | `missing` | "no index yet: call the index tool, or run `codegrasp index`" |
 | The file is not a readable index, or its version is not 1 | `needs_rebuild` | names the cause, then "run `codegrasp index --rebuild`" |
 | `run_state` is `running` | `incomplete` | "an index run stopped early; run `codegrasp index` to finish it", with the cause when a run recorded one, then "; the latest run log is at <path>" when a run log is there |
 | Otherwise | `ready` | none |
@@ -485,7 +485,7 @@ The test helper adds these to the temporary copy at run time: `.env`, `.envrc`, 
   - After `index`, `git status --porcelain` in the fixture repo shows no `.codegrasp` entry.
   - `index --json` prints exactly one JSON object, and stderr is empty.
   - `status --json` after `index` reports `ready` with counts that match the tables and an empty `lenses` list.
-  - The text output of `status` with state `missing` starts with the state line and the reason "no index yet: a person builds the first index in a terminal with `codegrasp index`".
+  - The text output of `status` with state `missing` starts with the state line and the reason "no index yet: call the index tool, or run `codegrasp index`".
   - `index` in a folder that is not a git repo exits 2, prints `codegrasp: <reason>` to stderr, and prints nothing to stdout. No `.codegrasp/` folder appears there.
   - While the test holds the run lock, `index` exits 2 with the "an index run is still going in this repo" message.
   - After the whole `.codegrasp/` folder is deleted, `index` rebuilds from scratch and exits 0.

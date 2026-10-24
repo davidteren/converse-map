@@ -175,7 +175,7 @@ A local MCP server exposes index, search, and status over stdio.
 
 **Story.** As an agent, I call search instead of guessing which file to open.
 
-**Acceptance.** The tools match the command. Status reports the model name and the time of the last index.
+**Acceptance.** The tools match the command. Status reports the model name and the time of the last index. Each tool takes an optional repo path and otherwise uses the repo the server started with. The index tool can build the first index and can resume a stopped build. A rebuild runs only when the call confirms it. Results and errors are JSON an agent can follow, and an index result includes tokens and cost.
 
 ### F-12. Plan against the repo (P2, extended)
 
