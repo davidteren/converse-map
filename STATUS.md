@@ -2,7 +2,7 @@
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
 **What we finished:** Eval pins that need a word boundary now use `git grep -P`, so they work with Apple Git on a Mac.
-**What you do next:** Merge the pin fix, then run the eval scenarios on miela_app.
+**What you do next:** Merge the pin fix, then name the eval target repo so the scenarios can run.
 
 ## Board
 
