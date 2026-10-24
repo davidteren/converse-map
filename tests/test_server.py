@@ -516,6 +516,7 @@ async def test_search_against_another_model_names_the_rebuild(capsys, sample_rep
     message = tool_message(result, "search")
     assert "codegrasp index --rebuild" in message
     assert message == command_message(capsys, "search", "invoice", "--repo", str(sample_repo))
+    assert tool_payload(result)["next"] == server.NEXT_REBUILD_THEN_SEARCH
 
 
 def plant_model(repo):

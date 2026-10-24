@@ -63,6 +63,20 @@ NEXT_REBUILD = (
     "That deletes this index and re-embeds every chunk, which sends the repo's code to OpenRouter and costs money. "
     "This call did not start."
 )
+NEXT_REBUILD_AFTER = (
+    'Call index again with rebuild set to true and confirm set to the exact string "rebuild". '
+    "That deletes this index and re-embeds every chunk, which sends the repo's code to OpenRouter and costs money. "
+    "Read report for the tokens and cost of this attempt."
+)
+NEXT_REBUILD_THEN_SEARCH = (
+    'Call index with rebuild set to true and confirm set to the exact string "rebuild", then call search again. '
+    "The rebuild deletes this index and re-embeds every chunk, which sends the repo's code to OpenRouter and costs money. "
+    "This search did not start that rebuild."
+)
+NEXT_FORBIDDEN = (
+    "Check the OpenRouter account settings for permissions, guardrails, or moderation, then call index again. "
+    "Read report when this attempt embedded any chunks."
+)
 NEXT_CONFIRM = (
     'Call index again with rebuild set to true and confirm set to the exact string "rebuild". '
     "This call did not start."
@@ -162,8 +176,10 @@ def _classify(error: CodegraspError, tool: str) -> str:
         return NEXT_BAD_KEY
     if "no credits" in message or "HTTP 402" in message:
         return NEXT_CREDITS
-    # A rejected key mid-run still says "run again to resume". Credits and the key come first.
-    if isinstance(error, embed.KeyRejected) or "HTTP 401" in message or "HTTP 403" in message or "rejected the key" in message:
+    # 403 is account settings, not a missing key. A rejected key mid-run still says "run again to resume".
+    if "HTTP 403" in message:
+        return NEXT_FORBIDDEN
+    if isinstance(error, embed.KeyRejected) or "HTTP 401" in message or "rejected the key" in message:
         return NEXT_KEY
     if message == index_core.INDEXING:
         return NEXT_SEARCH_LATER if tool == "search" else NEXT_WAIT
@@ -184,6 +200,10 @@ def _classify(error: CodegraspError, tool: str) -> str:
     if "git rm" in message:
         return NEXT_UNTRACK
     if isinstance(error, store.NeedsRebuild) or "codegrasp index --rebuild" in message:
+        if tool == "search":
+            return NEXT_REBUILD_THEN_SEARCH
+        if error.report is not None:
+            return NEXT_REBUILD_AFTER
         return NEXT_REBUILD
     if error.exit_code == 1 or "again to resume" in message:
         return NEXT_RESUME
