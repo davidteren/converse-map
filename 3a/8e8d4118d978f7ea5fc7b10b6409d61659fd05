@@ -1,0 +1,35 @@
+evals/RUNBOOK.md
+  s_6d24b032f9a785::t_1a1372d924e6d6 21-22
+STATUS.md
+  s_6d24b032f9a785::t_8ae0ccdb922a88 4-5
+evals/scenarios/s02-scope-concern.md
+  s_6d24b032f9a785::t_924ad8300cea06 24
+evals/scenarios/s04-dynamic-finder.md
+  s_6d24b032f9a785::t_299680cfa84b53 20
+evals/scenarios/s05-route-helper.md
+  s_6d24b032f9a785::t_8e54e352bfaed8 12
+evals/scenarios/s07-authorization.md
+  s_6d24b032f9a785::t_c4a058c5bc63eb 12
+evals/scenarios/s08-callers.md
+  s_6d24b032f9a785::t_8f5ecf2473db68 12,18
+evals/scenarios/s09-rename-blast.md
+  s_6d24b032f9a785::t_7ef7354cef73a6 22
+evals/scenarios/s12-callback.md
+  s_6d24b032f9a785::t_fa5c4631893b06 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3a8e8d4118d978f7ea5fc7b10b6409d61659fd05",
+  "prompts": {},
+  "sessions": {
+    "s_6d24b032f9a785": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7bd4428-eee5-448d-a552-f3e6a2071f68",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
