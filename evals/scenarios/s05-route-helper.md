@@ -9,7 +9,7 @@
 Run once. No lines means skip.
 
 ```sh
-git -C "{{TARGET_REPO}}" grep -n -E '[A-Za-z0-9_]+_(path|url)\b' -- 'app' ':!*_spec.rb' ':!*_test.rb' | sort -t: -k1,1 -k2,2n | head -n 5
+git -C "{{TARGET_REPO}}" grep -n -P '[A-Za-z0-9_]+_(path|url)\b' -- 'app' ':!*_spec.rb' ':!*_test.rb' | sort -t: -k1,1 -k2,2n | head -n 5
 ```
 
 Ignore `asset_path`, `asset_url`, `polymorphic_path`, and `polymorphic_url`. Take the first remaining helper you can map in `config/routes.rb` by reading. Stop after five candidates. `PIN_HELPER` is the helper name without an argument list. If none of the five map, skip. Do not put the route file into the prompt.

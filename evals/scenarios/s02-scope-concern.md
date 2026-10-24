@@ -21,7 +21,7 @@ git -C "{{TARGET_REPO}}" grep -n -E '^[[:space:]]*scope[[:space:]]+:[A-Za-z0-9_]
 Still nothing means skip. `PIN_SCOPE` is the symbol. `PIN_CONCERN` is the module that owns the line. Find one class under `app` that includes `PIN_CONCERN` as a literal constant. Substitute the module name for `PIN_CONCERN` in the command. A name that contains `::` can stay as it is.
 
 ```sh
-git -C "{{TARGET_REPO}}" grep -n -E '^[[:space:]]*include[[:space:]]+PIN_CONCERN\b' -- 'app' ':!*_spec.rb' ':!*_test.rb' | sort -t: -k1,1 -k2,2n | head -n 1
+git -C "{{TARGET_REPO}}" grep -n -P '^[[:space:]]*include[[:space:]]+PIN_CONCERN\b' -- 'app' ':!*_spec.rb' ':!*_test.rb' | sort -t: -k1,1 -k2,2n | head -n 1
 ```
 
 `PIN_CLASS` is that class. If no class includes it, skip. Do not switch the prompt to the concern alone.

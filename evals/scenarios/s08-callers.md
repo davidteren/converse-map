@@ -9,13 +9,13 @@
 Run once. No lines means skip. There is no service in the tree, or none named this way.
 
 ```sh
-git -C "{{TARGET_REPO}}" grep -n -E '^class [A-Za-z0-9:]+Service\b' -- 'app' ':!*_spec.rb' ':!*_test.rb' | sort -t: -k1,1 -k2,2n | head -n 1
+git -C "{{TARGET_REPO}}" grep -n -P '^class [A-Za-z0-9:]+Service\b' -- 'app' ':!*_spec.rb' ':!*_test.rb' | sort -t: -k1,1 -k2,2n | head -n 1
 ```
 
 `PIN_CLASS` is the class name without a leading `::`. `PIN_FILE` is the file. Call sites, for the gold only. Substitute both tokens:
 
 ```sh
-git -C "{{TARGET_REPO}}" grep -n -E '\bPIN_CLASS\b' -- 'app' ':!*_spec.rb' ':!*_test.rb' ':!PIN_FILE'
+git -C "{{TARGET_REPO}}" grep -n -P '\bPIN_CLASS\b' -- 'app' ':!*_spec.rb' ':!*_test.rb' ':!PIN_FILE'
 ```
 
 Drop comments and the class's own file. Sort the rest. If more than 40 lines remain, keep the first 40 and write `truncated: 40`.

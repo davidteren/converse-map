@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** The agent connection branch now has the run logs from `main`, and its tests pass (EP-05, F-11).
-**What you do next:** Try `codegrasp serve` in Claude Code and Grok, then merge pull request #24 (EP-05, F-11).
+**What we finished:** Eval pins that need a word boundary now use `git grep -P`, so they work with Apple Git on a Mac.
+**What you do next:** Merge the pin fix, then run the eval scenarios on miela_app.
 
 ## Board
 

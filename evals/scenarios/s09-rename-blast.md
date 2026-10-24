@@ -19,7 +19,7 @@ Skip `initialize`, `to_s`, and `inspect`. Skip a name shorter than 5 characters,
 Gold references, not the prompt. Substitute `PIN_METHOD`:
 
 ```sh
-git -C "{{TARGET_REPO}}" grep -n -E '\bPIN_METHOD\b' -- 'app' ':!*_spec.rb' ':!*_test.rb'
+git -C "{{TARGET_REPO}}" grep -n -P '\bPIN_METHOD\b' -- 'app' ':!*_spec.rb' ':!*_test.rb'
 ```
 
 Mark each remaining line as `reference` or `text`. A reference is a call, a symbol argument that is this method (`:PIN_METHOD` passed as a callback or a `delegate`), or the definition. Text is a comment, a string, or a different method with the same name on another class. When the same name is common and you cannot tell, mark `text` and say you were unsure. Cap `reference` lines at 40 and write `truncated: 40`.
