@@ -31,13 +31,17 @@ PARTIAL = {
 }
 
 
-def search(repo: str, question: str, limit: int = LIMIT) -> dict:
+def search(repo: str, question: str, limit: int = LIMIT, *, keyword_only: bool = False,
+           profile: str = "code", path_prefix: str | None = None) -> dict:
     """The best chunks for a question, from both lenses, in the INDEX result shape."""
     question = question.strip()
     if not question:
         raise CodegraspError('the question is empty; ask one, such as `codegrasp search "where are invoices totalled"`')
     if not 1 <= limit <= MAX_LIMIT:
         raise CodegraspError(f"--limit must be from 1 to {MAX_LIMIT}, not {limit}")
+    if profile not in ("code", "documents"):
+        raise CodegraspError("profile must be 'code' or 'documents'")
+    path_prefix = validate_path_prefix(path_prefix)
     root = walk.repo_root(repo)
     store.check_folder(root)  # the same guards as status: search results reach an agent's context
     name = walk.tracked_name(root, store.FOLDER)
@@ -52,21 +56,41 @@ def search(repo: str, question: str, limit: int = LIMIT) -> dict:
             raise store.NeedsRebuild(needs)
         # The network call comes before the snapshot: a snapshot held for as long as OpenRouter
         # takes (up to 31 seconds) would keep SQLite from resetting the WAL while a run writes.
-        asked = _ask(question)
+        if keyword_only:
+            asked = None, {"name": "vector", "status": "skipped", "reason": "keyword-only search makes no embedding request"}
+        elif not store.vector_count(conn, path_prefix):
+            reason = "this search scope has no stored vectors; keyword search is available" if path_prefix else index.NO_VECTORS
+            asked = None, {"name": "vector", "status": "skipped", "reason": reason}
+        else:
+            asked = _ask(question)
         store.begin_read(conn)  # both lenses read one snapshot, even while a run writes
         partial = _partial(root, conn)
         ranked: dict[str, list[int]] = {}
         lenses = []
-        for lens, (ids, entry) in (("keyword", _keyword(conn, question)), ("vector", _vector(conn, asked))):
+        for lens, (ids, entry) in (("keyword", _keyword(conn, question, path_prefix)),
+                                   ("vector", _vector(conn, asked, path_prefix))):
             if entry["status"] == "answered":
                 ranked[lens] = ids
                 entry = _with_note(entry, partial)
             lenses.append(entry)
-        return {"hits": _hits(conn, ranked, limit), "lenses": lenses}
+        return {"hits": _hits(conn, ranked, limit, profile), "lenses": lenses}
     except sqlite3.Error as error:
         raise store.index_error(store.db_path(root), error) from None
     finally:
         conn.close()
+
+
+def validate_path_prefix(path_prefix: str | None) -> str | None:
+    """A repository-relative file or directory name, never a traversal or an absolute path."""
+    if path_prefix is None:
+        return None
+    if not isinstance(path_prefix, str):
+        raise CodegraspError("path_prefix must be a relative file or directory path")
+    prefix = path_prefix.removesuffix("/")
+    if (not prefix or "\\" in prefix or "\x00" in prefix or ":" in prefix
+            or any(part in ("", ".", "..") for part in prefix.split("/"))):
+        raise CodegraspError("path_prefix must be a relative file or directory path without '.' or '..' segments")
+    return prefix
 
 
 def _partial(root, conn: sqlite3.Connection) -> str | None:
@@ -105,7 +129,7 @@ def _top(matches: Iterable[tuple[int, str]]) -> list[int]:
     return list(itertools.islice((chunk_id for chunk_id, path in matches if walk.deny_match(path) is None), DEPTH))
 
 
-def _keyword(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
+def _keyword(conn: sqlite3.Connection, question: str, path_prefix: str | None = None) -> tuple[list[int], dict]:
     query, dropped = keyword_query(question)
     if query is None:  # no query runs, so the lens did not answer (AGENTS.md rule 8: a skip is not a pass)
         reason = (
@@ -114,7 +138,8 @@ def _keyword(conn: sqlite3.Connection, question: str) -> tuple[list[int], dict]:
         )
         return [], {"name": "keyword", "status": "skipped", "reason": reason}
     try:
-        ids = _top(store.keyword_matches(conn, query))
+        matches = store.keyword_matches(conn, query) if path_prefix is None else store.keyword_matches(conn, query, path_prefix)
+        ids = _top(matches)
     except sqlite3.Error as error:
         return [], _failed("keyword", error)
     entry = {"name": "keyword", "status": "answered"}
@@ -135,7 +160,8 @@ def _ask(question: str) -> tuple[list[float] | None, dict | None]:
         return None, {"name": "vector", "status": "failed", "reason": error.message}
 
 
-def _vector(conn: sqlite3.Connection, asked: tuple[list[float] | None, dict | None]) -> tuple[list[int], dict]:
+def _vector(conn: sqlite3.Connection, asked: tuple[list[float] | None, dict | None],
+            path_prefix: str | None = None) -> tuple[list[int], dict]:
     query, entry = asked
     if query is None:
         return [], entry
@@ -153,11 +179,19 @@ def _vector(conn: sqlite3.Connection, asked: tuple[list[float] | None, dict | No
         # NOTE: a plain-Python scan of every vector, about 0.25 s at 8,000 chunks and 0.85 s at
         # 30,000 (measured). Past that, move the scan to numpy or sqlite-vec.
         # Negated scores, so equal scores keep the lower chunk id first.
-        scored = sorted((-math.sumprod(query, vector), chunk_id, path) for chunk_id, path, vector in store.vectors(conn))
+        vectors = store.vectors(conn) if path_prefix is None else store.vectors(conn, path_prefix)
+        scored = sorted((-math.sumprod(query, vector), chunk_id, path) for chunk_id, path, vector in vectors)
         ids = _top((chunk_id, path) for _, chunk_id, path in scored)
+        total = store.chunk_count(conn, path_prefix)
     except sqlite3.Error as error:
         return [], _failed("vector", error)
-    return ids, {"name": "vector", "status": "answered"}
+    if not scored:
+        reason = "this search scope has no stored vectors; keyword search is available" if path_prefix else index.NO_VECTORS
+        return [], {"name": "vector", "status": "skipped", "reason": reason}
+    entry = {"name": "vector", "status": "answered"}
+    if len(scored) < total:
+        entry["note"] = f"{total - len(scored)} chunks have no vectors; vector search covers only embedded chunks"
+    return ids, entry
 
 
 def _failed(name: str, error: sqlite3.Error) -> dict:
@@ -181,7 +215,8 @@ def secondary(path: str) -> bool:
     )
 
 
-def fuse(ranked: dict[str, list[int]], place: Callable[[int], tuple[str, int]]) -> list[tuple[int, list[str]]]:
+def fuse(ranked: dict[str, list[int]], place: Callable[[int], tuple[str, int]],
+         profile: str = "code") -> list[tuple[int, list[str]]]:
     """Reciprocal rank fusion: each lens adds 1 / (K + rank), times SECONDARY_WEIGHT for a Markdown
     or test chunk. Ties break by path, then start line.
 
@@ -191,7 +226,7 @@ def fuse(ranked: dict[str, list[int]], place: Callable[[int], tuple[str, int]]) 
     found: dict[int, list[str]] = {}
     for lens, ids in ranked.items():
         for rank, chunk_id in enumerate(ids, 1):
-            share = SECONDARY_WEIGHT if secondary(place(chunk_id)[0]) else 1.0
+            share = SECONDARY_WEIGHT if profile == "code" and secondary(place(chunk_id)[0]) else 1.0
             scores[chunk_id] = scores.get(chunk_id, 0.0) + share / (FUSION_K + rank)
             found.setdefault(chunk_id, []).append(lens)
     order = sorted(scores, key=lambda chunk_id: (-scores[chunk_id], place(chunk_id)))
@@ -204,10 +239,11 @@ def cut_snippet(text: str) -> tuple[str, bool]:
     return snippet, snippet != text
 
 
-def _hits(conn: sqlite3.Connection, ranked: dict[str, list[int]], limit: int) -> list[dict]:
+def _hits(conn: sqlite3.Connection, ranked: dict[str, list[int]], limit: int, profile: str = "code") -> list[dict]:
     chunks = store.chunks_by_id(conn, {chunk_id for found in ranked.values() for chunk_id in found})
     hits = []
-    for chunk_id, found_by in fuse(ranked, lambda chunk_id: (chunks[chunk_id].path, chunks[chunk_id].start_line))[:limit]:
+    hashes = store.source_hashes(conn, (found.path for found in chunks.values()))
+    for chunk_id, found_by in fuse(ranked, lambda chunk_id: (chunks[chunk_id].path, chunks[chunk_id].start_line), profile)[:limit]:
         found = chunks[chunk_id]
         snippet, truncated = cut_snippet(found.text)
         hits.append(
@@ -220,6 +256,7 @@ def _hits(conn: sqlite3.Connection, ranked: dict[str, list[int]], limit: int) ->
                 "kind": found.kind,
                 "name": found.symbol or found.heading or None,  # a section with no heading has none
                 "truncated": truncated,
+                "source_sha256": hashes[found.path],
             }
         )
     return hits
