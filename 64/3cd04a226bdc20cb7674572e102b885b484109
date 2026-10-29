@@ -1,0 +1,19 @@
+tests/test_index.py
+  s_0c2c80356ff7c8::t_0c639fee4fd572 655
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "643cd04a226bdc20cb7674572e102b885b484109",
+  "prompts": {},
+  "sessions": {
+    "s_0c2c80356ff7c8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1830d-1019-7711-adf3-fc4c33ac9ec6",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
