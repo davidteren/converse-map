@@ -652,7 +652,7 @@ def test_the_json_reports_keep_their_keys(capsys, sample_repo):
     assert set(report["chunks"]) == {"total", "written"}
     assert set(status_json(capsys, sample_repo)) == {
         "repo", "index", "state", "reason", "schema_version", "model", "dimensions", "last_indexed_at",
-        "files_indexed", "chunks", "skipped", "lenses", "chunks_embedded", "chunks_without_vectors",
+        "files_indexed", "chunks", "skipped", "lenses", "chunks_embedded", "chunks_without_vectors", "last_embedded_at",
     }
 
 
