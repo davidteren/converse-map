@@ -191,7 +191,7 @@ def build_parser() -> argparse.ArgumentParser:
     index_cmd = commands.add_parser(
         "index",
         parents=[repo],
-        help="build or refresh the index; sends the code to OpenRouter and needs OPENROUTER_API_KEY",
+        help="build or refresh the index; --keyword-only keeps it local without an API key",
         description="Build or refresh the index. It sends the text of each new or changed file to OpenRouter, "
         "which costs money, and it needs OPENROUTER_API_KEY. "
         "Use --keyword-only to build a local index without an API key or network calls.",

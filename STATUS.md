@@ -2,7 +2,7 @@
 
 **What this is:** CodeGrasp finds relevant source context in a local Git checkout.
 **What we finished:** A flagged local mode now builds a research map and returns bounded source evidence without API calls.
-**What you do next:** Try the research map with the commands in README.md and review the prototype pull request.
+**What you do next:** Try the research map with the commands in README.md and review pull request #50, the local research context prototype.
 
 ## Research context prototype
 
