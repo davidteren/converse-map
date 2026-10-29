@@ -1,0 +1,69 @@
+src/codegrasp/index.py
+  s_0c2c80356ff7c8::t_70522b4a83eb63 53,60-61,183,230,276,297,304,458-459
+  s_0c2c80356ff7c8::t_c973fd8e760f6c 353
+  s_0c2c80356ff7c8::t_9c4d0efdb49401 201-202
+  s_0c2c80356ff7c8::t_84ee8bb3bdd387 442
+  s_0c2c80356ff7c8::t_b98452f9122ffd 30-50,153-154,225-228,284-285,403
+  s_0c2c80356ff7c8::t_269e436b0ebff3 29,100-101,109-110,123-124,135,181,184-185,200,206,243,261,264-265,334-337,360-361,371-372,376,382-384,388-389,406-407,434,438-439,446-447
+tests/test_index.py
+  s_0c2c80356ff7c8::t_70522b4a83eb63 650,655
+src/codegrasp/corpus.py
+  s_0c2c80356ff7c8::t_211f8b81c62352 1-21,24-113,115,118-119,122-124,126-168,173-174,181,183-185,187-190
+  s_0c2c80356ff7c8::t_13261849f4ecb0 22-23,114,116-117,120-121,125
+  s_0c2c80356ff7c8::t_b3ee972549fa6e 169-172,175-180,182,186
+src/codegrasp/store.py
+  s_0c2c80356ff7c8::t_0e6dd723c96a16 460-462
+  s_0c2c80356ff7c8::t_c973fd8e760f6c 514-515
+  s_0c2c80356ff7c8::t_81996062cadeeb 5-6,25-26,56,310,314,316,355-356,366-384,463-472,510,520-521,528-530,563-572,574,577-578,582,584-585,589-594
+  s_0c2c80356ff7c8::t_7bc128c8929cde 595-596
+tests/test_store.py
+  s_0c2c80356ff7c8::t_9c4d0efdb49401 241,267-274,301
+  s_0c2c80356ff7c8::t_1a61375fd3e470 325-371
+tests/test_server.py
+  s_0c2c80356ff7c8::t_5ccd13eda1a2df 241,266-269
+  s_0c2c80356ff7c8::t_ccdd507fa6ab7b 557-558
+  s_0c2c80356ff7c8::t_f5fd2d068102df 69-72
+tests/test_index_local.py
+  s_0c2c80356ff7c8::t_e486666b1a9f72 1-41,45-87
+  s_0c2c80356ff7c8::t_1a61375fd3e470 42-44
+src/codegrasp/search.py
+  s_0c2c80356ff7c8::t_0e6dd723c96a16 34-35,42-44,59-61,64-65,70-71,76,83-95,132,141-142,163-164,182-183,185,188,191-194,218-219,229,242,245-246,259
+  s_0c2c80356ff7c8::t_c973fd8e760f6c 62-63,189-190
+tests/test_search.py
+  s_0c2c80356ff7c8::t_9c4d0efdb49401 223
+src/codegrasp/server.py
+  s_0c2c80356ff7c8::t_a3e3fa10118cf5 135-136,155
+  s_0c2c80356ff7c8::t_3d0cd00c62990c 156
+  s_0c2c80356ff7c8::t_fd3d90bda24f71 18,115-116,124-127,134,145,157-181
+src/codegrasp/cli.py
+  s_0c2c80356ff7c8::t_8d1bd914273882 9,75-76,110-111,129-160,196-197,205,234-237,240-259,264
+tests/test_corpus.py
+  s_0c2c80356ff7c8::t_75d84e30dc74d2 1-35,37-182,184-191,193-198,253-264
+  s_0c2c80356ff7c8::t_13ec1fd8576390 36,183,192
+  s_0c2c80356ff7c8::t_06070e21b932fa 199,201-205,250-252
+  s_0c2c80356ff7c8::t_6665011099c776 200,206-249
+tests/test_search_local.py
+  s_0c2c80356ff7c8::t_e486666b1a9f72 1-70
+README.md
+  s_0c2c80356ff7c8::t_cbebec9a22f748 13,79-102,105,211-213,216
+STATUS.md
+  s_0c2c80356ff7c8::t_c6b2cb57db5fb3 3-9
+docs/plans/2026-10-29-research-context.md
+  s_0c2c80356ff7c8::t_2ff9d95a4ecb58 1-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "80609b3238428e97b578ba80e534ce285abd2967",
+  "prompts": {},
+  "sessions": {
+    "s_0c2c80356ff7c8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1830d-1019-7711-adf3-fc4c33ac9ec6",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
