@@ -66,7 +66,10 @@ def two_file_repo(tmp_path):
 
 
 def child_server(*args, cwd):
-    return StdioServerParameters(command=sys.executable, args=["-m", "codegrasp", "serve", *args], cwd=cwd)
+    # The SDK starts children with a small environment. Bind the tested checkout,
+    # even when its interpreter comes from another checkout's virtual environment.
+    return StdioServerParameters(command=sys.executable, args=["-m", "codegrasp", "serve", *args], cwd=cwd,
+                                 env={"PYTHONPATH": str(HERE.parent / "src")})
 
 
 @pytest.mark.anyio
@@ -235,7 +238,7 @@ async def test_a_failed_resolution_keeps_its_own_message(monkeypatch, error, mes
 async def test_the_tool_list_states_what_each_tool_does(sample_repo):
     async with Client(build_server(str(sample_repo))) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
-    assert set(tools) == {"status", "search", "index"}
+    assert set(tools) == {"status", "search", "index", "map", "read"}
     assert all(tool.output_schema is None for tool in tools.values())
     status, search_tool, index_tool = tools["status"], tools["search"], tools["index"]
     assert status.input_schema["properties"] == {}
@@ -260,7 +263,10 @@ async def test_the_tool_list_states_what_each_tool_does(sample_repo):
     assert index_tool.annotations.destructive_hint is False
     assert index_tool.annotations.idempotent_hint is True
     assert index_tool.annotations.open_world_hint is True
-    assert index_tool.input_schema["properties"] == {}
+    assert index_tool.input_schema["properties"]["keyword_only"]["default"] is False
+    for name in ("map", "read"):
+        assert tools[name].annotations.read_only_hint is True
+        assert tools[name].annotations.open_world_hint is False
 
 
 @pytest.mark.anyio
@@ -548,7 +554,8 @@ async def test_the_index_tool_says_wait_while_a_first_build_runs(sample_repo, fa
 async def test_the_index_tool_refuses_under_the_lock_when_no_run_finished(capsys, sample_repo, fake_openrouter, monkeypatch):
     # Status said ready, then a stopped first build took its place: the run itself still refuses.
     stop_the_first_build(capsys, sample_repo, fake_openrouter)
-    ready = index.status(str(sample_repo)) | {"state": "ready", "last_indexed_at": "2026-10-16T00:00:00+00:00"}
+    ready = index.status(str(sample_repo)) | {"state": "ready", "last_indexed_at": "2026-10-16T00:00:00+00:00",
+                                             "last_embedded_at": "2026-10-16T00:00:00+00:00"}
     monkeypatch.setattr(index, "status", lambda _repo: ready)
     async with Client(build_server(str(sample_repo))) as client:
         result = await client.call_tool("index", {})

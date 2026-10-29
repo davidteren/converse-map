@@ -2,8 +2,8 @@
 
 This module does the SQLite work and owns every file in `.codegrasp/`: the index, its
 `.gitignore`, the run lock, and the run logs. `index.py` walks, reads, chunks, and calls it.
-The index is a cache: a schema change needs `codegrasp index --rebuild`, and
-there are no migrations.
+Schema 2 indexes remain readable. A write upgrades them to schema 3 without
+discarding chunks, keyword rows, or paid embeddings.
 """
 
 import fcntl
@@ -22,7 +22,8 @@ from codegrasp import CodegraspError
 from codegrasp.chunk import Chunk
 from codegrasp.embed import MODEL
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
+READABLE_VERSIONS = (2, SCHEMA_VERSION)
 FOLDER = ".codegrasp"
 DB_NAME = "index.sqlite"
 LOCK_NAME = "index.lock"
@@ -52,7 +53,7 @@ CREATE TABLE chunks (
     symbol TEXT,
     heading TEXT,
     text TEXT NOT NULL,
-    vector BLOB NOT NULL
+    vector BLOB
 );
 CREATE INDEX chunks_by_path ON chunks(path);
 CREATE VIRTUAL TABLE chunks_fts USING fts5(keyword_text, tokenize = 'porter unicode61');
@@ -306,13 +307,13 @@ _PROBE = (
 def _schema_version(path: Path, conn: sqlite3.Connection) -> int:
     """The index's schema version, or 0 for an empty file. NeedsRebuild for a file this CodeGrasp cannot use."""
     version, objects, tables = conn.execute(_PROBE).fetchone()
-    if version not in (0, SCHEMA_VERSION):
+    if version not in (0, *READABLE_VERSIONS):
         raise _wrong_version(path, version)
     if version == 0 and objects:  # a SQLite file that CodeGrasp did not create
         raise _unreadable(path, FOREIGN)
-    if version == SCHEMA_VERSION and tables < len(TABLES):
+    if version in READABLE_VERSIONS and tables < len(TABLES):
         raise _unreadable(path, NO_TABLES)
-    if version == SCHEMA_VERSION:
+    if version in READABLE_VERSIONS:
         model = get_meta(conn, "model")
         if model != MODEL:  # one embedding model per index (AGENTS.md hard rule 6)
             raise NeedsRebuild(
@@ -351,6 +352,8 @@ def connect(root: Path) -> sqlite3.Connection:
         conn.execute("PRAGMA secure_delete=ON")
         if version == 0:
             _create(conn)
+        elif version == 2:
+            _migrate_vectors(conn)
     except sqlite3.DatabaseError as error:
         conn.close()
         raise index_error(path, error) from None
@@ -358,6 +361,25 @@ def connect(root: Path) -> sqlite3.Connection:
         conn.close()
         raise
     return conn
+
+
+def _migrate_vectors(conn: sqlite3.Connection) -> None:
+    """Allow missing vectors, preserving old ids, FTS rows, and the id high-water mark."""
+    with _transaction(conn):
+        sequence = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'chunks'").fetchone()
+        conn.execute("""CREATE TABLE chunks_v3 (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            path TEXT NOT NULL REFERENCES files(path) ON DELETE CASCADE,
+            start_line INTEGER NOT NULL, end_line INTEGER NOT NULL,
+            kind TEXT NOT NULL, symbol TEXT, heading TEXT, text TEXT NOT NULL, vector BLOB
+        )""")
+        conn.execute("INSERT INTO chunks_v3 SELECT * FROM chunks")
+        conn.execute("DROP TABLE chunks")
+        conn.execute("ALTER TABLE chunks_v3 RENAME TO chunks")
+        conn.execute("CREATE INDEX chunks_by_path ON chunks(path)")
+        if sequence:
+            conn.execute("UPDATE sqlite_sequence SET seq = max(seq, ?) WHERE name = 'chunks'", sequence)
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 
 def check_sqlite() -> None:
@@ -435,8 +457,19 @@ def stored_files(conn: sqlite3.Connection) -> dict[str, tuple[str | None, str | 
     return {path: (sha, reason) for path, sha, reason in conn.execute("SELECT path, sha256, skip_reason FROM files")}
 
 
-def chunk_count(conn: sqlite3.Connection) -> int:
-    return conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+def chunk_count(conn: sqlite3.Connection, path_prefix: str | None = None) -> int:
+    clause, params = _path_clause(path_prefix)
+    return conn.execute(f"SELECT COUNT(*) FROM chunks WHERE 1 = 1{clause}", params).fetchone()[0]
+
+
+def vector_count(conn: sqlite3.Connection, path_prefix: str | None = None) -> int:
+    clause, params = _path_clause(path_prefix)
+    return conn.execute(f"SELECT COUNT(*) FROM chunks WHERE vector IS NOT NULL{clause}", params).fetchone()[0]
+
+
+def files_without_vectors(conn: sqlite3.Connection) -> set[str]:
+    """Files that need embedding even when their content hash has not changed."""
+    return {path for path, in conn.execute("SELECT DISTINCT path FROM chunks WHERE vector IS NULL")}
 
 
 def file_counts(conn: sqlite3.Connection) -> tuple[int, dict[str, int]]:
@@ -474,24 +507,27 @@ def replace_file(
     path: str,
     sha256: str | None,
     skip_reason: str | None,
-    rows: Iterable[tuple[Chunk, Sequence[float], str]],
+    rows: Iterable[tuple[Chunk, Sequence[float] | None, str]],
 ) -> int:
     """Write one file's row, and its chunks with their vectors and keyword rows, in one transaction.
 
-    Each row is (chunk, vector, keyword text). Returns the chunk count. The upsert never
+    Each row is (chunk, vector or None, keyword text). None means no embedding exists.
+    Returns the chunk count. The upsert never
     uses INSERT OR REPLACE: that deletes the row first, and the cascade would then delete
     the chunks this call writes.
     """
     rows = list(rows)
-    chunks = [(c.path, c.start_line, c.end_line, c.kind, c.symbol, c.heading, c.text, pack(v)) for c, v, _ in rows]
+    chunks = [(c.path, c.start_line, c.end_line, c.kind, c.symbol, c.heading, c.text,
+               pack(v) if v is not None else None) for c, v, _ in rows]
     with _transaction(conn):
         conn.execute(
             "INSERT INTO files(path, sha256, skip_reason) VALUES (?, ?, ?) "
             "ON CONFLICT(path) DO UPDATE SET sha256 = excluded.sha256, skip_reason = excluded.skip_reason",
             (path, sha256, skip_reason),
         )
-        if rows:  # check the length before the old chunks go
-            _check_dimensions(conn, {len(vector) for _, vector, _ in rows})
+        lengths = {len(vector) for _, vector, _ in rows if vector is not None}
+        if lengths:  # check the length before the old chunks go; absent vectors have no dimension
+            _check_dimensions(conn, lengths)
         _delete_chunks(conn, path)
         conn.executemany(
             "INSERT INTO chunks(path, start_line, end_line, kind, symbol, heading, text, vector) "
@@ -524,19 +560,38 @@ def _check_dimensions(conn: sqlite3.Connection, lengths: set[int]) -> None:
         )
 
 
-def keyword_matches(conn: sqlite3.Connection, query: str) -> Iterator[tuple[int, str]]:
-    """The chunk id and path of each keyword row that matches an FTS5 query, best bm25 first."""
-    yield from conn.execute(
-        "SELECT chunks_fts.rowid, chunks.path FROM chunks_fts JOIN chunks ON chunks.id = chunks_fts.rowid "
-        "WHERE chunks_fts MATCH ? ORDER BY bm25(chunks_fts)",
-        (query,),
+def _path_clause(path_prefix: str | None) -> tuple[str, tuple]:
+    """A file or directory boundary, with literal SQL parameters (no LIKE wildcards)."""
+    if path_prefix is None:
+        return "", ()
+    return " AND (chunks.path = ? OR substr(chunks.path, 1, ?) = ?)", (
+        path_prefix, len(path_prefix) + 1, path_prefix + "/"
     )
 
 
-def vectors(conn: sqlite3.Connection) -> Iterator[tuple[int, str, tuple[float, ...]]]:
+def keyword_matches(conn: sqlite3.Connection, query: str, path_prefix: str | None = None) -> Iterator[tuple[int, str]]:
+    """The chunk id and path of each keyword row that matches an FTS5 query, best bm25 first."""
+    clause, params = _path_clause(path_prefix)
+    yield from conn.execute(
+        "SELECT chunks_fts.rowid, chunks.path FROM chunks_fts JOIN chunks ON chunks.id = chunks_fts.rowid "
+        f"WHERE chunks_fts MATCH ?{clause} ORDER BY bm25(chunks_fts)",
+        (query, *params),
+    )
+
+
+def vectors(conn: sqlite3.Connection, path_prefix: str | None = None) -> Iterator[tuple[int, str, tuple[float, ...]]]:
     """Every chunk id with its path and its vector, one row at a time."""
-    for chunk_id, path, blob in conn.execute("SELECT id, path, vector FROM chunks"):
+    clause, params = _path_clause(path_prefix)
+    for chunk_id, path, blob in conn.execute(f"SELECT id, path, vector FROM chunks WHERE vector IS NOT NULL{clause}", params):
         yield chunk_id, path, unpack(blob)
+
+
+def source_hashes(conn: sqlite3.Connection, paths: Iterable[str]) -> dict[str, str | None]:
+    paths = list(set(paths))
+    if not paths:
+        return {}
+    marks = ", ".join("?" * len(paths))
+    return dict(conn.execute(f"SELECT path, sha256 FROM files WHERE path IN ({marks})", paths))
 
 
 def chunks_by_id(conn: sqlite3.Connection, ids: Iterable[int]) -> dict[int, Chunk]:

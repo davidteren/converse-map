@@ -6,7 +6,7 @@ import sqlite3
 import sys
 from importlib.metadata import version
 
-from codegrasp import CodegraspError, index, search, walk
+from codegrasp import CodegraspError, corpus, index, search, walk
 
 
 def _print_json(data: dict) -> None:
@@ -72,7 +72,8 @@ def format_status(report: dict) -> str:
 
 def cmd_index(args: argparse.Namespace) -> int:
     try:
-        report = index.run(args.repo, rebuild=args.rebuild, progress=lambda line: print(line, file=sys.stderr))
+        report = index.run(args.repo, rebuild=args.rebuild, progress=lambda line: print(line, file=sys.stderr),
+                           keyword_only=args.keyword_only)
     except CodegraspError as error:
         if args.json and error.report is not None:
             _print_json(error.report)
@@ -106,7 +107,8 @@ def format_result(result: dict) -> str:
 
 
 def cmd_search(args: argparse.Namespace) -> int:
-    result = search.search(args.repo, " ".join(args.question), args.limit)
+    result = search.search(args.repo, " ".join(args.question), args.limit,
+                           keyword_only=args.keyword_only, profile=args.profile, path_prefix=args.path)
     if args.json:
         _print_json(result)
     else:
@@ -121,6 +123,38 @@ def cmd_status(args: argparse.Namespace) -> int:
         _print_json(report)
     else:
         print(format_status(report))
+    return 0
+
+
+def cmd_map(args: argparse.Namespace) -> int:
+    report = corpus.map(args.repo, prefix=args.path, limit=args.limit, offset=args.offset)
+    if args.json:
+        _print_json(report)
+    else:
+        print(f"repo: {report['repo']}\npath: {report['prefix'] or '.'}\nstate: {report['state']}")
+        coverage = report["coverage"]
+        print(f"files: {coverage['indexed_files']} indexed; {coverage['skipped_files']} skipped; "
+              f"{coverage['unindexed_files']} not indexed; {_counts(coverage['denied'])} denied")
+        for entry in report["entries"]:
+            suffix = "/" if entry["kind"] == "directory" else ""
+            print(f"{entry['path']}{suffix} ({entry['indexed_files']} indexed)")
+            for heading in entry["headings"]:
+                print(f"  {heading['start_line']}: {heading['heading']}")
+        if report["pagination"]["next_offset"] is not None:
+            print(f"next offset: {report['pagination']['next_offset']}")
+    return 0
+
+
+def cmd_read(args: argparse.Namespace) -> int:
+    report = corpus.read(args.repo, args.path, start_line=args.start_line, end_line=args.end_line,
+                         max_chars=args.max_chars)
+    if args.json:
+        _print_json(report)
+    else:
+        print(f"{report['path']}:{report['start_line']}-{report['end_line']} (sha256 {report['sha256']})")
+        print(report["content"], end="" if report["content"].endswith("\n") else "\n")
+        if report["truncated"]:
+            print(f"(range cut; next start line: {report['next_start_line']})")
     return 0
 
 
@@ -159,7 +193,8 @@ def build_parser() -> argparse.ArgumentParser:
         parents=[repo],
         help="build or refresh the index; sends the code to OpenRouter and needs OPENROUTER_API_KEY",
         description="Build or refresh the index. It sends the text of each new or changed file to OpenRouter, "
-        "which costs money, and it needs OPENROUTER_API_KEY.",
+        "which costs money, and it needs OPENROUTER_API_KEY. "
+        "Use --keyword-only to build a local index without an API key or network calls.",
         epilog="Exits 0 when the run finished, 1 when it stopped early (run it again to resume), "
         "and 2 for bad use or bad setup, such as no key. When a run stops partway on exit 2, "
         "the message says what it spent.",
@@ -167,6 +202,7 @@ def build_parser() -> argparse.ArgumentParser:
     index_cmd.add_argument(
         "--rebuild", action="store_true", help="delete the index and build it again, re-embedding every chunk (a paid call)"
     )
+    index_cmd.add_argument("--keyword-only", action="store_true", help="index locally without calling the embedding API")
     index_cmd.set_defaults(handler=cmd_index)
 
     status_cmd = commands.add_parser(
@@ -195,13 +231,37 @@ def build_parser() -> argparse.ArgumentParser:
     search_cmd.add_argument(
         "--limit", type=int, default=search.LIMIT, help=f"the most hits to return, 1 to {search.MAX_LIMIT} (default {search.LIMIT})"
     )
+    search_cmd.add_argument("--keyword-only", action="store_true", help="use only the local keyword lens, even if a key exists")
+    search_cmd.add_argument("--profile", choices=("code", "documents"), default="code",
+                            help="ranking profile; documents gives code and notes equal weight")
+    search_cmd.add_argument("--path", default=None, help="limit results to this relative file or folder prefix")
     search_cmd.set_defaults(handler=cmd_search)
+
+    map_cmd = commands.add_parser(
+        "map", parents=[repo], help="show a bounded folder and heading map from the existing index",
+        description="Show paths, observed headings, hashes, and coverage. Calls no network and never updates the index.")
+    map_cmd.add_argument("--path", default="", help="relative file or folder prefix (default: the Git root)")
+    map_cmd.add_argument("--limit", type=int, default=corpus.MAP_LIMIT, help=f"entries per page, 1 to {corpus.MAX_MAP_LIMIT}")
+    map_cmd.add_argument("--offset", type=int, default=0, help="number of entries to skip (default: 0)")
+    map_cmd.set_defaults(handler=cmd_map)
+
+    read_cmd = commands.add_parser(
+        "read", parents=[repo], help="read a bounded source range after checking its indexed hash",
+        description="Read an indexed file without following links. Refuses changed or excluded sources. "
+        "Calls no network and never updates the index.")
+    read_cmd.add_argument("path", help="literal source path relative to the Git root")
+    read_cmd.add_argument("--start-line", type=int, default=1, help="first line, counted from 1")
+    read_cmd.add_argument("--end-line", type=int, default=None,
+                         help=f"last line (default: {corpus.READ_LINES} lines; capped at {corpus.MAX_READ_LINES})")
+    read_cmd.add_argument("--max-chars", type=int, default=corpus.READ_CHARS,
+                         help=f"character cap, 1 to {corpus.MAX_READ_CHARS}")
+    read_cmd.set_defaults(handler=cmd_read)
 
     serve_cmd = commands.add_parser(
         "serve",
         help="run the local MCP server for one repo",
         description="Run a local MCP server over standard input and output. "
-        "Its index, search, and status tools return the same JSON as the commands. "
+        "Its index, search, status, map, and read tools return the same JSON as the commands. "
         "With --repo, a bad folder exits 2. Without --repo, the server still starts. "
         "A folder that is not a git repo makes every tool name that folder. "
         "Any other failure to resolve the current folder is returned as its own message.",

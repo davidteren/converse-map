@@ -238,7 +238,7 @@ def test_a_current_version_file_without_the_tables_needs_a_rebuild(tmp_path):
 
 
 def test_a_fresh_index_records_the_model_and_learns_the_vector_length_from_the_first_vector(conn):
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == store.SCHEMA_VERSION
     assert store.get_meta(conn, "model") == "voyageai/voyage-code-4"
     assert store.get_meta(conn, "dimensions") is None
     store.replace_file(conn, "a.rb", "sha-a", None, rows_for("a.rb", 1, size=64))
@@ -264,10 +264,14 @@ def test_a_stored_vector_reads_back_as_little_endian_float32(conn):
     assert store.unpack(blob) == (1.0, 0.0, 0.0, 0.0)
 
 
-def test_a_chunk_without_a_vector_is_refused(conn):
-    store.replace_file(conn, "a.rb", "sha-a", None, rows_for("a.rb", 1))
-    with pytest.raises(sqlite3.IntegrityError, match="NOT NULL"):
-        conn.execute("INSERT INTO chunks(path, start_line, end_line, kind, text) VALUES ('a.rb', 1, 1, 'code', 'x')")
+def test_a_chunk_without_a_vector_is_stored_as_null_and_is_searchable_by_keyword(conn):
+    c, _, words = rows_for("a.rb", 1)[0]
+    store.replace_file(conn, "a.rb", "sha-a", None, [(c, None, words)])
+    assert conn.execute("SELECT vector FROM chunks").fetchone() == (None,)
+    assert list(store.vectors(conn)) == []
+    assert store.get_meta(conn, "dimensions") is None
+    assert list(store.keyword_matches(conn, '"word1"'))
+    assert store.files_without_vectors(conn) == {"a.rb"}
 
 
 def test_a_vector_of_another_length_is_refused_and_the_file_is_not_written(conn):
@@ -294,7 +298,7 @@ def test_a_version_1_index_from_ep_03_needs_a_rebuild(tmp_path):
     store.ensure_folder(tmp_path)
     with sqlite3.connect(tmp_path / ".codegrasp/index.sqlite") as other:
         other.executescript("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); PRAGMA user_version = 1;")
-    with pytest.raises(store.NeedsRebuild, match="schema version 1, and this CodeGrasp reads version 2; run `codegrasp index --rebuild`"):
+    with pytest.raises(store.NeedsRebuild, match=f"schema version 1, and this CodeGrasp reads version {store.SCHEMA_VERSION}; run `codegrasp index --rebuild`"):
         store.connect(tmp_path)
 
 
@@ -318,3 +322,50 @@ def test_a_first_file_with_vectors_of_two_lengths_says_so(conn):
     with pytest.raises(store.NeedsRebuild) as raised:
         store.replace_file(conn, "a.rb", "sha-a", None, rows)
     assert "vectors of length 4, 8" in raised.value.message and "None" not in raised.value.message
+
+
+def test_version_2_reads_without_migration_and_upgrades_without_losing_paid_data(tmp_path):
+    store.ensure_folder(tmp_path)
+    legacy = sqlite3.connect(store.db_path(tmp_path), isolation_level=None)
+    legacy.executescript(store._SCHEMA.replace("vector BLOB\n", "vector BLOB NOT NULL\n")
+                         .replace(f"user_version = {store.SCHEMA_VERSION}", "user_version = 2"))
+    store.replace_file(legacy, "a.rb", "sha-a", None, rows_for("a.rb", 2))
+    store.replace_file(legacy, "deleted.rb", "sha-deleted", None, rows_for("deleted.rb", 10))
+    high = legacy.execute("SELECT seq FROM sqlite_sequence WHERE name = 'chunks'").fetchone()[0]
+    store.remove_file(legacy, "deleted.rb")
+    before = legacy.execute("SELECT * FROM chunks ORDER BY id").fetchall()
+    words = legacy.execute("SELECT rowid, keyword_text FROM chunks_fts ORDER BY rowid").fetchall()
+    legacy.close()
+    reader = store.open_readonly(tmp_path)
+    assert reader.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert reader.execute("SELECT * FROM chunks ORDER BY id").fetchall() == before
+    reader.close()
+    writer = store.connect(tmp_path)
+    assert writer.execute("PRAGMA user_version").fetchone()[0] == store.SCHEMA_VERSION
+    assert writer.execute("SELECT * FROM chunks ORDER BY id").fetchall() == before
+    assert writer.execute("SELECT rowid, keyword_text FROM chunks_fts ORDER BY rowid").fetchall() == words
+    assert store.get_meta(writer, "dimensions") == "4"
+    c, _, words = rows_for("new.md", 1)[0]
+    store.replace_file(writer, "new.md", "sha-new", None, [(c, None, words)])
+    assert writer.execute("SELECT id FROM chunks WHERE path = 'new.md'").fetchone()[0] > high
+    assert writer.execute("PRAGMA foreign_key_check").fetchall() == []
+    writer.close()
+
+
+def test_failed_version_2_upgrade_rolls_back_the_whole_schema_and_data(tmp_path):
+    store.ensure_folder(tmp_path)
+    conn = sqlite3.connect(store.db_path(tmp_path), isolation_level=None)
+    conn.executescript(store._SCHEMA.replace("vector BLOB\n", "vector BLOB NOT NULL\n")
+                      .replace(f"user_version = {store.SCHEMA_VERSION}", "user_version = 2"))
+    store.replace_file(conn, "a.rb", "sha-a", None, rows_for("a.rb", 2))
+    before = conn.execute("SELECT * FROM chunks ORDER BY id").fetchall()
+    # Fail after the old chunks table has gone; the transaction must restore it.
+    conn.set_authorizer(lambda action, *args: sqlite3.SQLITE_DENY if action == sqlite3.SQLITE_ALTER_TABLE else sqlite3.SQLITE_OK)
+    with pytest.raises(sqlite3.DatabaseError, match="not authorized"):
+        store._migrate_vectors(conn)
+    conn.set_authorizer(None)
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert conn.execute("SELECT * FROM chunks ORDER BY id").fetchall() == before
+    assert conn.execute("SELECT count(*) FROM chunks_fts").fetchone()[0] == 2
+    assert not conn.execute("SELECT name FROM sqlite_master WHERE name = 'chunks_v3'").fetchall()
+    conn.close()

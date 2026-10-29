@@ -10,7 +10,7 @@
 
 ## Status
 
-Phase 1 is in progress. The `codegrasp index`, `codegrasp status`, and `codegrasp search` commands run, and `codegrasp serve` exposes those three to an agent. Exact search and symbol lookup are not built yet. The build order is in [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md).
+Phase 1 is in progress. The `codegrasp index`, `codegrasp status`, and `codegrasp search` commands run, and `codegrasp serve` exposes index, search, status, map and read to an agent. Exact search and symbol lookup are not built yet. The build order is in [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md).
 
 The 2025 attempt is not this product. It tried to run a large embedding model on the Mac, then stopped. That history is on the branch `archive/2025-qodo-local-model`. Do not build on that code. The lesson is in the product requirements: use an embedding API, and split code by syntax.
 
@@ -76,9 +76,33 @@ Each lens reports a status:
 
 Search exits 0 when at least one lens answered, 1 when none did, and 2 for bad use or bad setup, such as no index, an index that needs a rebuild, or a limit out of range. It never changes the index. If the model starts to return vectors of another length, and search meets that change first, only the vector lens fails, and it says to rebuild. Keyword hits still come back. Search never writes, so `status` keeps saying `ready` until an index run embeds a changed file and meets the new length.
 
+## Map a research or documentation checkout locally
+
+The explicit local mode builds the same keyword index without an API key or a network call. It works on a Git checkout of notes as well as code. The default embedding workflow above is unchanged.
+
+```sh
+codegrasp index --repo /path/to/research --keyword-only --json
+codegrasp map --repo /path/to/research --limit 20 --json
+codegrasp map --repo /path/to/research --path planning-methods --json
+codegrasp search "breadboard affordances" --repo /path/to/research --keyword-only --profile documents --path planning-methods --limit 5 --json
+codegrasp read planning-methods/example/START.md --repo /path/to/research --start-line 1 --end-line 80 --json
+```
+
+Replace the example read path with an indexed path returned by the map or search. `--path` accepts a relative file or directory; it is applied before ranking. `--profile documents` gives notes the same weight as code. `--keyword-only` guarantees that index and search do not call the embedding service, even when a key is present.
+
+The map uses actual directory names and Markdown headings. These are observed labels, not inferred topics. It reports indexed, skipped, denied and unindexed counts. It returns immediate children, with `pagination.next_offset` for the next page. A map describes the index snapshot; it does not claim that all current content is fresh or understood.
+
+Read checks the current source hash before returning text. Changed files require an explicit refresh. Reads default to 80 lines and 12,000 characters, with maximums of 200 lines and 20,000 characters. Follow `next_start_line` for more. If a character limit cuts a line, the next request repeats that line; increase `--max-chars` when necessary. Search snippets carry `source_sha256`, the indexed source hash, and can be stale until a refresh. Deep reads refuse stale content.
+
+Local indexes store absent vectors as missing values. Status reports embedded and unembedded chunk counts. A later ordinary terminal `codegrasp index` backfills missing vectors and **uploads those chunks to OpenRouter**. Do that only when you intend to enable embeddings. A local first build does not authorize paid backfill through MCP.
+
+Index writes upgrade schema 2 to schema 3 transactionally. Existing vectors and keyword rows are retained. Older CodeGrasp versions cannot read schema 3; update all clients before writing with this version. Map, read, status and search do not migrate the index.
+
+A first local build on David's research checkout on 29 October 2026 took 13.54 seconds. Git listed 11,622 files; 1,702 files produced 6,688 chunks. The remaining 9,920 were skipped: 9,760 had long generated lines, 123 were binary, 36 exceeded the size cap and one was minified. This is preparation time on one machine, not proof of retrieval accuracy or complete semantic coverage. No model tokens or provider cost were incurred.
+
 ## Use from an agent
 
-An agent calls CodeGrasp through the local MCP server. The server has three tools, `index`, `search`, and `status`. Each one returns the same JSON as its command when the command finishes. When `index` stops partway, the tool returns the command's error sentence. That sentence says how far the run got and that the next run resumes. With `--json`, the command also prints the partial summary. The tool returns only the sentence, not that summary.
+An agent calls CodeGrasp through the local MCP server. The server has five tools: `index`, `search`, `status`, `map`, and `read`. Each one returns the same JSON as its command when the command finishes. When `index` stops partway, the tool returns the command's error sentence. That sentence says how far the run got and that the next run resumes. With `--json`, the command also prints the partial summary. The tool returns only the sentence, not that summary.
 
 1. Install the command, as in the Install section.
 2. Export `OPENROUTER_API_KEY` in your terminal and in the shell that starts the client. The key stays in that environment. Do not put it in a config file.
@@ -184,10 +208,12 @@ Markdown splits on ATX headings (`#` to `######`) only. A setext heading, a line
 
 ## What leaves the machine
 
-- `codegrasp index`, and the `index` tool, send the text of every file they index to OpenRouter, which passes it to Voyage AI to make the vectors. Each chunk goes with its path and its symbol or heading.
+`--keyword-only` index/search and the map/read commands make no API request. Their MCP equivalents use `keyword_only: true`. Local files remain in the ignored `.codegrasp` cache. The defaults below still apply when embeddings are enabled.
+
+- The default `codegrasp index`, and the default `index` tool, send the text of every file they index to OpenRouter, which passes it to Voyage AI to make the vectors. Each chunk goes with its path and its symbol or heading.
 - Files on the deny list above never leave the machine: CodeGrasp never opens them.
 - The deny list works on file names. A secret written into an ordinary source file, such as an initializer, is indexed and sent like any other text.
-- `codegrasp search`, and the `search` tool, send only the question to OpenRouter, to embed it. It sends no file text.
+- The default `codegrasp search`, and the default `search` tool, send only the question to OpenRouter, to embed it. It sends no file text.
 - Every request asks OpenRouter to route only to providers that do not keep their inputs (`provider.data_collection = deny`). The live check on 2026-09-29 showed that this routing works for `voyageai/voyage-code-4`.
 - CodeGrasp adds Voyage's documented query and document prefixes itself and never sends Voyage's `input_type` flag. The live check found the same vectors either way.
 - `scripts/openrouter_live_check.py` reruns that check. It sends only made-up text, never your code, and costs well under one cent. It exits 1 when OpenRouter refuses the no-collection routing. Run it again whenever the model changes.

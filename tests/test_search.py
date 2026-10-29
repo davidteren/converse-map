@@ -220,7 +220,7 @@ def test_the_json_result_shape(capsys, indexed, monkeypatch):
     result = search_json(capsys, indexed, "invoice total")
     assert set(result) == {"hits", "lenses"}
     for hit in result["hits"]:
-        assert set(hit) == {"path", "start_line", "end_line", "snippet", "found_by", "kind", "name", "truncated"}
+        assert set(hit) == {"path", "start_line", "end_line", "snippet", "found_by", "kind", "name", "truncated", "source_sha256"}
     assert result["lenses"] == [{"name": "keyword", "status": "answered"}, {"name": "vector", "status": "answered"}]
     monkeypatch.delenv(embed.KEY)
     skipped = lens(search_json(capsys, indexed, "invoice"), "vector")

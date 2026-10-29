@@ -1,8 +1,12 @@
 # STATUS
 
-**What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** The agent connection branch now has the run logs from `main`, and its tests pass (EP-05, F-11).
-**What you do next:** Try `codegrasp serve` in Claude Code and Grok, then merge pull request #24 (EP-05, F-11).
+**What this is:** CodeGrasp finds relevant source context in a local Git checkout.
+**What we finished:** A flagged local mode now builds a research map and returns bounded source evidence without API calls.
+**What you do next:** Try the research map with the commands in README.md and review the prototype pull request.
+
+## Research context prototype
+
+The `feat/research-context-map` branch adds local keyword indexing, document ranking, scoped search, a folder/heading map and source reads checked against indexed hashes. The original checkout and its installed command remain unchanged. See `docs/plans/2026-10-29-research-context.md` for scope and measured coverage. David waived the full review gate for this prototype on 29 October 2026; this does not establish merge readiness.
 
 ## Board
 
