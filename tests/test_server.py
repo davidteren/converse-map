@@ -26,11 +26,6 @@ from test_search import lens, small_repo
 HERE = Path(__file__).parent
 
 
-@pytest.fixture
-def anyio_backend():
-    return "asyncio"
-
-
 def tool_text(result) -> str:
     assert result.structured_content is None
     assert len(result.content) == 1
@@ -164,8 +159,11 @@ async def test_a_server_started_outside_a_repo_names_the_folder(tmp_path):
         async with Client(child_server(cwd=tmp_path)) as client:
             instructions = client.instructions
             result = await client.call_tool("status", {})
+            exact_result = await client.call_tool("exact", {"text": "x"})
     assert result.is_error is True
     assert tool_message(result, "status") == server.outside(f"not a git repository: {folder}")
+    assert exact_result.is_error is True
+    assert tool_message(exact_result, "exact") == server.outside(f"not a git repository: {folder}")
     assert instructions == server.outside(f"not a git repository: {folder}")
 
 
@@ -235,7 +233,7 @@ async def test_a_failed_resolution_keeps_its_own_message(monkeypatch, error, mes
 async def test_the_tool_list_states_what_each_tool_does(sample_repo):
     async with Client(build_server(str(sample_repo))) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
-    assert set(tools) == {"status", "search", "index"}
+    assert set(tools) == {"status", "search", "index", "exact"}  # test_exact.py checks the exact tool
     assert all(tool.output_schema is None for tool in tools.values())
     status, search_tool, index_tool = tools["status"], tools["search"], tools["index"]
     assert status.input_schema["properties"] == {}
@@ -592,7 +590,7 @@ async def test_a_server_asks_for_a_restart_after_codegrasp_changes_on_disk(
                 raise PackageNotFoundError("tree-sitter")
 
             monkeypatch.setattr(chunk, "installed_parser", gone)
-        for name, arguments in (("status", {}), ("search", {"question": "invoice"}), ("index", {})):
+        for name, arguments in (("status", {}), ("search", {"question": "invoice"}), ("index", {}), ("exact", {"text": "x"})):
             result = await client.call_tool(name, arguments)
             assert result.is_error is True
             assert tool_message(result, name) == server.RESTART

@@ -468,3 +468,48 @@ def test_a_tracked_index_folder_name_in_another_case_is_caught(sample_repo, monk
     listing = ".CODEGRAſP/index.sqlite\0".encode()  # no such folder on disk, so only the name can tell
     monkeypatch.setattr(walk, "_git", lambda args, cwd: subprocess.CompletedProcess(args, 0, listing, b""))
     assert walk.tracked_name(sample_repo, ".codegrasp") == ".CODEGRA\u017fP"
+
+
+def test_excludes_file_names_the_file_git_reads(tmp_path, sample_repo, monkeypatch):
+    root = walk.repo_root(sample_repo)
+    assert walk.excludes_file(root) is None  # nothing named, and no default file
+    default = Path(os.environ["HOME"]) / ".config/git/ignore"
+    default.parent.mkdir(parents=True)
+    default.write_text("*.tmp\n")
+    assert walk.excludes_file(root) == default
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    (tmp_path / "xdg/git").mkdir(parents=True)
+    (tmp_path / "xdg/git/ignore").write_text("*.tmp\n")
+    assert walk.excludes_file(root) == tmp_path / "xdg/git/ignore"
+    git(sample_repo, "config", "core.excludesFile", "my-excludes")  # relative to the repo
+    assert walk.excludes_file(root) is None  # named but missing: git reads no global file then
+    (sample_repo / "my-excludes").write_text("*.tmp\n")
+    assert walk.excludes_file(root) == root / "my-excludes"
+
+
+def test_a_git_config_git_cannot_read_fails_closed(sample_repo):
+    root = walk.repo_root(sample_repo)  # before the bad value, which repo_root would refuse too
+    git(sample_repo, "config", "core.excludesFile", "~cg-no-such-user/excludes")  # git cannot expand it
+    with pytest.raises(CodegraspError) as raised:
+        walk.excludes_file(root)
+    assert "git could not read its config" in raised.value.message
+
+
+def test_ignore_case_reads_git_s_setting(sample_repo):
+    root = walk.repo_root(sample_repo)
+    for setting, expected in (("true", True), ("false", False)):
+        git(sample_repo, "config", "core.ignoreCase", setting)
+        assert walk.ignore_case(root) is expected
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can search any folder")
+def test_an_excludes_file_behind_a_folder_that_cannot_be_searched_is_none(tmp_path, sample_repo):
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    (locked / "excludes").write_text("*.tmp\n")
+    git(sample_repo, "config", "core.excludesFile", str(locked / "excludes"))
+    locked.chmod(0)
+    try:
+        assert walk.excludes_file(walk.repo_root(sample_repo)) is None
+    finally:
+        locked.chmod(0o755)

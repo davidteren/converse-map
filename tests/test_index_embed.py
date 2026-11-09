@@ -14,7 +14,7 @@ import pytest
 
 from codegrasp import chunk, embed, index, store, walk
 from conftest import failing, git, http_error, make_repo
-from test_index import db, ids_by_path, index_json, log_note, run_cli, status_json
+from test_index import db, ids_by_path, index_json, index_lenses, log_note, run_cli, status_json
 
 
 def test_with_no_key_index_creates_nothing(capsys, sample_repo):
@@ -330,7 +330,7 @@ def test_a_model_that_starts_returning_another_vector_length_needs_a_rebuild(cap
     assert "vectors of length 32, and this index holds vectors of length 64" in message
     assert json.loads(out)["stopped_early"] + log_note(sample_repo) == message  # the message also names the log
     report = status_json(capsys, sample_repo)
-    assert report["state"] == "needs_rebuild" and not any(lens["available"] for lens in report["lenses"])
+    assert report["state"] == "needs_rebuild" and not any(lens["available"] for lens in index_lenses(report))
     assert report["reason"].startswith("the last index run found that the embedding model returned vectors of length 32, ")
     assert f"(re-embeds about {report['chunks']} chunks; costs cents)" in report["reason"]  # the size the index still has
     fake_openrouter.requests.clear()

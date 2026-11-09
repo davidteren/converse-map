@@ -175,7 +175,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 **Why.** Meaning search is weak at a precise name. An editor already answers "where is this defined" through a language service. Agents need both, and they should not have to open IntelliJ to get the basic answer.
 
-**How.** Exact search runs ripgrep. Symbol search talks to the language server for the repo. A missing tool is a skip.
+**How.** Exact search runs ripgrep. Symbol search talks to the language server for the repo. A missing tool is never an empty success: a command whose only lens cannot run exits 2, and `status` shows the lens as unavailable.
 
 **Features.** F-17, F-18
 
@@ -184,7 +184,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 | Size | Story |
 |---|---|
 | M | Exact search over a fixture repo, returning file and line. |
-| S | A missing ripgrep is a skip, not a crash and not an empty success. |
+| S | A missing ripgrep exits 2 with a message that names it, and `status` shows the exact lens as unavailable: not a crash and not an empty success. |
 | M | Ask a language server for a definition and for references. |
 | S | With no language server, skip and say so. Document that Rails-only facts stay with RubyMine. |
 

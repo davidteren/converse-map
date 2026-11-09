@@ -15,7 +15,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from codegrasp import CodegraspError, chunk, embed, store, walk
+from codegrasp import CodegraspError, chunk, embed, exact, store, walk
 
 MISSING = (
     "no index yet: a person builds the first index in a terminal with `codegrasp index` "
@@ -320,11 +320,12 @@ def status(repo: str) -> dict:
     network, and never changes the index."""
     result = _status(walk.repo_root(repo))
     # `schema_version` is set only when status read the index. A run may not have made one yet.
-    result["lenses"] = _lenses(result["state"], result["reason"], readable=result["schema_version"] is not None)
+    lenses = _index_lenses(result["state"], result["reason"], readable=result["schema_version"] is not None)
+    result["lenses"] = [*lenses, exact.ripgrep_status()]  # exact search needs no index
     return result
 
 
-def _lenses(state: str, reason: str | None, readable: bool) -> list[dict]:
+def _index_lenses(state: str, reason: str | None, readable: bool) -> list[dict]:
     """`available` means the lens can be asked. Status only reads the environment to find out."""
     if state in ("missing", "needs_rebuild") or not readable:
         return [{"name": name, "available": False, "reason": reason} for name in ("keyword", "vector")]

@@ -44,6 +44,11 @@ def db(repo):
     return sqlite3.connect(repo / ".codegrasp/index.sqlite")
 
 
+def index_lenses(report):
+    """The lenses that read the index. The exact lens (F-17) needs none, and test_exact.py covers its entry."""
+    return [lens for lens in report["lenses"] if lens["name"] in ("keyword", "vector")]
+
+
 def chunk_ids(repo):
     with db(repo) as conn:
         return dict(conn.execute("SELECT id, path FROM chunks").fetchall())
@@ -174,14 +179,14 @@ def test_status_reports_indexing_while_a_run_holds_the_lock(capsys, sample_repo)
     assert report["state"] == "indexing"
     assert "wait" in report["reason"]
     # No index file yet, so no lens can be asked: search would exit 2 now.
-    assert report["lenses"] == [{"name": name, "available": False, "reason": index.INDEXING} for name in ("keyword", "vector")]
+    assert index_lenses(report) == [{"name": name, "available": False, "reason": index.INDEXING} for name in ("keyword", "vector")]
 
 
 def test_while_a_run_updates_a_readable_index_both_lenses_stay_available(capsys, sample_repo):
     index_json(capsys, sample_repo)
     with store.run_lock(sample_repo):
         report = status_json(capsys, sample_repo)
-    assert report["state"] == "indexing" and all(lens["available"] for lens in report["lenses"])
+    assert report["state"] == "indexing" and all(lens["available"] for lens in index_lenses(report))
 
 
 @pytest.mark.parametrize("damage", ["garbage", "version"])
@@ -218,7 +223,7 @@ def test_status_json_after_a_run_matches_the_tables(capsys, sample_repo):
     assert report["skipped"] == run_report["skipped"]
     assert report["last_indexed_at"]
     assert (report["model"], report["dimensions"]) == ("voyageai/voyage-code-4", 64)  # 64: the fake's length
-    assert report["lenses"] == [{"name": "keyword", "available": True}, {"name": "vector", "available": True}]
+    assert index_lenses(report) == [{"name": "keyword", "available": True}, {"name": "vector", "available": True}]
 
 
 def test_status_text_leads_with_the_state_and_the_reason(capsys, sample_repo):
@@ -228,14 +233,14 @@ def test_status_text_leads_with_the_state_and_the_reason(capsys, sample_repo):
         "state: missing\nreason: no index yet: a person builds the first index in a terminal with `codegrasp index` "
         "(it sends this repo's code to OpenRouter)\n"
     )
-    assert out.endswith("lens keyword: unavailable\nlens vector: unavailable\n")  # the reason above, not three times
+    assert "\nlens keyword: unavailable\nlens vector: unavailable\nlens exact: " in out  # the reason above, not three times
 
 
 def test_status_text_gives_a_lens_its_own_reason(capsys, sample_repo, monkeypatch):
     index_json(capsys, sample_repo)
     monkeypatch.delenv("OPENROUTER_API_KEY")
     code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
-    assert out.splitlines()[-2:] == ["lens keyword: available", f"lens vector: unavailable, {embed.NO_KEY}"]
+    assert out.splitlines()[-3:-1] == ["lens keyword: available", f"lens vector: unavailable, {embed.NO_KEY}"]
 
 
 def test_index_text_prints_one_fact_per_line(capsys, sample_repo):
@@ -414,7 +419,7 @@ def test_status_text_when_ready_prints_the_counts(capsys, sample_repo):
     labels = [line.split(":", 1)[0] for line in out.splitlines()]
     assert labels == [
         "state", "repo", "index", "schema version", "model", "vector length", "last indexed", "files indexed",
-        "chunks", "skipped", "lens keyword", "lens vector",
+        "chunks", "skipped", "lens keyword", "lens vector", "lens exact",
     ]
     assert f"chunks: {run_report['chunks']['total']}\n" in out
 
@@ -702,7 +707,7 @@ def test_index_and_status_agree_on_a_linked_index_folder_that_git_tracks(capsys,
 def test_with_the_key_removed_the_vector_lens_is_unavailable(capsys, sample_repo, monkeypatch):
     index_json(capsys, sample_repo)
     monkeypatch.delenv(embed.KEY)
-    lenses = status_json(capsys, sample_repo)["lenses"]
+    lenses = index_lenses(status_json(capsys, sample_repo))
     assert lenses == [
         {"name": "keyword", "available": True},
         {"name": "vector", "available": False, "reason": embed.NO_KEY},
@@ -715,14 +720,14 @@ def test_another_model_makes_both_lenses_unavailable_and_status_still_exits_0(ca
         conn.execute("UPDATE meta SET value = 'openai/text-embedding-3-small' WHERE key = 'model'")
     report = status_json(capsys, sample_repo)  # asserts exit 0
     assert report["state"] == "needs_rebuild" and "codegrasp index --rebuild" in report["reason"]
-    assert all(lens == {"name": lens["name"], "available": False, "reason": report["reason"]} for lens in report["lenses"])
+    assert all(lens == {"name": lens["name"], "available": False, "reason": report["reason"]} for lens in index_lenses(report))
 
 
 def test_with_no_index_the_model_fields_are_null_and_no_lens_can_be_asked(capsys, sample_repo):
     report = status_json(capsys, sample_repo)
     assert report["state"] == "missing" and report["model"] is None and report["dimensions"] is None
-    assert [lens["available"] for lens in report["lenses"]] == [False, False]
-    assert all(lens["reason"] == index.MISSING for lens in report["lenses"])
+    assert [lens["available"] for lens in index_lenses(report)] == [False, False]
+    assert all(lens["reason"] == index.MISSING for lens in index_lenses(report))
 
 
 def test_the_key_appears_in_no_status_output(capsys, sample_repo, monkeypatch):
