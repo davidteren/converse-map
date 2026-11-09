@@ -513,3 +513,9 @@ def test_an_excludes_file_behind_a_folder_that_cannot_be_searched_is_none(tmp_pa
         assert walk.excludes_file(walk.repo_root(sample_repo)) is None
     finally:
         locked.chmod(0o755)
+
+
+def test_a_tracked_folder_name_with_a_unicode_fold_is_caught(sample_repo, monkeypatch):
+    listing = "\u017fecrets/x\0".encode()  # a long s: casefold maps it to `secrets`, lower() does not
+    monkeypatch.setattr(walk, "_git", lambda args, cwd: subprocess.CompletedProcess(args, 0, listing, b""))
+    assert walk.tracked_name(sample_repo, "secrets") == "\u017fecrets"
