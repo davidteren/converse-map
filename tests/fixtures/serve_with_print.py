@@ -2,8 +2,8 @@
 
 from mcp_types import CallToolResult, TextContent
 
-from codegrasp import walk
-from codegrasp.server import build_server, run_stdio
+from converse_map import walk
+from converse_map.server import build_server, run_stdio
 
 
 def main() -> None:

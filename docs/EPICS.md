@@ -1,4 +1,4 @@
-# CodeGrasp: Epics
+# Converse Insights Map: Epics
 
 Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point at `docs/PRD.md`.
 
@@ -6,7 +6,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 ## EP-01. A command that can pass or fail
 
-**What.** CodeGrasp becomes a command you can run. It reads a config, runs nothing from the network, and ends with a report and an exit code.
+**What.** Map becomes a command you can run. It reads a config, runs nothing from the network, and ends with a report and an exit code.
 
 **Why.** Every later check needs one runner. Without it, lint, tests, and Mutineer stay as separate habits.
 
@@ -19,7 +19,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 | Size | Story |
 |---|---|
 | S | Add the check command to the package EP-03 created. An empty check list exits 0. |
-| S | Read the config file. A missing file uses defaults. A broken file exits 2 and names the error. The file lives outside `.codegrasp/`: git ignores that folder, and a tracked file inside it makes CodeGrasp refuse the repo. |
+| S | Read the config file. A missing file uses defaults. A broken file exits 2 and names the error. The file lives outside `.conv-map/`: git ignores that folder, and a tracked file inside it makes Map refuse the repo. |
 | M | Run configured checks in order. Each child has a timeout. |
 | S | Print the text report and the JSON report. |
 | S | Map results to exit codes: 0 pass, 1 failed check, 2 bad use or bad config. |
@@ -49,12 +49,12 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 | M | Run the lint command from config and keep its exit code. |
 | M | Run the test command from config and keep its exit code. |
 | M | Run Mutineer when the gem is on the path. Skip with a clear line when it is not. |
-| S | A fixture repo in the tests proves that a failing child fails the CodeGrasp run. |
+| S | A fixture repo in the tests proves that a failing child fails the Map run. |
 | M | Store a finding with a path, a source, and a short text. Do not write any skill file. (F-20) |
 
 **Depends on.** EP-01
 
-**Done when.** A fixture with a failing check makes `codegrasp` exit 1, and a fixture without Mutineer exits 0 with a skip, not a pass, for that check.
+**Done when.** A fixture with a failing check makes `conv-map` exit 1, and a fixture without Mutineer exits 0 with a skip, not a pass, for that check.
 
 **Out of scope.** Installing Mutineer, copying its source, or choosing mutants.
 
@@ -62,7 +62,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 ## EP-03. The local index
 
-**What.** CodeGrasp reads the target repo and stores chunks in a SQLite file that is not part of the app.
+**What.** Map reads the target repo and stores chunks in a SQLite file that is not part of the app.
 
 **Why.** Search is only as good as the pieces it stores. Whole-file vectors were a reason the 2025 attempt failed.
 
@@ -74,10 +74,10 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 | Size | Story |
 |---|---|
-| M | Walk the repo with the ignore list, including `.env` and `.codegrasp/`. |
+| M | Walk the repo with the ignore list, including `.env` and `.conv-map/`. |
 | M | Split Markdown on headings and keep the heading path. |
 | L | Split code on the syntax tree, with path and symbol name in the chunk. |
-| M | Store chunks and file hashes in SQLite under `.codegrasp/`. |
+| M | Store chunks and file hashes in SQLite under `.conv-map/`. |
 | S | A second run rewrites only files whose hash changed. |
 
 **Depends on.** Nothing. EP-03 creates the Python package and the test run.
@@ -90,7 +90,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 ## EP-04. Search
 
-**What.** CodeGrasp turns chunks into vectors and answers a question with files and line ranges.
+**What.** Map turns chunks into vectors and answers a question with files and line ranges.
 
 **Why.** This is the planning half: the agent asks where the work lives instead of opening files at random.
 
@@ -107,7 +107,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 | S | If the API key is missing, exit 2 and do not leave a half-written index. |
 | M | Keyword search over the same SQLite file. |
 | M | Merge keyword hits and vector hits. Return path, lines, and snippet. |
-| M | Run the same questions against Augment and CodeGrasp. Commit the hits, the query times, and the tokens returned (F-21). |
+| M | Run the same questions against Augment and Map. Commit the hits, the query times, and the tokens returned (F-21). |
 
 **Depends on.** EP-03
 
@@ -150,15 +150,16 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 **How.** A GitHub Action runs the Phase 1 command. Rerank is optional. A spec file is a query, not an editor.
 
-**Features.** F-12, F-13, F-14, F-15
+**Features.** F-12, F-13, F-14, F-15, F-22
 
 **Stories.**
 
 | Size | Story |
 |---|---|
-| M | Add a GitHub Action that fails the job when CodeGrasp exits 1. |
+| M | Add a GitHub Action that fails the job when Map exits 1. |
 | M | Optional rerank of the top hits, skipped cleanly when it is not configured. |
 | M | Given a spec file, list the code and docs it is likely to touch. |
+| S | Return code hits and doc hits as two groups, so the agent can compare them (F-22). |
 | S | Document how to add another shell check in the config only. |
 
 **Depends on.** EP-02 for the action. EP-05 for the spec check and rerank.
@@ -249,3 +250,4 @@ Every feature has one primary epic.
 | F-19 Shared index | EP-08 |
 | F-20 Findings tied to a file | EP-02 |
 | F-21 The Augment comparison | EP-04 |
+| F-22 Code and docs side by side | EP-06 |

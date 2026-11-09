@@ -15,14 +15,14 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from codegrasp import CodegraspError, chunk, embed, exact, store, walk
+from converse_map import MapError, chunk, embed, exact, store, walk
 
 MISSING = (
-    "no index yet: a person builds the first index in a terminal with `codegrasp index` "
+    "no index yet: a person builds the first index in a terminal with `conv-map index` "
     "(it sends this repo's code to OpenRouter)"
 )
 UNFINISHED = (
-    "no index run has finished yet: a person finishes the build in a terminal with `codegrasp index` "
+    "no index run has finished yet: a person finishes the build in a terminal with `conv-map index` "
     "(it sends this repo's code to OpenRouter)"
 )
 INDEXING = "an index run is in progress; wait for it to finish"
@@ -35,7 +35,7 @@ def incomplete(cause: str | None, log: Path | None) -> str:
     it clears that cause. The log's first line says which run it is.
     """
     detail = f" ({cause})" if cause else ""
-    reason = f"an index run stopped early{detail}; run `codegrasp index` to finish it"
+    reason = f"an index run stopped early{detail}; run `conv-map index` to finish it"
     return f"{reason}; the latest run log is at {log}" if log else reason
 
 
@@ -64,8 +64,8 @@ def committed(name: str) -> str:
     """Why an index that git tracks cannot be trusted. `name` is the folder as git tracks it."""
     alias = "" if name == store.FOLDER else f", a name that can reach {store.FOLDER}/"
     return (
-        f"git tracks files under {name}/{alias}, so the index there may not be one CodeGrasp built; "
-        f"run `git rm -r --cached -- {shlex.quote(name)}`, then `codegrasp index --rebuild`"
+        f"git tracks files under {name}/{alias}, so the index there may not be one conv-map built; "
+        f"run `git rm -r --cached -- {shlex.quote(name)}`, then `conv-map index --rebuild`"
     )
 
 
@@ -89,24 +89,24 @@ def run(
     store.check_sqlite()  # before the paid key check, and before --rebuild deletes anything
     root = walk.repo_root(repo)
     walk.list_files(root)  # a run whose files git cannot list stops before it creates anything
-    store.check_folder(root)  # a linked `.codegrasp` gets the link message, as in status
+    store.check_folder(root)  # a linked `.conv-map` gets the link message, as in status
     name = walk.tracked_name(root, store.FOLDER)
     if name:
-        raise CodegraspError(committed(name))
-    # The key check, before `.codegrasp/` exists, so a run with no usable key leaves nothing behind.
+        raise MapError(committed(name))
+    # The key check, before `.conv-map/` exists, so a run with no usable key leaves nothing behind.
     client = embed.Client()
     if rebuild:  # one tiny paid request, so a bad key, no credits, or no network deletes nothing
         progress("checking the key with one small request before the rebuild")
         try:
-            client.query("codegrasp")
+            client.query("conv-map")
         except (embed.KeyRejected, embed.CallFailed, embed.TimedOut) as error:
-            raise CodegraspError(f"the rebuild stopped before it deleted anything: {error.message}") from None
+            raise MapError(f"the rebuild stopped before it deleted anything: {error.message}") from None
     store.ensure_folder(root)
     begun = datetime.now(UTC)  # names this run's log
     # The log is made only under the lock, so a run that finds another run going makes none. Making it removes the
     # oldest logs, so 10 stay.
     with store.run_lock(root), store.new_log(root, begun) as (log_file, log_path):
-        command = f"codegrasp index{' --rebuild' if rebuild else ''} --repo {shlex.quote(str(root))}"
+        command = f"conv-map index{' --rebuild' if rebuild else ''} --repo {shlex.quote(str(root))}"
         store.write_log(log_file, f"{begun.isoformat(timespec='seconds')} {command}\n")
 
         def logged(line: str) -> None:
@@ -117,17 +117,17 @@ def run(
             # List again under the lock: a run that held it first may have indexed new files.
             paths = walk.list_files(root)
             if refresh_only and not store.db_path(root).exists():
-                raise CodegraspError(MISSING)
+                raise MapError(MISSING)
             if rebuild:
                 store.delete_index(root)
             conn = store.connect(root)
             try:
                 if refresh_only and store.get_meta(conn, "last_indexed_at") is None:  # set when a run finishes
-                    raise CodegraspError(UNFINISHED)
+                    raise MapError(UNFINISHED)
                 report = _Run(conn, root, client, logged, started).run(paths)
             finally:
                 conn.close()
-        except CodegraspError as error:
+        except MapError as error:
             ended = store.write_log(log_file, _ending(f"stopped with exit {error.exit_code}: {error.message}", error.report))
             # The run did work, its log says how it ended, and the path still shows that log.
             if error.report is not None and ended and store.names_log(log_file, log_path):
@@ -230,9 +230,9 @@ class _Run:
         except (OSError, sqlite3.Error) as error:
             reason = self.reason(error)
             self.record("stop_cause", reason)
-            raise CodegraspError(
+            raise MapError(
                 f"index stopped: {reason}; {done} of {len(paths)} files checked, and no file was embedded yet; "
-                "run `codegrasp index` again to resume",
+                "run `conv-map index` again to resume",
                 exit_code=1,
                 report=self.report(reason),
             ) from error
@@ -251,14 +251,14 @@ class _Run:
             self.record("stop_cause", error.message)
             detail = self.partway(len(changed), error.message)
             raise embed.KeyRejected(
-                f"{detail}; then run `codegrasp index` again to resume", report=self.report(detail)
+                f"{detail}; then run `conv-map index` again to resume", report=self.report(detail)
             ) from error
         except (embed.CallFailed, embed.TimedOut, OSError, sqlite3.Error) as error:
             cause = self.reason(error)
             self.record("stop_cause", cause)
             reason = f"stopped after {self.committed} of {len(changed)} changed files: {cause}"
-            raise CodegraspError(
-                f"{reason}; run `codegrasp index` again to resume", exit_code=1, report=self.report(reason)
+            raise MapError(
+                f"{reason}; run `conv-map index` again to resume", exit_code=1, report=self.report(reason)
             ) from error
         return self.report(None)
 
@@ -280,7 +280,7 @@ class _Run:
         """Why the run stopped. A damaged index file is bad setup instead: a new run fails the same way."""
         if isinstance(error, sqlite3.Error) and store.damaged(error):
             raise store.index_error(store.db_path(self.root), error) from None
-        return error.message if isinstance(error, CodegraspError) else f"{type(error).__name__}: {error}"
+        return error.message if isinstance(error, MapError) else f"{type(error).__name__}: {error}"
 
     def embed(self, changed: list[tuple[walk.Entry, bool, list[chunk.Chunk]]]) -> None:
         """Embed the changed files' chunks in the requests that `embed.batches` makes, across files.

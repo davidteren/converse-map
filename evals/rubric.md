@@ -65,7 +65,7 @@ Count the whole turn, including tool results.
 | 2 | 8,000 to 30,000 |
 | 3 | Under 8,000 |
 
-These bands are a yardstick for the harness. They are not a claim about CodeGrasp pricing. The first `codegrasp index` is not part of this score. F-21 still owns the Augment comparison.
+These bands are a yardstick for the harness. They are not a claim about Map pricing. The first `conv-map index` is not part of this score. F-21 still owns the Augment comparison.
 
 ## Latency
 
@@ -91,6 +91,6 @@ Score the config you actually ran, not the one you wish were installed.
 | 2 | Ran with one extra resident process, or an index that was already built |
 | 3 | Already configured. No extra resident process for this config, and no reindex |
 
-For a combined config, the score follows the heavier source. RubyMine open counts as a resident process. A language server the plugin started counts as one. An existing `.codegrasp/` index does not, until you had to rebuild it.
+For a combined config, the score follows the heavier source. RubyMine open counts as a resident process. A language server the plugin started counts as one. An existing `.conv-map/` index does not, until you had to rebuild it.
 
 On the failure scenario, friction records the setup you were told to break. A quit IDE is not a 0 if the point of that config was to observe the miss and the client reported it. A 0 is a setup so broken you learned nothing.

@@ -46,7 +46,7 @@ RubyMine should win through `analyze_calls` with incoming calls, after `search_s
 
 Ruby LSP should list references when the server supports them. Record a miss if it only finds the definition.
 
-CodeGrasp search returns chunks that share the name. The destination in [docs/CONTEXT.md](../../docs/CONTEXT.md) wants callers. The server the README ships does not have that lens. A name dump scores relevance if the gold lines appear, and symbol resolution only for lines the answer claims are calls. Do not treat the two as the same score.
+Map search returns chunks that share the name. The destination in [docs/CONTEXT.md](../../docs/CONTEXT.md) wants callers. The server the README ships does not have that lens. A name dump scores relevance if the gold lines appear, and symbol resolution only for lines the answer claims are calls. Do not treat the two as the same score.
 
 ## Record
 
@@ -57,7 +57,7 @@ Copy into `evals/results/YYYY-MM-DD-s08-callers-<config>.md`. Fill the gold firs
 - model:
 - ruby-lsp path: plugin | serena | n/a
 - RubyMine version:
-- CodeGrasp index state:
+- Map index state:
 - connected servers:
 - tools actually called:
 - answer quality notes:

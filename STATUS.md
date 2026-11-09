@@ -1,6 +1,6 @@
 # STATUS
 
-**What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
+**What this is:** Map gives a coding agent one call to find the right place in a repo.
 **What we finished:** Exact search with ripgrep works as a command and as a tool on the same server, in pull request #26 (F-17, EP-07).
 **What you do next:** Review pull request #26, then merge it (F-17, EP-07).
 
@@ -10,7 +10,7 @@ Use only these ids. They live in `docs/PRD.md`, `docs/EPICS.md`, and `docs/ROADM
 
 | Id | Meaning |
 |---|---|
-| F-1 to F-21 | Features in the product requirements. F-21 is the Augment comparison. |
+| F-1 to F-22 | Features in the product requirements. F-21 is the Augment comparison. F-22 is code and docs side by side. |
 | EP-01 to EP-08 | Epics |
 | Phase 1, Phase 2, Phase 3 | Build order in the roadmap |
 
@@ -30,13 +30,13 @@ Do not invent a second set of labels in chat.
 These replace the 2026-09-29 decisions on issues #18 and #20.
 
 - Issue #18: David asked for a recommendation. The missing-key message now suits both readers, and it keeps the key in the environment, never in a client's settings file: "export it in your shell and run the command again, or export it in the shell that starts the agent and restart the agent".
-- Issue #20: every index run writes `.codegrasp/last-run.log`. A run that stops after it did work can name that log at the end of its message (the INDEX gives the exact rule), so debugging can start there. A linked copy of the log (for example one kept with `ln`) never locks the folder: each run removes a link, a hard link, or a pipe at the log path and never follows it.
+- Issue #20: every index run writes `.conv-map/last-run.log`. A run that stops after it did work can name that log at the end of its message (the INDEX gives the exact rule), so debugging can start there. A linked copy of the log (for example one kept with `ln`) never locks the folder: each run removes a link, a hard link, or a pipe at the log path and never follows it.
 
 ## Decisions on 2026-10-16
 
 This replaces the log file and its link rule in the 2026-09-30 decision on issue #20.
 
-- Issue #22: each `codegrasp index` run that takes the run lock writes its own log. This includes a run refused after the lock. The path is `.codegrasp/logs/<UTC start time>.log`. When that name is not later than the newest log's name, the log takes one second after it. So names sort in run order. A new log removes the oldest, so the newest 10 stay. A stop message names that run's own log. A retry cannot remove it: it goes only when 10 newer logs exist. A stopped log describes only its own run. When the index is `incomplete`, `status` names the latest log, the newest one that is a file. A run refused before the lock still writes no log: no key, a failed `--rebuild` key check, or another run going. Issue #25 (tokens, cost, and commit for each run and search) is separate.
+- Issue #22: each `conv-map index` run that takes the run lock writes its own log. This includes a run refused after the lock. The path is `.conv-map/logs/<UTC start time>.log`. When that name is not later than the newest log's name, the log takes one second after it. So names sort in run order. A new log removes the oldest, so the newest 10 stay. A stop message names that run's own log. A retry cannot remove it: it goes only when 10 newer logs exist. A stopped log describes only its own run. When the index is `incomplete`, `status` names the latest log, the newest one that is a file. A run refused before the lock still writes no log: no key, a failed `--rebuild` key check, or another run going. Issue #25 (tokens, cost, and commit for each run and search) is separate.
 
 ## Open questions for David
 

@@ -1,31 +1,31 @@
-# CodeGrasp: Product Requirements
+# Converse Insights Map: Product Requirements
 
-**Status:** Draft v1.6. 2026-09-29
+**Status:** Draft v1.8. 2026-11-09
 **Owner:** David Teren
 **Repo:** private `github.com/davidteren/code_grasp`
-**Command name:** `codegrasp`
+**Command name:** `conv-map`
 
 ---
 
 ## 1. Overview
 
-**What.** CodeGrasp is the context layer for agent work in a repo. An agent asks where something lives and gets a file and a line range. It can look by meaning, by exact text, and, when a language server is installed, by symbol. Later, the same tool can run checks and keep a note of what failed.
+**What.** Map is the context layer for agent work in a repo. An agent asks where something lives and gets a file and a line range. It can look by meaning, by exact text, and, when a language server is installed, by symbol. Later, the same tool can run checks and keep a note of what failed.
 
-**Why.** The expensive miss happens before the pull request. An early stage turns a vague task into a plan, then into code, then into a review. If that stage never saw the real code, Mutineer and the GitHub review bots find the hole last. CodeGrasp exists so those early steps can see the repo the way Augment does today, without sending that job to Augment.
+**Why.** The expensive miss happens before the pull request. An early stage turns a vague task into a plan, then into code, then into a review. If that stage never saw the real code, Mutineer and the GitHub review bots find the hole last. Map exists so those early steps can see the repo the way Augment does today, without sending that job to Augment.
 
 **How.** A local MCP server answers questions about one checkout. Meaning search uses a SQLite index and an embedding API. Exact search calls ripgrep. Symbol search talks to a language server when one is present. A team can later run that index on a stronger machine and refresh it when a branch is merged. The laptop still calls MCP. Checks such as Mutineer stay a second stage. They produce findings. They do not replace the context.
 
-**Name.** CodeGrasp. Decided 2026-09-27. It is one part of the workflow, not the workflow. Mutineer stays the Ruby gem that changes code one line at a time. CodeGrasp may run that gem later as one check. It does not absorb it.
+**Name.** Map. Decided 2026-09-27. It is one part of the workflow, not the workflow. Mutineer stays the Ruby gem that changes code one line at a time. Map may run that gem later as one check. It does not absorb it.
 
 **The destination.** The finished product is one call. An agent uses it while planning, while changing code, and while reviewing. The call returns the place in the code, who uses it, what else moves, and the requirement when a person provided one. The picture is [docs/CONTEXT.md](CONTEXT.md). The features in this file are slices of that call. Do not build a lens that this file has not scheduled.
 
-**The loop around this repo.** CodeGrasp is the context layer for a modern agentic lifecycle. It is not one method, and it is not blind to the methods David already uses. Compound Engineering is one lifecycle. Spec-driven development is another. Any other software lifecycle in the agentic era counts the same way.
+**The loop around this repo.** Map is the context layer for a modern agentic lifecycle. It is not one method, and it is not blind to the methods David already uses. Compound Engineering is one lifecycle. Spec-driven development is another. Any other software lifecycle in the agentic era counts the same way.
 
-**Two harnesses.** An agent brings an internal harness. That harness is its reasoning, the skills it ships with, and the workflows it offers. A new model version can change that behaviour. CodeGrasp does not own that harness, and it does not try to freeze it.
+**Two harnesses.** An agent brings an internal harness. That harness is its reasoning, the skills it ships with, and the workflows it offers. A new model version can change that behaviour. Map does not own that harness, and it does not try to freeze it.
 
 The harness a team defines is external. The team writes a few skills. Each skill has one job, and the engineer points it at one input. Many agents, checks, and sub-skills run under those few names. The engineer recalls the names and the next step. The engineer does not have to learn the machinery. As that harness improves, more of it stays in the background.
 
-**Compound Engineering, as one external harness.** A vague task that starts at the plan step is sent to brainstorm first. Brainstorm produces a full plan. The work step follows. Review then runs code review, intent review, and Cubic. A pull request comes after that. Those skills stay outside this repo. They call CodeGrasp when they need the repo.
+**Compound Engineering, as one external harness.** A vague task that starts at the plan step is sent to brainstorm first. Brainstorm produces a full plan. The work step follows. Review then runs code review, intent review, and Cubic. A pull request comes after that. Those skills stay outside this repo. They call Map when they need the repo.
 
 **Spec-driven development, as another external harness.** The working example is the `ablefy-sdd` plugin in the private repo `elopage/ablefy_stack`. The engineer calls five skills. The plugin names are `sdd-brainstorm`, `sdd-spec`, `sdd-implement-epic`, `sdd-verify-epic`, and `sdd-init-docs`. The short names `brainstorm`, `spec`, `implement-epic`, `verify-epic`, and `init-docs` still mean the same commands.
 
@@ -37,7 +37,7 @@ The harness a team defines is external. The team writes a few skills. Each skill
 | Verify epic | You want an independent check | The epic identifier |
 | Init docs | The written domain context is stale | One domain, such as payments |
 
-Brainstorm turns that epic into a PRD by asking the user, in rounds, until the PRD is about 90 percent trustworthy. It does not treat the PRD as ready under that bar. A blocking question keeps it under the bar. A requirement from the epic that is not yet in the PRD keeps it under the bar. Spec turns the PRD into a technical plan grounded in the real code. It stops when no PRD exists. It asks technical questions until it is about 90 percent ready, and it does not report that score while a requirement is unmapped. That read of the real code is the job CodeGrasp is for.
+Brainstorm turns that epic into a PRD by asking the user, in rounds, until the PRD is about 90 percent trustworthy. It does not treat the PRD as ready under that bar. A blocking question keeps it under the bar. A requirement from the epic that is not yet in the PRD keeps it under the bar. Spec turns the PRD into a technical plan grounded in the real code. It stops when no PRD exists. It asks technical questions until it is about 90 percent ready, and it does not report that score while a requirement is unmapped. That read of the real code is the job Map is for.
 
 Implement epic builds the change, including review and verification. Verify epic checks the result against the plan and the intended behaviour. It reports. It does not fix. Init docs refreshes one domain page from the current code. It is support. It is not a delivery stage.
 
@@ -45,7 +45,7 @@ In that Ablefy harness today, product often writes the PRD, and the engineer sta
 
 **Shift left.** Findings from Mutineer, and from review agents on the pull request, in CI, and in the build, should improve an earlier stage of the external harness. That stage may be planning, work, or review, in whichever lifecycle is in use. The aim is to catch the miss sooner, and to depend less on the pull request over time. The pull request still exists. A person applies the skill change through a review. The skill does not rewrite itself. A model release can still change the internal harness. That change is outside this plan. Writing those skills is out of this repository. Storing a finding against a file, so a skill can read it, is in scope later (F-20).
 
-**The Augment bar.** CodeGrasp is not the replacement for Augment context retrieval until a written comparison says it is equal or better. The comparison uses the same questions, on the same repo, against Augment and against CodeGrasp. The first set is on Miela, and the right file for each question is written down before either tool is run. For each question record three things: whether the right place is in the top results, how long the answer took once the index already exists, and how many tokens of snippet were handed back. CodeGrasp must hit at least as many questions as Augment. On the questions both hit, it must not return more tokens for a weaker answer. The query must not be slower than Augment. The first full index build is not part of the timing. Do not point the planning skills at CodeGrasp, and do not drop Augment, until that record is in this repo and the bar is met (F-21).
+**The Augment bar.** Map is not the replacement for Augment context retrieval until a written comparison says it is equal or better. The comparison uses the same questions, on the same repo, against Augment and against Map. The first set is on Miela, and the right file for each question is written down before either tool is run. For each question record three things: whether the right place is in the top results, how long the answer took once the index already exists, and how many tokens of snippet were handed back. Map must hit at least as many questions as Augment. On the questions both hit, it must not return more tokens for a weaker answer. The query must not be slower than Augment. The first full index build is not part of the timing. Do not point the planning skills at Map, and do not drop Augment, until that record is in this repo and the bar is met (F-21).
 
 **Prior attempt.** In 2025 this repo held an alpha command that loaded the Qodo embedding model on the Mac. Whole files were embedded. The model needed a large GPU, and the info command crashed on Apple Silicon. That work was parked. It is not a base to extend. The branch `archive/2025-qodo-local-model` keeps it. The new design uses an embedding API and splits code by syntax.
 
@@ -91,7 +91,7 @@ The first build is still one user and one checkout. Do not add accounts. The thr
 
 ### F-1. Check runner (P1)
 
-A command `codegrasp` in a target repo runs the configured checks and finishes with one result.
+A command `conv-map` in a target repo runs the configured checks and finishes with one result.
 
 **Story.** As David, I run one command after an agent edits the repo, and I see pass or fail.
 
@@ -115,19 +115,19 @@ The target repo may contain a config file that lists checks and their commands. 
 
 ### F-4. Lint and test checks (P1)
 
-Lint and tests are commands from the config. CodeGrasp runs them and keeps their exit codes.
+Lint and tests are commands from the config. Map runs them and keeps their exit codes.
 
-**Story.** As David, I set the lint command and the test command once, and CodeGrasp runs them.
+**Story.** As David, I set the lint command and the test command once, and Map runs them.
 
-**Acceptance.** A non-zero child exit fails the run. The report shows the command. CodeGrasp does not hide a failure inside a success.
+**Acceptance.** A non-zero child exit fails the run. The report shows the command. Map does not hide a failure inside a success.
 
 ### F-5. Mutineer check (P1)
 
-When the Mutineer gem is available, CodeGrasp runs it as a check. When it is missing, the check is skipped and the report says it did not run.
+When the Mutineer gem is available, Map runs it as a check. When it is missing, the check is skipped and the report says it did not run.
 
-**Story.** As David, I see whether the tests would catch a one-line change, without installing Mutineer inside CodeGrasp.
+**Story.** As David, I see whether the tests would catch a one-line change, without installing Mutineer inside Map.
 
-**Acceptance.** A surviving mutant fails this check. A missing gem does not fail the run and does not count as a pass. CodeGrasp does not vendor Mutineer.
+**Acceptance.** A surviving mutant fails this check. A missing gem does not fail the run and does not count as a pass. Map does not vendor Mutineer.
 
 ### F-6. Walk and ignore (P0)
 
@@ -147,11 +147,11 @@ Code is split on the syntax tree, one chunk per class or method, with the path a
 
 ### F-8. SQLite index (P0)
 
-Chunks, file hashes, and vectors live in one SQLite file under `.codegrasp/` in the target repo. That directory is gitignored by CodeGrasp's own ignore rules, and the target repo is expected to ignore it too.
+Chunks, file hashes, and vectors live in one SQLite file under `.conv-map/` in the target repo. That directory is gitignored by Map's own ignore rules, and the target repo is expected to ignore it too.
 
 **Story.** As David, I can delete one folder and rebuild. The index never goes into the app's Postgres.
 
-**Acceptance.** The file is created only under `.codegrasp/`. A second run re-embeds only files whose hash changed.
+**Acceptance.** The file is created only under `.conv-map/`. A second run re-embeds only files whose hash changed.
 
 ### F-9. Embeddings (P0)
 
@@ -179,7 +179,7 @@ A local MCP server exposes index, search, and status over stdio.
 
 ### F-12. Plan against the repo (P2, extended)
 
-Given a spec file, CodeGrasp lists the code and docs that spec is likely to touch.
+Given a spec file, Map lists the code and docs that spec is likely to touch.
 
 **Story.** As David, I check a spec before the agent writes code, and I see the files it should have read.
 
@@ -199,13 +199,13 @@ The same gate runs in GitHub on a pull request.
 
 **Story.** As David, the check on the pull request is the check I already ran locally.
 
-**Acceptance.** The action fails the job when CodeGrasp exits 1. It does not need the embedding key for the Phase 1 checks.
+**Acceptance.** The action fails the job when Map exits 1. It does not need the embedding key for the Phase 1 checks.
 
 ### F-15. More checks (P2, extended)
 
 New checks are added as commands in the config, not as a rewrite of the runner.
 
-**Story.** As David, I add a formatter or a security scanner without changing CodeGrasp's core.
+**Story.** As David, I add a formatter or a security scanner without changing Map's core.
 
 **Acceptance.** A documented config entry is enough for a new shell check.
 
@@ -219,7 +219,7 @@ Every child check has a timeout. A hung test fails the check. It does not hang t
 
 ### F-17. Exact search (P0)
 
-Exact text search is a tool next to meaning search. CodeGrasp calls ripgrep. It does not write its own scanner.
+Exact text search is a tool next to meaning search. Map calls ripgrep. It does not write its own scanner.
 
 **Story.** As an agent, I can find a method name or a string without waiting for the index, and I can do it from the same MCP server.
 
@@ -227,11 +227,11 @@ Exact text search is a tool next to meaning search. CodeGrasp calls ripgrep. It 
 
 ### F-18. Symbol lookup (P0)
 
-When a language server is installed for the repo, CodeGrasp can ask where a symbol is defined and where it is referenced.
+When a language server is installed for the repo, Map can ask where a symbol is defined and where it is referenced.
 
 **Story.** As an agent, I get the same kind of answer the editor's completion service gives, without opening IntelliJ.
 
-**Acceptance.** A fixture with a language server returns the definition line. With no language server, the tool is skipped and the report says so. CodeGrasp does not claim Rails route or callback facts that only RubyMine can see.
+**Acceptance.** A fixture with a language server returns the definition line. With no language server, the tool is skipped and the report says so. Map does not claim Rails route or callback facts that only RubyMine can see.
 
 ### F-19. Shared index, refreshed on merge (P2)
 
@@ -247,15 +247,23 @@ A failed check or a saved review note can be stored against a path and a line, s
 
 **Story.** As David, a mutant that survived, or a review comment I choose to keep from a pull request, from CI, or from the build, shows up the next time an agent plans or reviews work in that area.
 
-**Acceptance.** A finding has a path, a source (Mutineer or a review note), and a short text. CodeGrasp does not edit the skills of the lifecycle. A person, or a skill outside this repo, reads the findings. That skill may belong to Compound Engineering, to spec-driven development, or to another agentic lifecycle.
+**Acceptance.** A finding has a path, a source (Mutineer or a review note), and a short text. Map does not edit the skills of the lifecycle. A person, or a skill outside this repo, reads the findings. That skill may belong to Compound Engineering, to spec-driven development, or to another agentic lifecycle.
 
 ### F-21. The Augment comparison (P0)
 
-A fixed set of questions is run against Augment context retrieval and against CodeGrasp. The result is written down in this repo.
+A fixed set of questions is run against Augment context retrieval and against Map. The result is written down in this repo.
 
-**Story.** As David, I can see whether CodeGrasp is actually as good as Augment before I stop using Augment.
+**Story.** As David, I can see whether Map is actually as good as Augment before I stop using Augment.
 
 **Acceptance.** The question list, the expected files, and the results are committed. Results cover hit or miss, query time after the index exists, and tokens returned. The bar in the overview is the pass rule. A build that has not run this comparison is not the Augment replacement.
+
+### F-22. Code and docs side by side (P2, extended)
+
+Search can return code hits and doc hits as two groups, so the agent can compare what the code does with what the docs say.
+
+**Story.** As David, I ask how part of the repo works. The agent shows where code and docs disagree. I decide the intended behaviour, so the agent knows which side to fix.
+
+**Acceptance.** One search option, the same in the command line and MCP, returns two groups: code, and the Markdown docs in the repo. Each group keeps the hit shape. An empty group says so. Without the option, search returns one list. Map does not judge which side is right, and calls no model to compare.
 
 ---
 
@@ -263,13 +271,13 @@ A fixed set of questions is run against Augment context retrieval and against Co
 
 | Source | Where | Format | Refresh |
 |---|---|---|---|
-| Target repo files | The repo CodeGrasp was pointed at | Source and Markdown | Re-embed when the file hash changes |
+| Target repo files | The repo Map was pointed at | Source and Markdown | Re-embed when the file hash changes |
 | Check commands | Config in that repo | Text commands | Read on every run |
 | Mutineer | Installed gem, not this repo | Its own CLI | Run when the check is on and the gem exists |
 | Embeddings | OpenRouter HTTPS API | Vectors for `voyageai/voyage-code-4` | Only for chunks whose file changed |
 | Exact search | ripgrep on the target repo | Matching lines | Live. No index. |
 | Symbols | A language server for that repo, if installed | Definition and references | Live. No index. |
-| Index | `.codegrasp/` inside the target repo, or a shared machine later | SQLite first | Re-embed when the file hash changes. On a shared machine, also when the watched branch moves. |
+| Index | `.conv-map/` inside the target repo, or a shared machine later | SQLite first | Re-embed when the file hash changes. On a shared machine, also when the watched branch moves. |
 | API key | Environment variable `OPENROUTER_API_KEY` | Secret | Never written to the index, the report, or git |
 | Findings | Local store next to the index, later | Path, source, short text | Written when a check fails or a note is saved |
 
@@ -281,7 +289,7 @@ The first build needs the key for a real index. The default test suite stubs tha
 
 1. Python 3.12 or newer. Do not start a Rails app in this repo.
 2. The runner shells out. It does not import the target app.
-3. Do not modify the target repo's source. Allowed writes: `.codegrasp/`, and a config file only when the user asked to write it.
+3. Do not modify the target repo's source. Allowed writes: `.conv-map/`, and a config file only when the user asked to write it.
 4. One embedding model per index. Record the name. Refuse to search an index built with another model.
 5. Do not send the repo to a chat model to "summarize it into an index."
 6. Do not log or commit secrets. Tests use a fake embedding response.
@@ -307,10 +315,12 @@ The first build needs the key for a real index. The default test suite stubs tha
 
 ## 8. Changelog
 
+- **v1.8, 2026-11-09.** Renamed from CodeGrasp to Converse Insights Map, part of the Converse Insights family. The package is `converse-map`. The command, the MCP server, and the index folder are `conv-map`.
+- **v1.7, 2026-11-09.** Map is code first. Docs in the repo are searched too, and search does not judge whether they agree with the code. F-22 returns code and docs as two groups, so the agent can compare them.
 - **v1.6, 2026-09-29.** The embedding model is named by its OpenRouter id, `voyageai/voyage-code-4`, in every doc (F-9).
 - **v1.5, 2026-09-27.** The destination is one context call, written in [docs/CONTEXT.md](CONTEXT.md). Code facts, side effects, and provided business requirements belong in that one packet. The build order does not change.
 - **v1.4, 2026-09-27.** Two harnesses. The internal one ships with the agent and can change with a model. The external one is a few skills a team defines. The spec-driven example is Ablefy's five skills, with a PRD treated as ready only around 90 percent confidence.
-- **v1.3, 2026-09-27.** The loop is not one method. Compound Engineering, spec-driven development, and other agentic lifecycles all use CodeGrasp the same way. Late findings should improve an earlier stage of that lifecycle. Fuzzy match stays undecided (R8).
-- **v1.2, 2026-09-27.** CodeGrasp does not replace Augment until a same-question comparison shows equal or better hits, query time, and tokens returned (F-21).
-- **v1.1, 2026-09-27.** CodeGrasp is the context layer inside a larger loop, not the loop. First build is meaning search, exact search, and symbol lookup. The gate moves to the second build. A shared index, refreshed on merge, is later.
+- **v1.3, 2026-09-27.** The loop is not one method. Compound Engineering, spec-driven development, and other agentic lifecycles all use Map the same way. Late findings should improve an earlier stage of that lifecycle. Fuzzy match stays undecided (R8).
+- **v1.2, 2026-09-27.** Map does not replace Augment until a same-question comparison shows equal or better hits, query time, and tokens returned (F-21).
+- **v1.1, 2026-09-27.** Map is the context layer inside a larger loop, not the loop. First build is meaning search, exact search, and symbol lookup. The gate moves to the second build. A shared index, refreshed on merge, is later.
 - **v1, 2026-09-27.** First plan after the private restart. Replaces the parked local-model attempt.

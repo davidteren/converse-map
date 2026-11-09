@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from codegrasp import CodegraspError, cli
+from converse_map import MapError, cli
 from conftest import NetworkBlocked
 
-VERSION_LINE = f"codegrasp {version('codegrasp')}"
+VERSION_LINE = f"conv-map {version('converse-map')}"
 
 
 def test_version_prints_the_package_version(capsys):
@@ -21,7 +21,7 @@ def test_version_prints_the_package_version(capsys):
 def test_no_subcommand_prints_usage_to_stderr_and_returns_2(capsys):
     assert cli.main([]) == 2
     captured = capsys.readouterr()
-    assert captured.err.startswith("usage: codegrasp")
+    assert captured.err.startswith("usage: conv-map")
     assert captured.out == ""
 
 
@@ -32,10 +32,10 @@ def test_unknown_subcommand_exits_2_through_argparse(capsys):
 
 def test_an_error_prints_the_prefixed_message_and_returns_its_code(monkeypatch, capsys):
     def failing(args):
-        raise CodegraspError("disk full", exit_code=1)
+        raise MapError("disk full", exit_code=1)
 
     def parser_with_a_failing_command():
-        parser = argparse.ArgumentParser(prog="codegrasp")
+        parser = argparse.ArgumentParser(prog="conv-map")
         sub = parser.add_subparsers(dest="command")
         sub.add_parser("fail").set_defaults(handler=failing)
         return parser
@@ -43,12 +43,12 @@ def test_an_error_prints_the_prefixed_message_and_returns_its_code(monkeypatch, 
     monkeypatch.setattr(cli, "build_parser", parser_with_a_failing_command)
     assert cli.main(["fail"]) == 1
     captured = capsys.readouterr()
-    assert captured.err == "codegrasp: disk full\n"
+    assert captured.err == "conv-map: disk full\n"
     assert captured.out == ""
 
 
 def test_the_installed_console_script_runs():
-    script = Path(sys.executable).with_name("codegrasp")
+    script = Path(sys.executable).with_name("conv-map")
     result = subprocess.run([str(script), "--version"], capture_output=True, text=True)
     assert result.returncode == 0
     assert result.stdout.strip() == VERSION_LINE
@@ -56,7 +56,7 @@ def test_the_installed_console_script_runs():
 
 def test_python_dash_m_runs_the_same_command():
     result = subprocess.run(
-        [sys.executable, "-m", "codegrasp", "--version"], capture_output=True, text=True
+        [sys.executable, "-m", "converse_map", "--version"], capture_output=True, text=True
     )
     assert result.returncode == 0
     assert result.stdout.strip() == VERSION_LINE

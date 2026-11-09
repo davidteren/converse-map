@@ -47,11 +47,11 @@ Symbol resolution here means the gold files, using the definition column of the 
 
 ## Hypothesis
 
-CodeGrasp `search` should win or tie. The question is the one hybrid search is for: ordinary words, a file, and a line range (F-10). The README's `search` tool returns that shape.
+Map `search` should win or tie. The question is the one hybrid search is for: ordinary words, a file, and a line range (F-10). The README's `search` tool returns that shape.
 
 RubyMine text search for "user" is noisy. It should still reach the controller if the model asks a tight query. The IDE is not the source this question was built for.
 
-`ruby-lsp-codegrasp` and `jetbrains-codegrasp` should be at least as accurate as CodeGrasp, and worse on tokens if the second source dumps a symbol list. `all` should not beat the better pair. Baseline should stop, because the prompt forbids Grep.
+`ruby-lsp-conv-map` and `jetbrains-conv-map` should be at least as accurate as Map, and worse on tokens if the second source dumps a symbol list. `all` should not beat the better pair. Baseline should stop, because the prompt forbids Grep.
 
 ## Record
 
@@ -62,7 +62,7 @@ Copy into `evals/results/YYYY-MM-DD-s10-semantic-file-<config>.md`. Fill the gol
 - model:
 - ruby-lsp path: plugin | serena | n/a
 - RubyMine version:
-- CodeGrasp index state:
+- Map index state:
 - connected servers:
 - tools actually called:
 - answer quality notes:

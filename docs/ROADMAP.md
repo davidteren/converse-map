@@ -1,4 +1,4 @@
-# CodeGrasp: Roadmap
+# Converse Insights Map: Roadmap
 
 Phases are effort, not dates. Exit lines are things you can do, not files that exist.
 
@@ -44,7 +44,7 @@ Build EP-06 and EP-08.
 
 **Why this is last.** A shared index is the same search, on a machine that can keep up, refreshed when the branch moves. GitHub should run the gate you already trust locally.
 
-**Exit.** A laptop can search the shared index for a branch that just changed, without rebuilding it. A pull request can fail because CodeGrasp exited 1. A spec file can list the code and docs it is likely to touch.
+**Exit.** A laptop can search the shared index for a branch that just changed, without rebuilding it. A pull request can fail because Map exited 1. A spec file can list the code and docs it is likely to touch.
 
 ---
 
@@ -63,7 +63,7 @@ Build EP-06 and EP-08.
 
 ## Harness comparison
 
-`evals/` compares RubyMine's MCP, Ruby LSP, and CodeGrasp on the same Rails questions, alone and combined. David uses that record to choose the code-intel stack for the harness. It is not a phase, and it does not add a feature.
+`evals/` compares RubyMine's MCP, Ruby LSP, and Map on the same Rails questions, alone and combined. David uses that record to choose the code-intel stack for the harness. It is not a phase, and it does not add a feature.
 
 ---
 
@@ -76,4 +76,4 @@ Build EP-06 and EP-08.
 | The shared index is slow or locked | Then consider Postgres. Not before. |
 | Mutineer is slow on a large repo | Limit it to the diff (risk R3 in the PRD). |
 | The embedding bill or the model quality is wrong | Change the pinned model and rebuild. Do not mix models. |
-| The early skills of a lifecycle should absorb findings on their own | That is a change to those skills, not a CodeGrasp phase. The lifecycle may be Compound Engineering, spec-driven development, or another agentic lifecycle. |
+| The early skills of a lifecycle should absorb findings on their own | That is a change to those skills, not a Map phase. The lifecycle may be Compound Engineering, spec-driven development, or another agentic lifecycle. |

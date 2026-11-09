@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-from codegrasp import CodegraspError
+from converse_map import MapError
 
 SECRET = "secret"
 DEPENDENCY = "dependency or build output"
@@ -77,7 +77,8 @@ DENY = (
     ("/public/packs/", DEPENDENCY),
     ("node_modules/", DEPENDENCY),
     (".git/", TOOL),
-    (".codegrasp/", TOOL),
+    (".conv-map/", TOOL),
+    (".codegrasp/", TOOL),  # the index folder under the old name: never search a leftover one
     (".ruby-lsp/", TOOL),
 )
 
@@ -163,7 +164,7 @@ def _stderr(result: subprocess.CompletedProcess) -> str:
 def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess:
     try:
         # A repo's own config can name a command that git runs when it reads the index
-        # (core.fsmonitor). CodeGrasp may read a folder it did not create, so it turns that off.
+        # (core.fsmonitor). conv-map may read a folder it did not create, so it turns that off.
         # The empty value does that on every git version; git before 2.36 read `false` as a
         # program to run.
         return subprocess.run(
@@ -174,12 +175,12 @@ def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess:
             timeout=GIT_TIMEOUT,
         )
     except FileNotFoundError:
-        raise CodegraspError("git is not installed; CodeGrasp needs git to list a repo's files")
+        raise MapError("git is not installed; conv-map needs git to list a repo's files")
     except subprocess.TimeoutExpired:
-        raise CodegraspError(f"git {args[0]} did not finish in {GIT_TIMEOUT} seconds in {cwd}") from None
+        raise MapError(f"git {args[0]} did not finish in {GIT_TIMEOUT} seconds in {cwd}") from None
 
 
-class NotARepo(CodegraspError):
+class NotARepo(MapError):
     """The folder is not inside a git repo. Serve adds a hint for this case only."""
 
 
@@ -188,20 +189,20 @@ def repo_root(path: str | os.PathLike) -> Path:
     # realpath, unlike Path.resolve, does not raise on a symlink loop; a message never names just "."
     folder = Path(os.path.realpath(os.path.expanduser(path)))
     if not folder.is_dir():
-        raise CodegraspError(f"not a folder: {folder}" if folder.exists() else f"no such folder: {folder}")
+        raise MapError(f"not a folder: {folder}" if folder.exists() else f"no such folder: {folder}")
     result = _git(["rev-parse", "--show-toplevel"], folder)
     if result.returncode != 0:
         detail = _stderr(result)
         if "not a git repository" in detail or not detail:
             raise NotARepo(f"not a git repository: {folder}")
         # For example "detected dubious ownership", when another user owns the checkout.
-        raise CodegraspError(f"git cannot use {folder}: {detail}")
+        raise MapError(f"git cannot use {folder}: {detail}")
     root = Path(os.fsdecode(result.stdout.rstrip(b"\n")))
     home = os.path.expanduser("~")  # "~" itself when there is no home folder to find
     if home != "~" and os.path.realpath(root) == os.path.realpath(home):
         # A stray `git init` in the home folder makes every folder below it "inside a repo".
-        raise CodegraspError(
-            f"{root} is your home folder, and CodeGrasp does not index it, because it holds private "
+        raise MapError(
+            f"{root} is your home folder, and conv-map does not index it, because it holds private "
             "files that no deny list can name; use --repo with a folder that is its own git repo"
         )
     return root
@@ -211,7 +212,7 @@ def list_files(root: Path) -> list[str]:
     """Tracked files, plus untracked files that the repo's ignore rules do not exclude."""
     result = _git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"], root)
     if result.returncode != 0:
-        raise CodegraspError(f"git could not list the files in {root}: {_stderr(result)}")
+        raise MapError(f"git could not list the files in {root}: {_stderr(result)}")
     paths = sorted({os.fsdecode(raw) for raw in result.stdout.split(b"\0") if raw})
     # A tracked file deleted from the working tree is gone; lexists keeps a broken symlink.
     return [path for path in paths if os.path.lexists(root / path)]
@@ -223,7 +224,7 @@ def _config(root: Path, *args: str) -> str | None:
     if result.returncode == 1:  # git's exit code for a key that is not set
         return None
     if result.returncode != 0:  # fail closed: an unanswered check is not a pass
-        raise CodegraspError(f"git could not read its config in {root}: {_stderr(result)}")
+        raise MapError(f"git could not read its config in {root}: {_stderr(result)}")
     return os.fsdecode(result.stdout.rstrip(b"\n"))
 
 
@@ -254,15 +255,15 @@ def ignore_case(root: Path) -> bool:
 def tracked_name(root: Path, folder: str) -> str | None:
     """The name under which git tracks `folder` itself or files in it, or None: the repo committed them.
 
-    A case-insensitive file system maps other names onto the folder, such as `.CodeGrasp`, or
-    `.codegraſp` with a long s. git's `:(icase)` matches ASCII letters only, so the check folds
+    A case-insensitive file system maps other names onto the folder, such as `.Conv-Map`. Unicode
+    can do the same (a long s folds to s). git's `:(icase)` matches ASCII letters only, so the check folds
     each top-level name itself. It prefers the exact name when git tracks several.
     """
     # NOTE: names only, so the check follows no link from the repo. HFS+ also ignores
     # zero-width characters in names, and casefold does not model that; APFS does not.
     result = _git(["ls-files", "-z", "--cached"], root)
     if result.returncode != 0:  # fail closed: an unanswered check is not a pass
-        raise CodegraspError(f"git could not list the files in {root}: {_stderr(result)}")
+        raise MapError(f"git could not list the files in {root}: {_stderr(result)}")
     tops = {os.fsdecode(raw.split(b"/", 1)[0]) for raw in result.stdout.split(b"\0") if raw}
     names = sorted(top for top in tops if top.casefold() == folder.casefold())
     return folder if folder in names else next(iter(names), None)
