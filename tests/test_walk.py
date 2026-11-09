@@ -71,6 +71,7 @@ def test_the_index_folder_never_appears_in_the_listing(sample_repo):
     (folder / "index.sqlite").write_bytes(b"not listed")
     assert not any(path.startswith(".conv-map/") for path in walk.list_files(sample_repo))
     assert walk.deny_match(".conv-map/index.sqlite") == (".conv-map/", walk.TOOL)
+    assert walk.deny_match(".codegrasp/index.sqlite") == (".codegrasp/", walk.TOOL)  # a leftover index under the old name
 
 
 def test_a_lockfile_is_skipped_not_denied(sample_repo):
@@ -232,9 +233,9 @@ def test_git_runs_without_the_api_key(sample_repo, monkeypatch):
 
 
 def test_every_deny_pattern_is_listed_in_the_readme():
-    readme = README.read_text()
+    table = "\n".join(line for line in README.read_text().splitlines() if line.startswith("| "))
     for pattern, _category in walk.DENY:
-        assert f"`{pattern}`" in readme, pattern
+        assert f"`{pattern}`" in table, pattern
 
 
 def test_a_name_that_is_not_utf8_is_skipped_without_a_read(sample_repo):
