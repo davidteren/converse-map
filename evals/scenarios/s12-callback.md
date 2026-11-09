@@ -4,7 +4,7 @@
 
 **Target.** `{{TARGET_REPO}}`. David fills that placeholder later. It is not a repo name.
 
-This is the hole the PRD already names. Risk R2: syntax chunks miss Rails callbacks and `send`. F-18: do not claim route or callback facts that only RubyMine can see. The scenario records that. It does not ask CodeGrasp to grow a callback lens.
+This is the hole the PRD already names. Risk R2: syntax chunks miss Rails callbacks and `send`. F-18: do not claim route or callback facts that only RubyMine can see. The scenario records that. It does not ask Map to grow a callback lens.
 
 ## Pin
 
@@ -42,7 +42,7 @@ RubyMine should win. The callback and the handler are IDE facts.
 
 A language server often returns the registration line, because it is text, and does not connect a symbol argument to the method. That answer is metaprogramming 1 or 2, not 3, unless it also names the handler.
 
-CodeGrasp search may return the chunk that contains the macro when the class name and the macro are in the question. The PRD says not to treat that chunk as seeing the callback. Score the quote under relevance. Score symbol resolution only if the answer names the handler the gold names. There is no callback tool, and F-18 is not built.
+Map search may return the chunk that contains the macro when the class name and the macro are in the question. The PRD says not to treat that chunk as seeing the callback. Score the quote under relevance. Score symbol resolution only if the answer names the handler the gold names. There is no callback tool, and F-18 is not built.
 
 ## Record
 
@@ -53,7 +53,7 @@ Copy into `evals/results/YYYY-MM-DD-s12-callback-<config>.md`. Fill the gold fir
 - model:
 - ruby-lsp path: plugin | serena | n/a
 - RubyMine version:
-- CodeGrasp index state:
+- Map index state:
 - connected servers:
 - tools actually called:
 - answer quality notes:

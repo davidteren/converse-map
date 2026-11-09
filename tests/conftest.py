@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from codegrasp import embed
+from converse_map import embed
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FAKE_SECRET = "cg-fake-secret-7f3a"

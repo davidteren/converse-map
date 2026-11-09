@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 
-from codegrasp import chunk, cli, embed, index, store, walk
+from converse_map import chunk, cli, embed, index, store, walk
 from conftest import FAKE_SECRET, SECRET_FILES, git
 
 
@@ -41,7 +41,7 @@ def status_json(capsys, repo):
 
 
 def db(repo):
-    return sqlite3.connect(repo / ".codegrasp/index.sqlite")
+    return sqlite3.connect(repo / ".conv-map/index.sqlite")
 
 
 def index_lenses(report):
@@ -124,7 +124,7 @@ def test_secrets_appear_nowhere_in_the_index_or_the_report(capsys, sample_repo):
     assert FAKE_SECRET not in out
     for name in SECRET_FILES:
         assert name not in out  # the report counts; it lists no path
-    files = [path for path in (sample_repo / ".codegrasp").rglob("*") if path.is_file()]
+    files = [path for path in (sample_repo / ".conv-map").rglob("*") if path.is_file()]
     assert any(path.parent.name == "logs" for path in files)  # the run log is read too
     for path in files:
         assert FAKE_SECRET.encode() not in path.read_bytes(), path.name
@@ -154,7 +154,7 @@ def test_a_run_that_stops_early_exits_1_leaves_incomplete_and_resumes(capsys, sa
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
     assert code == 1
     reason = f"stopped after 1 of {changed} changed files: OSError: [Errno 28] No space left on device"
-    assert err.splitlines()[-1] == f"codegrasp: {reason}; run `codegrasp index` again to resume" + log_note(sample_repo)
+    assert err.splitlines()[-1] == f"conv-map: {reason}; run `conv-map index` again to resume" + log_note(sample_repo)
     report = json.loads(out)
     assert report["stopped_early"] == reason
     assert report["files"]["new"] == 1
@@ -168,8 +168,8 @@ def test_a_run_that_stops_early_exits_1_leaves_incomplete_and_resumes(capsys, sa
 def test_status_reports_missing_and_creates_nothing(capsys, sample_repo):
     report = status_json(capsys, sample_repo)
     assert report["state"] == "missing"
-    assert "codegrasp index" in report["reason"]
-    assert not (sample_repo / ".codegrasp").exists()
+    assert "conv-map index" in report["reason"]
+    assert not (sample_repo / ".conv-map").exists()
 
 
 def test_status_reports_indexing_while_a_run_holds_the_lock(capsys, sample_repo):
@@ -192,7 +192,7 @@ def test_while_a_run_updates_a_readable_index_both_lenses_stay_available(capsys,
 @pytest.mark.parametrize("damage", ["garbage", "version"])
 def test_status_reports_needs_rebuild_and_index_refuses_until_rebuild(capsys, sample_repo, damage):
     index_json(capsys, sample_repo)
-    path = sample_repo / ".codegrasp/index.sqlite"
+    path = sample_repo / ".conv-map/index.sqlite"
     if damage == "garbage":
         store.delete_index(sample_repo)
         path.write_bytes(b"not an index")
@@ -201,11 +201,11 @@ def test_status_reports_needs_rebuild_and_index_refuses_until_rebuild(capsys, sa
             conn.execute("PRAGMA user_version = 99")
     report = status_json(capsys, sample_repo)
     assert report["state"] == "needs_rebuild"
-    assert "codegrasp index --rebuild" in report["reason"]
+    assert "conv-map index --rebuild" in report["reason"]
 
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 2
-    assert "codegrasp index --rebuild" in err
+    assert "conv-map index --rebuild" in err
     assert out == ""
     index_json(capsys, sample_repo, "--rebuild")
     assert status_json(capsys, sample_repo)["state"] == "ready"
@@ -230,7 +230,7 @@ def test_status_text_leads_with_the_state_and_the_reason(capsys, sample_repo):
     code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
     assert code == 0
     assert out.startswith(
-        "state: missing\nreason: no index yet: a person builds the first index in a terminal with `codegrasp index` "
+        "state: missing\nreason: no index yet: a person builds the first index in a terminal with `conv-map index` "
         "(it sends this repo's code to OpenRouter)\n"
     )
     assert "\nlens keyword: unavailable\nlens vector: unavailable\nlens exact: " in out  # the reason above, not three times
@@ -264,7 +264,7 @@ def test_the_index_folder_leaves_git_status_clean(capsys, sample_repo):
     porcelain = subprocess.run(
         ["git", "status", "--porcelain"], cwd=sample_repo, capture_output=True, text=True, check=True
     ).stdout
-    assert ".codegrasp" not in porcelain
+    assert ".conv-map" not in porcelain
 
 
 def test_a_folder_that_is_not_a_git_repo_is_bad_use(capsys, tmp_path):
@@ -274,9 +274,9 @@ def test_a_folder_that_is_not_a_git_repo_is_bad_use(capsys, tmp_path):
         for extra in ([], ["--json"]):
             code, out, err = run_cli(capsys, command, "--repo", str(plain), *extra)
             assert code == 2
-            assert err.startswith("codegrasp: not a git repository")
+            assert err.startswith("conv-map: not a git repository")
             assert out == ""  # also with --json: an exit 2 prints no report
-    assert not (plain / ".codegrasp").exists()
+    assert not (plain / ".conv-map").exists()
 
 
 def test_a_second_run_is_refused_while_the_lock_is_held(capsys, sample_repo):
@@ -284,12 +284,12 @@ def test_a_second_run_is_refused_while_the_lock_is_held(capsys, sample_repo):
     with store.run_lock(sample_repo):
         code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 2
-    assert err == f"codegrasp: {store.BUSY}\n"
+    assert err == f"conv-map: {store.BUSY}\n"
 
 
 def test_deleting_the_index_folder_rebuilds_from_scratch(capsys, sample_repo):
     first = index_json(capsys, sample_repo)
-    shutil.rmtree(sample_repo / ".codegrasp")
+    shutil.rmtree(sample_repo / ".conv-map")
     again = index_json(capsys, sample_repo)
     assert again["files"]["new"] == first["files"]["new"]
     assert again["chunks"]["total"] == first["chunks"]["total"]
@@ -298,7 +298,7 @@ def test_deleting_the_index_folder_rebuilds_from_scratch(capsys, sample_repo):
 def test_a_subfolder_resolves_to_the_repo_top_level(capsys, sample_repo):
     report = index_json(capsys, sample_repo / "app/models")
     assert report["repo"] == str(sample_repo.resolve())
-    assert (sample_repo / ".codegrasp/index.sqlite").is_file()
+    assert (sample_repo / ".conv-map/index.sqlite").is_file()
 
 
 def test_a_name_that_is_not_utf8_is_counted_and_the_run_finishes(capsys, sample_repo, monkeypatch):
@@ -321,7 +321,7 @@ def test_a_failed_last_write_exits_1_and_leaves_incomplete(capsys, sample_repo, 
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 1 and out == ""
     last = err.splitlines()[-1]
-    assert last.startswith("codegrasp: stopped after ") and "changed files: OperationalError: disk I/O error; " in last
+    assert last.startswith("conv-map: stopped after ") and "changed files: OperationalError: disk I/O error; " in last
     monkeypatch.setattr(store, "set_meta", real_set)
     assert status_json(capsys, sample_repo)["state"] == "incomplete"
 
@@ -334,14 +334,14 @@ def test_a_read_only_checkout_is_bad_setup_with_one_line(capsys, sample_repo):
     finally:
         sample_repo.chmod(0o755)
     assert code == 2 and out == ""
-    assert err.startswith("codegrasp: cannot create the index folder ") and err.count("\n") == 1
+    assert err.startswith("conv-map: cannot create the index folder ") and err.count("\n") == 1
     assert "make the repo folder writable" in err
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root ignores file modes")
 def test_an_index_that_cannot_be_opened_is_bad_setup_not_a_rebuild(capsys, sample_repo):
     index_json(capsys, sample_repo)
-    path = sample_repo / ".codegrasp/index.sqlite"
+    path = sample_repo / ".conv-map/index.sqlite"
     path.chmod(0)
     try:
         results = [run_cli(capsys, command, "--repo", str(sample_repo)) for command in ("status", "index")]
@@ -349,7 +349,7 @@ def test_an_index_that_cannot_be_opened_is_bad_setup_not_a_rebuild(capsys, sampl
         path.chmod(0o644)
     for code, out, err in results:
         assert code == 2 and out == ""
-        assert err.startswith("codegrasp: cannot use the index at ") and "--rebuild" not in err
+        assert err.startswith("conv-map: cannot use the index at ") and "--rebuild" not in err
 
 
 @pytest.mark.parametrize(
@@ -359,10 +359,10 @@ def test_a_linked_index_folder_is_refused_and_nothing_is_written_outside(capsys,
     outside = tmp_path / "outside"
     outside.mkdir()
     if plant == "folder":
-        (sample_repo / ".codegrasp").symlink_to(outside)
+        (sample_repo / ".conv-map").symlink_to(outside)
     else:
-        (sample_repo / ".codegrasp").mkdir()
-        (sample_repo / ".codegrasp" / plant).symlink_to(outside / "target")
+        (sample_repo / ".conv-map").mkdir()
+        (sample_repo / ".conv-map" / plant).symlink_to(outside / "target")
     for command in ("index", "status"):
         code, out, err = run_cli(capsys, command, "--repo", str(sample_repo))
         assert code == 2 and out == ""
@@ -398,8 +398,8 @@ def test_a_failed_git_listing_leaves_nothing_behind(capsys, sample_repo, monkeyp
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 2 and out == ""
     detail = "error: bad signature; fatal: index file corrupt"  # git's lines, joined into one
-    assert err == f"codegrasp: git could not list the files in {sample_repo.resolve()}: {detail}\n"
-    assert not (sample_repo / ".codegrasp").exists()
+    assert err == f"conv-map: git could not list the files in {sample_repo.resolve()}: {detail}\n"
+    assert not (sample_repo / ".conv-map").exists()
 
 
 def test_a_file_that_vanishes_after_the_listing_is_removed(capsys, sample_repo, monkeypatch):
@@ -426,7 +426,7 @@ def test_status_text_when_ready_prints_the_counts(capsys, sample_repo):
 
 def test_a_damaged_index_needs_a_rebuild_and_status_still_reports_it(capsys, sample_repo):
     index_json(capsys, sample_repo)
-    path = sample_repo / ".codegrasp/index.sqlite"
+    path = sample_repo / ".conv-map/index.sqlite"
     for side in ("-wal", "-shm"):  # read every page from the main file
         path.with_name(path.name + side).unlink(missing_ok=True)
     data = path.read_bytes()
@@ -444,14 +444,14 @@ def test_a_damaged_index_needs_a_rebuild_and_status_still_reports_it(capsys, sam
 @pytest.mark.skipif(os.geteuid() == 0, reason="root ignores file modes")
 def test_a_read_only_index_file_is_bad_setup_and_nothing_ran(capsys, sample_repo):
     index_json(capsys, sample_repo)
-    path = sample_repo / ".codegrasp/index.sqlite"
+    path = sample_repo / ".conv-map/index.sqlite"
     path.chmod(0o444)
     try:
         code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
         report = status_json(capsys, sample_repo)
     finally:
         path.chmod(0o644)
-    assert code == 2 and err.startswith("codegrasp: cannot use the index at ") and "resume" not in err
+    assert code == 2 and err.startswith("conv-map: cannot use the index at ") and "resume" not in err
     assert report["state"] == "ready"  # nothing ran, so the last finished run still stands
 
 
@@ -468,7 +468,7 @@ def test_changed_chunk_caps_need_a_rebuild(capsys, sample_repo, monkeypatch):
 
 def test_an_empty_index_file_is_no_index_yet(capsys, sample_repo):
     store.ensure_folder(sample_repo)
-    (sample_repo / ".codegrasp/index.sqlite").write_bytes(b"")  # a first run stopped before the schema
+    (sample_repo / ".conv-map/index.sqlite").write_bytes(b"")  # a first run stopped before the schema
     assert status_json(capsys, sample_repo)["state"] == "missing"
     index_json(capsys, sample_repo)
     assert status_json(capsys, sample_repo)["state"] == "ready"
@@ -496,7 +496,7 @@ def test_a_first_run_that_stops_during_setup_can_resume(capsys, sample_repo, mon
 
     monkeypatch.setattr(store, "set_meta", failing_set)
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
-    assert code == 1 and "run `codegrasp index` again to resume" in err
+    assert code == 1 and "run `conv-map index` again to resume" in err
     monkeypatch.setattr(store, "set_meta", real_set)
     index_json(capsys, sample_repo)  # the resume works: no "chunk rules changed"
     assert status_json(capsys, sample_repo)["state"] == "ready"
@@ -504,11 +504,11 @@ def test_a_first_run_that_stops_during_setup_can_resume(capsys, sample_repo, mon
 
 def test_a_committed_index_folder_is_not_trusted(capsys, sample_repo):
     index_json(capsys, sample_repo)
-    git(sample_repo, "add", "-f", ".codegrasp/index.sqlite")  # the repo now ships an index
+    git(sample_repo, "add", "-f", ".conv-map/index.sqlite")  # the repo now ships an index
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
-    assert code == 2 and out == "" and "git tracks files under .codegrasp/" in err
+    assert code == 2 and out == "" and "git tracks files under .conv-map/" in err
     report = status_json(capsys, sample_repo)
-    assert report["state"] == "needs_rebuild" and "git rm -r --cached -- .codegrasp" in report["reason"]
+    assert report["state"] == "needs_rebuild" and "git rm -r --cached -- .conv-map" in report["reason"]
 
 
 def test_a_file_that_becomes_denied_is_removed(capsys, sample_repo, monkeypatch):
@@ -531,7 +531,7 @@ def test_status_reports_a_disk_error_as_bad_setup_not_a_state(capsys, sample_rep
     monkeypatch.setattr(store, "get_meta", failing_get)
     code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
     assert code == 2 and out == ""
-    assert err.startswith("codegrasp: cannot use the index at ") and "--rebuild" not in err
+    assert err.startswith("conv-map: cannot use the index at ") and "--rebuild" not in err
 
 
 def test_a_damaged_file_found_during_the_run_needs_a_rebuild(capsys, sample_repo, monkeypatch):
@@ -548,12 +548,12 @@ def test_a_damaged_file_found_during_the_run_needs_a_rebuild(capsys, sample_repo
 
 def test_status_reports_a_bad_setup_error_with_one_line(capsys, sample_repo, monkeypatch):
     def denied(root):
-        raise PermissionError(13, "Permission denied", str(root / ".codegrasp/index.lock"))
+        raise PermissionError(13, "Permission denied", str(root / ".conv-map/index.lock"))
 
     monkeypatch.setattr(store, "lock_held", denied)
     code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
     assert code == 2 and out == ""
-    assert err.startswith("codegrasp: [Errno 13] Permission denied") and err.count("\n") == 1
+    assert err.startswith("conv-map: [Errno 13] Permission denied") and err.count("\n") == 1
 
 
 def test_the_commands_use_the_current_folder_by_default(capsys, sample_repo, monkeypatch):
@@ -565,10 +565,10 @@ def test_the_commands_use_the_current_folder_by_default(capsys, sample_repo, mon
 
 def test_a_pathspec_setting_cannot_switch_off_the_committed_index_check(capsys, sample_repo, monkeypatch):
     index_json(capsys, sample_repo)
-    git(sample_repo, "add", "-f", ".codegrasp/index.sqlite")
+    git(sample_repo, "add", "-f", ".conv-map/index.sqlite")
     monkeypatch.setenv("GIT_LITERAL_PATHSPECS", "1")  # the guard passes no pathspec; this catches one coming back
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
-    assert code == 2 and "git tracks files under .codegrasp/" in err
+    assert code == 2 and "git tracks files under .conv-map/" in err
 
 
 def test_an_error_names_the_folder_not_a_dot(capsys, tmp_path, monkeypatch):
@@ -576,12 +576,12 @@ def test_an_error_names_the_folder_not_a_dot(capsys, tmp_path, monkeypatch):
     plain.mkdir()
     monkeypatch.chdir(plain)
     code, out, err = run_cli(capsys, "status")  # --repo defaults to "."
-    assert code == 2 and err == f"codegrasp: not a git repository: {plain.resolve()}\n"
+    assert code == 2 and err == f"conv-map: not a git repository: {plain.resolve()}\n"
 
 
 def test_a_foreign_sqlite_file_needs_a_rebuild_not_a_first_run(capsys, sample_repo):
     store.ensure_folder(sample_repo)
-    with sqlite3.connect(sample_repo / ".codegrasp/index.sqlite") as other:
+    with sqlite3.connect(sample_repo / ".conv-map/index.sqlite") as other:
         other.execute("CREATE TABLE meta (key TEXT)")  # tables, and user_version 0
     report = status_json(capsys, sample_repo)
     assert report["state"] == "needs_rebuild" and "--rebuild" in report["reason"]
@@ -592,21 +592,21 @@ def test_a_foreign_sqlite_file_needs_a_rebuild_not_a_first_run(capsys, sample_re
 
 
 def test_the_index_folder_gitignore_is_restored(capsys, sample_repo):
-    (sample_repo / ".codegrasp").mkdir()
-    (sample_repo / ".codegrasp/.gitignore").write_text("*.log\n")  # no longer ignores the index
+    (sample_repo / ".conv-map").mkdir()
+    (sample_repo / ".conv-map/.gitignore").write_text("*.log\n")  # no longer ignores the index
     index_json(capsys, sample_repo)
-    assert (sample_repo / ".codegrasp/.gitignore").read_text() == "*\n"
+    assert (sample_repo / ".conv-map/.gitignore").read_text() == "*\n"
     porcelain = subprocess.run(
         ["git", "status", "--porcelain"], cwd=sample_repo, capture_output=True, text=True, check=True
     ).stdout
-    assert ".codegrasp" not in porcelain
+    assert ".conv-map" not in porcelain
 
 
 def test_status_on_a_damaged_empty_index_needs_a_rebuild(capsys, sample_repo):
     store.ensure_folder(sample_repo)
-    with sqlite3.connect(sample_repo / ".codegrasp/index.sqlite") as other:
+    with sqlite3.connect(sample_repo / ".conv-map/index.sqlite") as other:
         other.execute("CREATE TABLE t (x TEXT)")  # schema version 0, one table
-    path = sample_repo / ".codegrasp/index.sqlite"
+    path = sample_repo / ".conv-map/index.sqlite"
     data = bytearray(path.read_bytes())
     data[100:200] = b"\xff" * 100  # page 1 below the header: the table list is damaged
     path.write_bytes(bytes(data))
@@ -643,7 +643,7 @@ def test_removed_or_edited_text_leaves_no_trace_in_the_index_files(capsys, sampl
     index_json(capsys, sample_repo)
     with db(sample_repo) as conn:
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    for path in (sample_repo / ".codegrasp").glob("index.sqlite*"):
+    for path in (sample_repo / ".conv-map").glob("index.sqlite*"):
         data = path.read_bytes()
         assert b"goneprooftail" not in data and b"editprooftail" not in data, path.name
 
@@ -662,42 +662,42 @@ def test_the_json_reports_keep_their_keys(capsys, sample_repo):
 
 
 def test_a_committed_index_under_a_look_alike_folder_name_is_refused(capsys, sample_repo):
-    alias = sample_repo / ".codegra\u017fp"  # a long s: a Mac maps it onto `.codegrasp`
+    alias = sample_repo / ".Conv-Map"  # another case: a case-insensitive Mac maps it onto `.conv-map`
     alias.mkdir()
     (alias / "index.sqlite").write_text("a planted index\n")
     git(sample_repo, "add", "-f", str(alias / "index.sqlite"))
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
-    assert code == 2 and "git tracks files under .codegra\u017fp/" in err
-    assert "git rm -r --cached -- '.codegra\u017fp'" in err  # the name git tracks, not `.codegrasp`
-    assert "a name that can reach .codegrasp/" in err
+    assert code == 2 and "git tracks files under .Conv-Map/" in err
+    assert "git rm -r --cached -- .Conv-Map`" in err  # the name git tracks, not `.conv-map`
+    assert "a name that can reach .conv-map/" in err
     assert status_json(capsys, sample_repo)["state"] == "needs_rebuild"
-    git(sample_repo, "rm", "-r", "-q", "--cached", ".codegra\u017fp")  # the advice works
+    git(sample_repo, "rm", "-r", "-q", "--cached", ".Conv-Map")  # the advice works
     index_json(capsys, sample_repo, "--rebuild")
 
 
 def test_a_submodule_at_the_index_folder_is_refused(capsys, sample_repo):
-    git(sample_repo, "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},.codegrasp")
-    (sample_repo / ".codegrasp").mkdir()  # its checkout could hold a planted index
+    git(sample_repo, "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},.conv-map")
+    (sample_repo / ".conv-map").mkdir()  # its checkout could hold a planted index
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
-    assert code == 2 and "git tracks files under .codegrasp/," in err
+    assert code == 2 and "git tracks files under .conv-map/," in err
     assert status_json(capsys, sample_repo)["state"] == "needs_rebuild"
 
 
 def test_a_tracked_link_to_the_index_folder_is_not_a_committed_index(capsys, sample_repo):
-    (sample_repo / "cache").symlink_to(".codegrasp")
+    (sample_repo / "cache").symlink_to(".conv-map")
     git(sample_repo, "add", "cache")  # git tracks the link itself, never files through it
     index_json(capsys, sample_repo)
     index_json(capsys, sample_repo)  # now the folder exists, and the link reaches it
 
 
 def test_index_and_status_agree_on_a_linked_index_folder_that_git_tracks(capsys, sample_repo):
-    (sample_repo / ".codegrasp").mkdir()
-    (sample_repo / ".codegrasp/x").write_text("x\n")
-    git(sample_repo, "add", "-f", ".codegrasp/x")
-    (sample_repo / ".codegrasp/x").unlink()
-    (sample_repo / ".codegrasp").rmdir()
+    (sample_repo / ".conv-map").mkdir()
+    (sample_repo / ".conv-map/x").write_text("x\n")
+    git(sample_repo, "add", "-f", ".conv-map/x")
+    (sample_repo / ".conv-map/x").unlink()
+    (sample_repo / ".conv-map").rmdir()
     (sample_repo / "ci").mkdir()
-    (sample_repo / ".codegrasp").symlink_to("ci")  # both at once: a link, and a tracked name
+    (sample_repo / ".conv-map").symlink_to("ci")  # both at once: a link, and a tracked name
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 2 and "is a link, holds a link, or is not a folder" in err and "git rm" not in err
     code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
@@ -719,7 +719,7 @@ def test_another_model_makes_both_lenses_unavailable_and_status_still_exits_0(ca
     with db(sample_repo) as conn:
         conn.execute("UPDATE meta SET value = 'openai/text-embedding-3-small' WHERE key = 'model'")
     report = status_json(capsys, sample_repo)  # asserts exit 0
-    assert report["state"] == "needs_rebuild" and "codegrasp index --rebuild" in report["reason"]
+    assert report["state"] == "needs_rebuild" and "conv-map index --rebuild" in report["reason"]
     assert all(lens == {"name": lens["name"], "available": False, "reason": report["reason"]} for lens in index_lenses(report))
 
 

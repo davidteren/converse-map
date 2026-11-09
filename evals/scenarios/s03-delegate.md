@@ -38,7 +38,7 @@ The gold `delegate` line is in the answer, and the target matches the gold when 
 
 RubyMine should win. `delegate` defines a method the IDE model can jump through. A language server often shows the `delegate` line as text and does not treat it as the definition of `PIN_METHOD`. Record which of those Ruby LSP did.
 
-CodeGrasp search can return the `delegate` chunk when the method name is in the index. That is a quote, not a resolved delegation. F-18 is not built. Do not expect a symbol tool.
+Map search can return the `delegate` chunk when the method name is in the index. That is a quote, not a resolved delegation. F-18 is not built. Do not expect a symbol tool.
 
 ## Record
 
@@ -49,7 +49,7 @@ Copy into `evals/results/YYYY-MM-DD-s03-delegate-<config>.md`. Fill the gold fir
 - model:
 - ruby-lsp path: plugin | serena | n/a
 - RubyMine version:
-- CodeGrasp index state:
+- Map index state:
 - connected servers:
 - tools actually called:
 - answer quality notes:

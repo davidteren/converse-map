@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from codegrasp import chunk, embed, index, store, walk
+from converse_map import chunk, embed, index, store, walk
 from conftest import failing, git, http_error, make_repo
 from test_index import db, ids_by_path, index_json, index_lenses, log_note, run_cli, status_json
 
@@ -20,13 +20,13 @@ from test_index import db, ids_by_path, index_json, index_lenses, log_note, run_
 def test_with_no_key_index_creates_nothing(capsys, sample_repo):
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 2 and out == ""
-    assert err == f"codegrasp: {embed.NO_KEY}\n"
-    assert not (sample_repo / ".codegrasp").exists()  # the EP-04 done-when
+    assert err == f"conv-map: {embed.NO_KEY}\n"
+    assert not (sample_repo / ".conv-map").exists()  # the EP-04 done-when
 
 
 def test_a_rebuild_with_no_key_leaves_the_old_index_as_it_was(capsys, sample_repo, monkeypatch, fake_openrouter):
     index_json(capsys, sample_repo)
-    path = sample_repo / ".codegrasp/index.sqlite"
+    path = sample_repo / ".conv-map/index.sqlite"
     before = path.read_bytes()
     monkeypatch.delenv(embed.KEY)
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--rebuild")
@@ -103,7 +103,7 @@ def test_a_failed_request_keeps_the_finished_files_and_the_next_run_resumes(caps
     finished = finished_files(sample_repo, fake_openrouter.requests[:2])
     assert stored_paths(sample_repo) == finished  # the rest keep no rows
     reason = f"stopped after {len(finished)} of {changed} changed files: HTTP 503 from OpenRouter after 5 attempts (No instances available)"
-    assert err.splitlines()[-1] == f"codegrasp: {reason}; run `codegrasp index` again to resume" + log_note(sample_repo)
+    assert err.splitlines()[-1] == f"conv-map: {reason}; run `conv-map index` again to resume" + log_note(sample_repo)
     stopped = json.loads(out)
     assert stopped["stopped_early"] == reason
     # Two requests of 5 texts went through; the fake bills 10 tokens and 1e-6 dollars a text.
@@ -142,7 +142,7 @@ def test_another_model_in_the_index_is_refused_before_any_request(capsys, sample
     fake_openrouter.requests.clear()
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
     assert code == 2 and fake_openrouter.requests == []
-    assert f"run `codegrasp index --rebuild` (re-embeds about {report['chunks']['total']} chunks; costs cents)" in err
+    assert f"run `conv-map index --rebuild` (re-embeds about {report['chunks']['total']} chunks; costs cents)" in err
 
 
 @pytest.mark.parametrize("status", [401, 402, 403, 503])
@@ -154,9 +154,9 @@ def test_the_key_appears_nowhere(capsys, sample_repo, fake_openrouter, monkeypat
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
     assert code in (1, 2) and "[redacted]" in err
     assert sentinel not in out + err + caplog.text
-    logs = list((sample_repo / ".codegrasp/logs").glob("*.log"))
+    logs = list((sample_repo / ".conv-map/logs").glob("*.log"))
     assert logs  # the run logged, so the check below reads its log
-    for path in [*(sample_repo / ".codegrasp").glob("index.sqlite*"), *logs]:
+    for path in [*(sample_repo / ".conv-map").glob("index.sqlite*"), *logs]:
         assert sentinel.encode() not in path.read_bytes()
 
 
@@ -173,7 +173,7 @@ def test_a_key_rejected_in_the_middle_of_a_run_keeps_the_finished_files(capsys, 
         f"with 5 chunks embedded, 50 tokens, and a cost of $0.000005: {cause}"
     )
     assert code == 2
-    assert err.splitlines()[-1] == f"codegrasp: {detail}; then run `codegrasp index` again to resume" + log_note(sample_repo)
+    assert err.splitlines()[-1] == f"conv-map: {detail}; then run `conv-map index` again to resume" + log_note(sample_repo)
     stopped = json.loads(out)  # this exit 2 already did work, so --json prints the partial summary
     assert stopped["stopped_early"] == detail
     assert (stopped["chunks_embedded"], stopped["tokens"]) == (5, 50) and stopped["cost_usd"] == pytest.approx(5e-6)
@@ -182,7 +182,7 @@ def test_a_key_rejected_in_the_middle_of_a_run_keeps_the_finished_files(capsys, 
     assert report["state"] == "incomplete"
     log = store.latest_log(walk.repo_root(str(sample_repo)))
     assert report["reason"] == (
-        f"an index run stopped early ({cause}); run `codegrasp index` to finish it; the latest run log is at {log}"
+        f"an index run stopped early ({cause}); run `conv-map index` to finish it; the latest run log is at {log}"
     )
     fake_openrouter.every = None
     index_json(capsys, sample_repo)  # a good key finishes the run
@@ -203,7 +203,7 @@ def test_a_key_rejected_in_the_middle_of_a_run_keeps_the_finished_files(capsys, 
 )
 def test_a_rebuild_whose_key_check_fails_deletes_nothing(capsys, sample_repo, fake_openrouter, answer, code, requests):
     index_json(capsys, sample_repo)
-    path = sample_repo / ".codegrasp/index.sqlite"
+    path = sample_repo / ".conv-map/index.sqlite"
     before = path.read_bytes()
     fake_openrouter.requests.clear()
     fake_openrouter.every = failing(answer)
@@ -212,7 +212,7 @@ def test_a_rebuild_whose_key_check_fails_deletes_nothing(capsys, sample_repo, fa
     assert err.splitlines() == [
         "checking the key with one small request before the rebuild",
         err.splitlines()[-1],
-    ] and err.splitlines()[-1].startswith("codegrasp: the rebuild stopped before it deleted anything: ")
+    ] and err.splitlines()[-1].startswith("conv-map: the rebuild stopped before it deleted anything: ")
     assert [len(body["input"]) for body in fake_openrouter.requests] == [1] * requests  # only the key check went out
     assert " finished\n" in run_log(sample_repo)  # a run refused before the lock makes no log
 
@@ -227,7 +227,7 @@ def test_a_rebuild_checks_the_key_with_one_small_request_then_builds(capsys, sam
     assert len(first["input"]) == 1
     assert sum(len(body["input"]) for body in rest) == report["chunks_embedded"] == report["chunks"]["total"] > 0
     root = shlex.quote(str(walk.repo_root(str(sample_repo))))
-    assert run_log(sample_repo).splitlines()[0].endswith(f" codegrasp index --rebuild --repo {root}")
+    assert run_log(sample_repo).splitlines()[0].endswith(f" conv-map index --rebuild --repo {root}")
     assert "checking the key" not in run_log(sample_repo)  # it prints before the lock, as the README says
 
 
@@ -265,16 +265,16 @@ def test_a_stop_before_embedding_says_that_no_changed_file_was_stored(capsys, sa
     seen = json.loads(out)["files"]["seen"]
     assert code == 1 and fake_openrouter.requests == []
     assert err.splitlines()[-1] == (
-        f"codegrasp: index stopped: OperationalError: disk I/O error; {seen} of {seen} files checked, "
-        "and no file was embedded yet; run `codegrasp index` again to resume" + log_note(sample_repo)
+        f"conv-map: index stopped: OperationalError: disk I/O error; {seen} of {seen} files checked, "
+        "and no file was embedded yet; run `conv-map index` again to resume" + log_note(sample_repo)
     )
 
 
 def test_a_key_a_header_cannot_carry_exits_2_and_creates_nothing(capsys, sample_repo, monkeypatch):
     monkeypatch.setenv(embed.KEY, "sk-or-sentinel-3333\n")
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo))
-    assert code == 2 and err == f"codegrasp: {embed.BAD_KEY}\n" and out == ""
-    assert not (sample_repo / ".codegrasp").exists()
+    assert code == 2 and err == f"conv-map: {embed.BAD_KEY}\n" and out == ""
+    assert not (sample_repo / ".conv-map").exists()
 
 
 def test_the_summary_says_unknown_when_the_api_reports_no_usage(capsys, sample_repo, fake_openrouter):
@@ -305,7 +305,7 @@ def test_status_says_a_key_with_a_line_break_cannot_serve_the_vector_lens(capsys
 
 def test_a_sqlite_too_old_for_the_index_is_refused_before_a_rebuild_deletes_anything(capsys, sample_repo, fake_openrouter, monkeypatch):
     index_json(capsys, sample_repo)
-    path = sample_repo / ".codegrasp/index.sqlite"
+    path = sample_repo / ".conv-map/index.sqlite"
     before = path.read_bytes()
     fake_openrouter.requests.clear()
     monkeypatch.setattr(sqlite3, "sqlite_version_info", (3, 41, 2))
@@ -325,7 +325,7 @@ def test_a_model_that_starts_returning_another_vector_length_needs_a_rebuild(cap
     path = sample_repo / "app/models/invoice.rb"
     path.write_text(path.read_text() + "\n# edited\n")
     code, out, err = run_cli(capsys, "index", "--repo", str(sample_repo), "--json")
-    message = err.splitlines()[-1].removeprefix("codegrasp: ")
+    message = err.splitlines()[-1].removeprefix("conv-map: ")
     assert code == 2 and message.startswith("the run stopped partway,")
     assert "vectors of length 32, and this index holds vectors of length 64" in message
     assert json.loads(out)["stopped_early"] + log_note(sample_repo) == message  # the message also names the log
@@ -344,7 +344,7 @@ def test_a_model_that_starts_returning_another_vector_length_needs_a_rebuild(cap
 
 def test_a_sqlite_without_fts5_is_refused_before_a_rebuild_deletes_anything(capsys, sample_repo, fake_openrouter, monkeypatch):
     index_json(capsys, sample_repo)
-    path = sample_repo / ".codegrasp/index.sqlite"
+    path = sample_repo / ".conv-map/index.sqlite"
     before = path.read_bytes()
     fake_openrouter.requests.clear()
     monkeypatch.setattr(store, "_SCHEMA", store._SCHEMA.replace("USING fts5", "USING fts5_missing"))
@@ -438,15 +438,15 @@ def test_every_run_writes_its_own_log_and_a_finished_run_does_not_mention_it(cap
     first = store.latest_log(root)
     text = first.read_text()
     assert code == 0 and ".log" not in out + err
-    assert first.parent == root / ".codegrasp" / "logs"  # AGENTS.md rule 4
+    assert first.parent == root / ".conv-map" / "logs"  # AGENTS.md rule 4
     when, command = text.splitlines()[0].split(" ", 1)
     assert when.endswith("+00:00") and first.name == datetime.fromisoformat(when).strftime(store.LOG_NAME_FORMAT)  # UTC start
-    assert command == f"codegrasp index --repo {shlex.quote(str(root))}"
+    assert command == f"conv-map index --repo {shlex.quote(str(root))}"
     assert " finished\n" in text and logged_report(text) == json.loads(out)
     again = index_json(capsys, sample_repo)  # the next run writes its own log
     second = store.latest_log(root)
     assert second != first and first.read_text() == text  # the earlier log stays as it was
-    assert second.read_text().count(" codegrasp index ") == 1 and logged_report(second.read_text()) == again
+    assert second.read_text().count(" conv-map index ") == 1 and logged_report(second.read_text()) == again
     assert "\0" not in second.read_text()
 
 
@@ -775,7 +775,7 @@ def test_the_log_names_a_repo_path_with_a_space_as_one_word(capsys, tmp_path, fa
     repo = make_repo(tmp_path / "a folder")
     index_json(capsys, repo)
     command = run_log(repo).splitlines()[0].split(" ", 1)[1]  # the time, then the command
-    assert shlex.split(command) == ["codegrasp", "index", "--repo", str(walk.repo_root(str(repo)))]
+    assert shlex.split(command) == ["conv-map", "index", "--repo", str(walk.repo_root(str(repo)))]
 
 
 def test_a_write_the_disk_refuses_is_swallowed():

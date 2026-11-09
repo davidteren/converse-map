@@ -13,14 +13,14 @@ import subprocess
 import time
 from pathlib import Path
 
-from codegrasp import CodegraspError, walk
+from converse_map import MapError, walk
 
 LIMIT, MAX_LIMIT = 20, 200  # exact hits are cheap, but a common string can match thousands of lines
 # NOTE: one constant for the whole search; add a flag if a real repo needs more time.
 TIMEOUT = 20  # seconds
 SNIPPET_CHARS = 300  # a longer matched line is cut to a window around the first match
 NO_RIPGREP = (
-    "ripgrep (rg) is not on the PATH of the process that started CodeGrasp, and exact search needs it; "
+    "ripgrep (rg) is not on the PATH of the process that started conv-map, and exact search needs it; "
     "install it (for example with `brew install ripgrep` or `apt-get install ripgrep`) and run the command again, "
     "or put it on the PATH of the shell that starts the agent and restart the agent"
 )
@@ -51,21 +51,21 @@ def ripgrep_status() -> dict:
 def search(repo: str, text: str, limit: int = LIMIT) -> dict:
     """The lines that hold `text`, sorted by path and line, cut to `limit`, in the INDEX result shape."""
     if not text:
-        raise CodegraspError('the text is empty; give the exact string to find, such as `codegrasp exact "def total"`')
+        raise MapError('the text is empty; give the exact string to find, such as `conv-map exact "def total"`')
     if "\n" in text or "\r" in text:
-        raise CodegraspError("the text holds a line break; exact search matches within one line, so search for one line")
+        raise MapError("the text holds a line break; exact search matches within one line, so search for one line")
     if "\0" in text:
-        raise CodegraspError("the text holds a NUL byte, which exact search cannot match")
+        raise MapError("the text holds a NUL byte, which exact search cannot match")
     try:
         text.encode("utf-8")
     except UnicodeEncodeError:  # a lone surrogate, such as one an MCP client sent
-        raise CodegraspError("the text holds a character that is not valid Unicode, which exact search cannot match") from None
+        raise MapError("the text holds a character that is not valid Unicode, which exact search cannot match") from None
     if not 1 <= limit <= MAX_LIMIT:
-        raise CodegraspError(f"--limit must be from 1 to {MAX_LIMIT}, not {limit}")
+        raise MapError(f"--limit must be from 1 to {MAX_LIMIT}, not {limit}")
     root = walk.repo_root(repo)
     command = _ripgrep()
     if command is None:
-        raise CodegraspError(NO_RIPGREP)
+        raise MapError(NO_RIPGREP)
     deadline = time.monotonic() + TIMEOUT
     select, ended = _selection(command, root, deadline)
     if ended:

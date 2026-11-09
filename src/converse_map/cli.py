@@ -1,4 +1,4 @@
-"""The `codegrasp` command."""
+"""The `conv-map` command."""
 
 import argparse
 import json
@@ -6,7 +6,7 @@ import sqlite3
 import sys
 from importlib.metadata import version
 
-from codegrasp import CodegraspError, exact, index, search, walk
+from converse_map import MapError, exact, index, search, walk
 
 
 def _print_json(data: dict) -> None:
@@ -73,7 +73,7 @@ def format_status(report: dict) -> str:
 def cmd_index(args: argparse.Namespace) -> int:
     try:
         report = index.run(args.repo, rebuild=args.rebuild, progress=lambda line: print(line, file=sys.stderr))
-    except CodegraspError as error:
+    except MapError as error:
         if args.json and error.report is not None:
             _print_json(error.report)
         raise
@@ -134,15 +134,15 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 def cmd_serve(args: argparse.Namespace) -> int:
     """Start the MCP server. A bad `--repo` exits 2. No `--repo` keeps a failed resolution and still starts."""
-    from codegrasp import server  # the MCP SDK loads only for serve
+    from converse_map import server  # the MCP SDK loads only for serve
 
     if args.repo is not None:
         repo = str(walk.repo_root(args.repo))
     else:
         try:
             repo = str(walk.repo_root("."))
-        except (CodegraspError, OSError) as error:  # OSError: for example, the current folder was deleted
-            message = error.message if isinstance(error, CodegraspError) else str(error)
+        except (MapError, OSError) as error:  # OSError: for example, the current folder was deleted
+            message = error.message if isinstance(error, MapError) else str(error)
             problem = server.outside(message) if isinstance(error, walk.NotARepo) else message
             server.run_stdio(server.build_server(None, problem), f"{message}; the tools will return an error")
             return 0
@@ -152,10 +152,10 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="codegrasp",
+        prog="conv-map",
         description="Find the right place in a repo: an index of the code and docs in one checkout.",
     )
-    parser.add_argument("--version", action="version", version=f"%(prog)s {version('codegrasp')}")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {version('converse-map')}")
     commands = parser.add_subparsers(dest="command", metavar="COMMAND")
 
     repo = argparse.ArgumentParser(add_help=False)
@@ -257,10 +257,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         return args.handler(args)
-    except CodegraspError as error:
-        print(f"codegrasp: {error.message}", file=sys.stderr)
+    except MapError as error:
+        print(f"conv-map: {error.message}", file=sys.stderr)
         return error.exit_code
     except (OSError, sqlite3.Error) as error:
         # Bad setup, such as a read-only checkout: nothing ran.
-        print(f"codegrasp: {error}", file=sys.stderr)
+        print(f"conv-map: {error}", file=sys.stderr)
         return 2

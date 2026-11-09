@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from codegrasp import CodegraspError, chunk, walk
+from converse_map import MapError, chunk, walk
 from conftest import FAKE_SECRET, OUTSIDE_MARKER, SECRET_FILES, git
 
 README = Path(__file__).parents[1] / "README.md"
@@ -65,12 +65,12 @@ def test_dependency_output_is_denied(sample_repo):
 
 
 def test_the_index_folder_never_appears_in_the_listing(sample_repo):
-    folder = sample_repo / ".codegrasp"
+    folder = sample_repo / ".conv-map"
     folder.mkdir()
     (folder / ".gitignore").write_text("*\n")
     (folder / "index.sqlite").write_bytes(b"not listed")
-    assert not any(path.startswith(".codegrasp/") for path in walk.list_files(sample_repo))
-    assert walk.deny_match(".codegrasp/index.sqlite") == (".codegrasp/", walk.TOOL)
+    assert not any(path.startswith(".conv-map/") for path in walk.list_files(sample_repo))
+    assert walk.deny_match(".conv-map/index.sqlite") == (".conv-map/", walk.TOOL)
 
 
 def test_a_lockfile_is_skipped_not_denied(sample_repo):
@@ -124,14 +124,14 @@ def test_a_file_deleted_between_the_listing_and_the_read_is_vanished(sample_repo
 def test_a_folder_that_is_not_a_git_repo_is_bad_use(tmp_path):
     plain = tmp_path / "plain"
     plain.mkdir()
-    with pytest.raises(CodegraspError) as raised:
+    with pytest.raises(MapError) as raised:
         walk.repo_root(plain)
     assert raised.value.exit_code == 2
     assert str(plain) in raised.value.message
 
 
 def test_a_missing_folder_is_bad_use(tmp_path):
-    with pytest.raises(CodegraspError) as raised:
+    with pytest.raises(MapError) as raised:
         walk.repo_root(tmp_path / "nowhere")
     assert raised.value.exit_code == 2
     assert "no such folder" in raised.value.message
@@ -142,7 +142,7 @@ def test_a_missing_git_binary_is_bad_use(tmp_path, monkeypatch):
         raise FileNotFoundError("git")
 
     monkeypatch.setattr(walk.subprocess, "run", no_git)
-    with pytest.raises(CodegraspError) as raised:
+    with pytest.raises(MapError) as raised:
         walk.repo_root(tmp_path)
     assert raised.value.exit_code == 2
     assert "git is not installed" in raised.value.message
@@ -276,7 +276,7 @@ def test_the_name_skip_rules(path, reason):
 
 
 def test_a_repo_path_that_is_a_file_is_not_a_folder(sample_repo):
-    with pytest.raises(CodegraspError, match="^not a folder: "):
+    with pytest.raises(MapError, match="^not a folder: "):
         walk.repo_root(sample_repo / "Gemfile")
 
 
@@ -287,7 +287,7 @@ def test_git_ignores_repository_variables_from_the_parent(sample_repo, tmp_path,
     assert walk.repo_root(sample_repo) == sample_repo.resolve()
     plain = tmp_path / "plain"
     plain.mkdir()
-    with pytest.raises(CodegraspError, match="^not a git repository"):
+    with pytest.raises(MapError, match="^not a git repository"):
         walk.repo_root(plain)
 
 
@@ -317,13 +317,13 @@ def test_a_git_call_that_hangs_stops_with_a_clear_error(sample_repo, monkeypatch
         raise subprocess.TimeoutExpired(command, kwargs["timeout"])
 
     monkeypatch.setattr(walk.subprocess, "run", hanging_run)
-    with pytest.raises(CodegraspError, match=f"did not finish in {walk.GIT_TIMEOUT} seconds"):
+    with pytest.raises(MapError, match=f"did not finish in {walk.GIT_TIMEOUT} seconds"):
         walk.repo_root(sample_repo)
 
 
 def test_a_home_folder_is_never_indexed(sample_repo, monkeypatch):
     monkeypatch.setenv("HOME", str(sample_repo))
-    with pytest.raises(CodegraspError, match="is your home folder"):
+    with pytest.raises(MapError, match="is your home folder"):
         walk.repo_root(sample_repo)
 
 
@@ -336,14 +336,14 @@ def test_git_says_why_it_cannot_use_a_folder(sample_repo, monkeypatch):
         return real_git(args, cwd)
 
     monkeypatch.setattr(walk, "_git", git)
-    with pytest.raises(CodegraspError, match="git cannot use .*detected dubious ownership"):
+    with pytest.raises(MapError, match="git cannot use .*detected dubious ownership"):
         walk.repo_root(sample_repo)
 
 
 def test_a_failed_tracked_check_fails_closed(sample_repo, monkeypatch):
     monkeypatch.setattr(walk, "_git", lambda args, cwd: subprocess.CompletedProcess(args, 128, b"", b"fatal: bad index\n"))
-    with pytest.raises(CodegraspError, match="git could not list the files .*fatal: bad index"):
-        walk.tracked_name(sample_repo, ".codegrasp")
+    with pytest.raises(MapError, match="git could not list the files .*fatal: bad index"):
+        walk.tracked_name(sample_repo, ".conv-map")
 
 
 def test_a_folder_swapped_for_a_link_is_not_followed(sample_repo, tmp_path):
@@ -390,7 +390,7 @@ def test_a_safe_directory_setting_in_the_environment_still_reaches_git(sample_re
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
     monkeypatch.setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")  # git acts as if another user owns it
-    with pytest.raises(CodegraspError) as refused:
+    with pytest.raises(MapError) as refused:
         walk.repo_root(sample_repo)
     assert "dubious ownership" in refused.value.message and "safe.directory" not in refused.value.message
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
@@ -407,20 +407,20 @@ def test_a_fsmonitor_command_from_the_environment_never_runs(sample_repo, tmp_pa
     if not plain_git_runs_the_hook(sample_repo, marker):
         pytest.skip("this git never runs the fsmonitor command during ls-files")
     walk.list_files(sample_repo)
-    walk.tracked_name(sample_repo, ".codegrasp")
+    walk.tracked_name(sample_repo, ".conv-map")
     assert not marker.exists()
 
 
 def test_a_git_failure_with_no_message_is_not_a_git_repository(tmp_path, monkeypatch):
     monkeypatch.setattr(walk, "_git", lambda args, cwd: subprocess.CompletedProcess(args, 128, b"", b""))
-    with pytest.raises(CodegraspError, match="not a git repository"):
+    with pytest.raises(MapError, match="not a git repository"):
         walk.repo_root(tmp_path)
 
 
 def test_a_symlink_loop_is_no_such_folder(tmp_path):
     loop = tmp_path / "loop"
     loop.symlink_to(loop)
-    with pytest.raises(CodegraspError, match="no such folder"):
+    with pytest.raises(MapError, match="no such folder"):
         walk.repo_root(loop)
 
 
@@ -430,9 +430,9 @@ def test_no_home_folder_is_not_a_crash(sample_repo, monkeypatch):
 
 
 def test_the_guard_prefers_the_exact_name_and_ignores_other_folders(sample_repo, monkeypatch):
-    listing = b".CodeGrasp/a\0.codegrasp/b\0app/models/invoice.rb\0"
+    listing = b".Conv-Map/a\0.conv-map/b\0app/models/invoice.rb\0"
     monkeypatch.setattr(walk, "_git", lambda args, cwd: subprocess.CompletedProcess(args, 0, listing, b""))
-    assert walk.tracked_name(sample_repo, ".codegrasp") == ".codegrasp"  # `git rm` on it untracks the real one
+    assert walk.tracked_name(sample_repo, ".conv-map") == ".conv-map"  # `git rm` on it untracks the real one
     assert walk.tracked_name(sample_repo, "ignored_dir") is None  # a folder git tracks nothing under
 
 
@@ -465,9 +465,9 @@ def test_a_file_below_a_search_only_folder_is_read(sample_repo):
 
 
 def test_a_tracked_index_folder_name_in_another_case_is_caught(sample_repo, monkeypatch):
-    listing = ".CODEGRAſP/index.sqlite\0".encode()  # no such folder on disk, so only the name can tell
+    listing = ".CONV-MAP/index.sqlite\0".encode()  # no such folder on disk, so only the name can tell
     monkeypatch.setattr(walk, "_git", lambda args, cwd: subprocess.CompletedProcess(args, 0, listing, b""))
-    assert walk.tracked_name(sample_repo, ".codegrasp") == ".CODEGRA\u017fP"
+    assert walk.tracked_name(sample_repo, ".conv-map") == ".CONV-MAP"
 
 
 def test_excludes_file_names_the_file_git_reads(tmp_path, sample_repo, monkeypatch):
@@ -490,7 +490,7 @@ def test_excludes_file_names_the_file_git_reads(tmp_path, sample_repo, monkeypat
 def test_a_git_config_git_cannot_read_fails_closed(sample_repo):
     root = walk.repo_root(sample_repo)  # before the bad value, which repo_root would refuse too
     git(sample_repo, "config", "core.excludesFile", "~cg-no-such-user/excludes")  # git cannot expand it
-    with pytest.raises(CodegraspError) as raised:
+    with pytest.raises(MapError) as raised:
         walk.excludes_file(root)
     assert "git could not read its config" in raised.value.message
 

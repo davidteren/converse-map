@@ -1,8 +1,8 @@
-"""CodeGrasp: one context call for a coding agent."""
+"""conv-map: one context call for a coding agent."""
 
 
-class CodegraspError(Exception):
-    """A failure the command reports as `codegrasp: <message>` with its exit code.
+class MapError(Exception):
+    """A failure the command reports as `conv-map: <message>` with its exit code.
 
     Exit code 2 means bad use or bad setup. Exit code 1 means a run started and
     could not finish. An index run that already did work can still exit 2, when

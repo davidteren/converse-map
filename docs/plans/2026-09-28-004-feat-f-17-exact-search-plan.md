@@ -13,7 +13,7 @@ execution: code
 
 ## Goal Capsule
 
-- **Objective.** Add exact text search (F-17, the first half of EP-07 Exact text and symbols) as a lens on the CodeGrasp command and on the same MCP server. It calls ripgrep, finds a literal string, and returns the file and the line.
+- **Objective.** Add exact text search (F-17, the first half of EP-07 Exact text and symbols) as a lens on the Map command and on the same MCP server. It calls ripgrep, finds a literal string, and returns the file and the line.
 - **Authority, highest first.** AGENTS.md. Then docs/PRD.md and docs/EPICS.md. Then the shared decisions in docs/plans/INDEX-phase-1.md. Then this plan.
 - **Execution profile.** One branch and one pull request. Start after the EP-05 pull request (the MCP server) is merged. docs/EPICS.md allows building exact search beside EP-04, but the INDEX orders it after EP-05, so it ships with the server. F-18 (symbol lookup) starts after this one, because both change the same command and server files.
 - **Stop conditions.** Stop and update this plan if the walk module from EP-03 cannot give its deny list as gitignore-style patterns, if ripgrep cannot honor one of those patterns (for example a root-only folder such as `/vendor/`), if the EP-05 server cannot start without an index, or if the ripgrep in CI prints a different JSON shape than the one below.
@@ -25,7 +25,7 @@ execution: code
 
 ### Summary
 
-`codegrasp exact TEXT` and the MCP tool `exact` find a literal, case-sensitive string in the target repo with ripgrep. They return hits in the shared result shape: the path, the line, and the matched line as the snippet. They need no index and no API key. A denied file never matches. A missing ripgrep is a named failure to run, never an empty success.
+`conv-map exact TEXT` and the MCP tool `exact` find a literal, case-sensitive string in the target repo with ripgrep. They return hits in the shared result shape: the path, the line, and the matched line as the snippet. They need no index and no API key. A denied file never matches. A missing ripgrep is a named failure to run, never an empty success.
 
 ### Problem Frame
 
@@ -35,7 +35,7 @@ Meaning search (F-10) is weak at a precise name: an error code, a column name, o
 
 **Search behavior**
 
-- F-17: exact text search is a tool next to meaning search. CodeGrasp calls ripgrep. It does not write its own scanner.
+- F-17: exact text search is a tool next to meaning search. Map calls ripgrep. It does not write its own scanner.
 - F-17 acceptance: a known string in a fixture returns the file and the line.
 - EP-07 story: exact search over a fixture repo returns file and line.
 - F-17 story: an agent finds a method name or a string without waiting for the index. The lens needs no index and no `OPENROUTER_API_KEY` (docs/PRD.md section 5: live, no index).
@@ -50,9 +50,9 @@ Meaning search (F-10) is weak at a precise name: an error code, a column name, o
 
 **Surfaces**
 
-- F-17 story: the same MCP server offers exact search. The tool is `exact`, and its text block holds the same JSON as `codegrasp exact --json`.
+- F-17 story: the same MCP server offers exact search. The tool is `exact`, and its text block holds the same JSON as `conv-map exact --json`.
 - EP-07 done-when, exact part: one MCP session answers a meaning question and an exact string. The definition part lands with F-18.
-- `codegrasp status` reports whether the exact lens can be asked.
+- `conv-map status` reports whether the exact lens can be asked.
 
 **Honest failure**
 
@@ -133,7 +133,7 @@ The JSON lines that matter have `"type": "match"`. Each has `data.path.text`, `d
 - **Goal.** One function that takes the repo root, the text, and the limit, and returns the shared result for the exact lens.
 - **Requirements.** F-17 and its acceptance line. The EP-07 exact search story. Risk R8 in docs/PRD.md (no third matcher). The INDEX rules that a denied file is never opened and that no child process receives the key.
 - **Dependencies.** EP-03 (the walk module and its deny list, the fixture helper), which is merged before this plan starts.
-- **Files.** Create `src/codegrasp/exact.py`. Modify `src/codegrasp/walk.py` (git's excludes file and letter-case setting, added in review). Create `tests/test_exact.py`.
+- **Files.** Create `src/converse_map/exact.py`. Modify `src/converse_map/walk.py` (git's excludes file and letter-case setting, added in review). Create `tests/test_exact.py`.
 - **Approach.**
   - Find ripgrep with `shutil.which("rg")`. If it is missing, raise the same bad-use error the other commands use for exit 2. The message names ripgrep and says how to install it.
   - Check the input first: text not empty, no line break, no NUL byte, and a limit from 1 to 200.
@@ -153,7 +153,7 @@ The JSON lines that matter have `"type": "match"`. Each has `data.path.text`, `d
   - Long line: a 5,000-character line with the match near character 4,000 gives a snippet of at most about 300 characters that contains the match, with `truncated` true.
   - Bad bytes: a file with Latin-1 bytes around the match returns a hit whose snippet holds a replacement character, and nothing crashes.
   - Denied files: the fake secret from the fixture `.env` returns no hits. The same secret in a test file `sub/.env.local` also returns no hits.
-  - Deny list parity: for every pattern on EP-03's deny list, a test file that the pattern matches returns no hits. A string that exists only in the fixture's `vendor/` file returns no hits. A string that exists only in a test file under `.codegrasp/` returns no hits. A string that exists only in `config/ſecrets.yml` (a long s) or `.htpaßwd` returns no hits, and neither path is among the files ripgrep would search.
+  - Deny list parity: for every pattern on EP-03's deny list, a test file that the pattern matches returns no hits. A string that exists only in the fixture's `vendor/` file returns no hits. A string that exists only in a test file under `.conv-map/` returns no hits. A string that exists only in `config/ſecrets.yml` (a long s) or `.htpaßwd` returns no hits, and neither path is among the files ripgrep would search.
   - Root-only folders: a test file `app/controllers/vendor/pay.rb` is found, while the root `vendor/` file is not. This proves the anchored `/vendor/` pattern.
   - Git internals: `repositoryformatversion`, which exists only in `.git/config`, returns no hits.
   - Gitignored file: a string that exists only in the file EP-03's helper writes inside `ignored_dir/` (which the helper's `.gitignore` ignores) returns no hits.
@@ -166,43 +166,43 @@ The JSON lines that matter have `"type": "match"`. Each has `data.path.text`, `d
   - Unreadable output, fake ripgrep: the script prints text that is not JSON and exits 0. The lens is `failed` with a reason about ripgrep output.
   - Missing ripgrep: with the lookup patched to find nothing, the lens raises the bad-use error, and the message names ripgrep.
   - Bad input: empty text, text with `\n`, text with a NUL byte, limit 0, and limit 201 each raise the bad-use error with a message that names the problem and the allowed range.
-- **Verification.** Each outcome row in the table has a passing test. The denied-file, `vendor/`, `.git/`, and `.codegrasp/` tests show no hits.
+- **Verification.** Each outcome row in the table has a passing test. The denied-file, `vendor/`, `.git/`, and `.conv-map/` tests show no hits.
 
 ### The exact command, the status entry, and CI (F-17)
 
-- **Goal.** `codegrasp exact TEXT [--repo PATH] [--limit N] [--json]` runs the lens, prints the result, and exits with the right code. `codegrasp status` says whether the exact lens can be asked. CI installs ripgrep.
+- **Goal.** `conv-map exact TEXT [--repo PATH] [--limit N] [--json]` runs the lens, prints the result, and exits with the right code. `conv-map status` says whether the exact lens can be asked. CI installs ripgrep.
 - **Requirements.** F-17 story (no index needed). EP-07 story (a missing ripgrep is not a crash and not an empty success). Hard rules 8 and 9. The INDEX text output rule and status shape.
 - **Dependencies.** The ripgrep lens (F-17). The shared text printer in `cli.py` (EP-04).
-- **Files.** Modify `src/codegrasp/cli.py`. Modify `src/codegrasp/index.py`, where EP-03's status report lives. Modify `.github/workflows/test.yml`. Modify `README.md`. Extend `tests/test_exact.py`.
+- **Files.** Modify `src/converse_map/cli.py`. Modify `src/converse_map/index.py`, where EP-03's status report lives. Modify `.github/workflows/test.yml`. Modify `README.md`. Extend `tests/test_exact.py`.
 - **Approach.**
   - Reuse `--repo` resolution from EP-03. It must not open or require the index.
   - `--json` prints one JSON object. Text mode follows the INDEX text output rule through the shared printer: a lens that did not answer, and any note, print first, one line each; then each hit prints `path:line` with its snippet indented by two spaces; zero hits print `no hits`.
-  - Exit codes follow the table above and the INDEX. Exit 2 messages go to stderr as `codegrasp: <message>`, and stdout stays empty. Exit 1 still prints the result.
+  - Exit codes follow the table above and the INDEX. Exit 2 messages go to stderr as `conv-map: <message>`, and stdout stays empty. Exit 1 still prints the result.
   - The `lenses` list in the status report gains an `exact` entry: `available` true with `command` set to the resolved ripgrep path, or `available` false with a `reason` (for example "ripgrep (rg) not found on the PATH"). `status` still exits 0 and never runs ripgrep.
   - CI: this pull request adds `apt-get install ripgrep` to the workflow EP-03 created, because this is the first pull request that uses ripgrep.
-  - README gains the "Exact search" section in the place the INDEX sets. It says: the command and its flags; literal and case-sensitive; the whole repo; hidden files included but not `.git/`; that ripgrep sees the files git lists, except tracked files that match an ignore rule and files inside submodules; what it never searches (the files on the CodeGrasp deny list, gitignored files, and files ripgrep detects as binary, meaning a NUL in the first block); that the deny list, not binary detection, is the secrecy guard; that it needs ripgrep and needs no index and no key; and the exit codes.
+  - README gains the "Exact search" section in the place the INDEX sets. It says: the command and its flags; literal and case-sensitive; the whole repo; hidden files included but not `.git/`; that ripgrep sees the files git lists, except tracked files that match an ignore rule and files inside submodules; what it never searches (the files on the Map deny list, gitignored files, and files ripgrep detects as binary, meaning a NUL in the first block); that the deny list, not binary detection, is the secrecy guard; that it needs ripgrep and needs no index and no key; and the exit codes.
 - **Patterns to follow.** The `search` command from EP-04, for argument names, output layout, and exit handling.
 - **Test scenarios** (`tests/test_exact.py`).
-  - `codegrasp exact "a.b*(c)" --repo <tmp repo> --json` exits 0, and stdout is one JSON object with the `lib/rates.rb` line 2 hit and an `answered` exact lens.
+  - `conv-map exact "a.b*(c)" --repo <tmp repo> --json` exits 0, and stdout is one JSON object with the `lib/rates.rb` line 2 hit and an `answered` exact lens.
   - Text mode prints `lib/rates.rb:2` and then the matched line, indented by two spaces. No lens line prints, because the lens answered with no note.
   - The 30-line file with `--limit 20` prints the note line first, then 20 hits.
   - No match: exit 0, and the text is `no hits`.
   - Partial coverage (fake ripgrep with one read error): exit 0, and the note line prints before the hit.
-  - No index and no key: with `OPENROUTER_API_KEY` removed from the environment and no `.codegrasp/` folder, the command exits 0 with the hit, and no `.codegrasp/` folder appears afterward.
-  - Missing ripgrep (lookup patched): exit 2, stderr is `codegrasp: ` plus a message that names ripgrep, and stdout is empty.
+  - No index and no key: with `OPENROUTER_API_KEY` removed from the environment and no `.conv-map/` folder, the command exits 0 with the hit, and no `.conv-map/` folder appears afterward.
+  - Missing ripgrep (lookup patched): exit 2, stderr is `conv-map: ` plus a message that names ripgrep, and stdout is empty.
   - Fake ripgrep glob error: exit 1, and the text output starts with the line `exact failed: ` plus the reason, before any hit.
   - Fake ripgrep timeout: exit 1, and the lens is `timeout`.
   - Not a git repo: a plain temporary folder exits 2 with EP-03's message.
-  - Bad input: `codegrasp exact ""` exits 2. `--limit 500` exits 2, and the message names the range 1 to 200.
-  - `codegrasp status --json` shows the exact entry as `available` true with a `command` path when ripgrep is found, and as `available` false with the reason when the lookup is patched. Both exit 0.
+  - Bad input: `conv-map exact ""` exits 2. `--limit 500` exits 2, and the message names the range 1 to 200.
+  - `conv-map status --json` shows the exact entry as `available` true with a `command` path when ripgrep is found, and as `available` false with the reason when the lookup is patched. Both exit 0.
 - **Verification.** The command behaves as the table says. CI runs the ripgrep tests instead of skipping them. The README section matches the behavior.
 
 ### The exact MCP tool (F-17)
 
-- **Goal.** The MCP server offers `exact` with the arguments `text` and `limit` (default 20, allowed 1 to 200). Its text block holds the same JSON as `codegrasp exact --json`.
+- **Goal.** The MCP server offers `exact` with the arguments `text` and `limit` (default 20, allowed 1 to 200). Its text block holds the same JSON as `conv-map exact --json`.
 - **Requirements.** F-17 story (the same MCP server). F-17 acceptance (the tool reports that it did not run). EP-07 done-when, meaning and exact parts. The INDEX MCP tool rules.
 - **Dependencies.** The ripgrep lens (F-17). EP-05's server, its tool registration, its explicit-result helper, and its bad-use to tool-error mapping.
-- **Files.** Modify `src/codegrasp/server.py`. Modify `README.md` (the tool list under "Use from an agent"). Extend `tests/test_exact.py`. Move the shared `anyio_backend` fixture to `tests/conftest.py`.
+- **Files.** Modify `src/converse_map/server.py`. Modify `README.md` (the tool list under "Use from an agent"). Extend `tests/test_exact.py`. Move the shared `anyio_backend` fixture to `tests/conftest.py`.
 - **Approach.**
   - Register `exact` the same way EP-05 registers `search`. The tool calls the lens function with the server's repo and returns the result through the explicit-result helper: one compact JSON text block, with no structured content.
   - A `failed` or `timeout` lens (exit 1 on the command) returns the full result with `isError` true, so the hits and the reason stay visible.
@@ -210,8 +210,8 @@ The JSON lines that matter have `"type": "match"`. Each has `data.path.text`, `d
   - Annotations: read-only, not destructive, idempotent, and not open-world. The description says the tool finds a literal, case-sensitive string with ripgrep, states the default limit 20 and the range 1 to 200, and names what it never searches.
 - **Patterns to follow.** EP-05's `search` tool and its parity test.
 - **Test scenarios** (`tests/test_exact.py`, using the in-memory MCP client).
-  - Parity: calling `exact` with `a.b*(c)` returns a text block whose parsed JSON equals the `codegrasp exact --json` output for the same repo and arguments. The text block has no indentation, and the result has no structured content.
-  - Missing ripgrep: the call returns a tool error. After stripping "Error executing tool exact: " from the tool text and "codegrasp: " from the command's stderr line, the two messages are equal and name ripgrep. A `status` call on the same session still works afterward.
+  - Parity: calling `exact` with `a.b*(c)` returns a text block whose parsed JSON equals the `conv-map exact --json` output for the same repo and arguments. The text block has no indentation, and the result has no structured content.
+  - Missing ripgrep: the call returns a tool error. After stripping "Error executing tool exact: " from the tool text and "conv-map: " from the command's stderr line, the two messages are equal and name ripgrep. A `status` call on the same session still works afterward.
   - Fake ripgrep glob error: the call returns the full result with `isError` true, and the parsed JSON holds the `failed` lens and its reason.
   - Partial coverage: the call returns a normal result (`isError` false) with the hit and the note.
   - No index: on a server started for a repo with no index, `exact` answers with the hit.
@@ -229,7 +229,7 @@ The JSON lines that matter have `"type": "match"`. Each has `data.path.text`, `d
 | Local suite | `uv run pytest` | All tests pass with no `OPENROUTER_API_KEY` and no network. With ripgrep installed, the ripgrep tests run instead of skipping. |
 | This lens | `uv run pytest tests/test_exact.py` | Every outcome row in the table has a passing test. |
 | CI | The GitHub Actions run on the pull request | The ripgrep tests run and pass. None report the ripgrep skip, because this pull request adds ripgrep to the workflow. |
-| Smoke | `codegrasp exact "def " --repo <a real repo>` | Hits print in path order. The exit code is 0. |
+| Smoke | `conv-map exact "def " --repo <a real repo>` | Hits print in path order. The exit code is 0. |
 | Review gate | `/ce-code-review`, then `/ie-review`, then `/cubic-loop` in local mode, on the pull request head | Findings are fixed or answered, as AGENTS.md says. |
 
 ---
@@ -239,7 +239,7 @@ The JSON lines that matter have `"type": "match"`. Each has `data.path.text`, `d
 - A known string in the fixture returns its file and line through the command and through the MCP tool.
 - A missing ripgrep gives exit 2 with a named reason in the command, a tool error in MCP, and an unavailable entry in `status`. It never gives an empty success.
 - A per-file read error keeps the hits and says so in the note, with exit 0. Any other ripgrep error gives `failed`, a timeout gives `timeout`, and both give exit 1 and an error-marked result over MCP.
-- The fake secret, every deny-list pattern, `.git/`, `.codegrasp/`, and gitignored files never appear in a hit. A source folder named `vendor/` below the root is still searched.
+- The fake secret, every deny-list pattern, `.git/`, `.conv-map/`, and gitignored files never appear in a hit. A source folder named `vendor/` below the root is still searched.
 - ripgrep never receives `OPENROUTER_API_KEY`.
 - Exact search works with no index and no key, and it writes nothing in the target repo.
 - CI installs ripgrep, and the ripgrep tests run there.

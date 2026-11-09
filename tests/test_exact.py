@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 from mcp import Client
 
-from codegrasp import CodegraspError, exact, walk
-from codegrasp.server import build_server
+from converse_map import MapError, exact, walk
+from converse_map.server import build_server
 from conftest import FAKE_SECRET, OUTSIDE_MARKER, git
 from test_index import index_json, run_cli, status_json
 from test_search import lens
@@ -426,9 +426,9 @@ def test_a_vendor_folder_below_the_root_is_still_searched(sample_repo):
 
 @needs_rg
 def test_git_internals_the_index_folder_gitignored_files_and_links_never_match(sample_repo):
-    write_files(sample_repo, {".codegrasp/notes.txt": "codegrasp-folder-marker\n"})
+    write_files(sample_repo, {".conv-map/notes.txt": "conv-map-folder-marker\n"})
     assert find(sample_repo, "repositoryformatversion")["hits"] == []  # only in .git/config
-    assert find(sample_repo, "codegrasp-folder-marker")["hits"] == []
+    assert find(sample_repo, "conv-map-folder-marker")["hits"] == []
     assert find(sample_repo, "IGNORED = true")["hits"] == []  # only in ignored_dir/, which .gitignore ignores
     assert find(sample_repo, OUTSIDE_MARKER)["hits"] == []  # only behind a link to a file outside the repo
 
@@ -455,7 +455,7 @@ def test_a_piped_stdin_is_not_searched(sample_repo):
     # With no path, ripgrep searches a piped stdin, such as the MCP server's protocol channel.
     write_files(sample_repo, {"lib/rates.rb": RATES})
     done = subprocess.run(
-        [sys.executable, "-m", "codegrasp", "exact", "a.b*(c)", "--repo", str(sample_repo), "--json"],
+        [sys.executable, "-m", "converse_map", "exact", "a.b*(c)", "--repo", str(sample_repo), "--json"],
         input=b"a.b*(c) on stdin\n",
         capture_output=True,
         timeout=30,
@@ -627,7 +627,7 @@ def test_a_path_that_is_not_utf8_is_decoded_with_replacement_characters(monkeypa
 
 def test_without_ripgrep_the_lens_cannot_run(monkeypatch, tmp_path, sample_repo):
     no_ripgrep(monkeypatch, tmp_path)
-    with pytest.raises(CodegraspError) as raised:
+    with pytest.raises(MapError) as raised:
         find(sample_repo, "x")
     assert raised.value.exit_code == 2 and raised.value.message == exact.NO_RIPGREP and "ripgrep" in exact.NO_RIPGREP
 
@@ -646,7 +646,7 @@ def test_without_ripgrep_the_lens_cannot_run(monkeypatch, tmp_path, sample_repo)
     ],
 )
 def test_bad_input_is_bad_use(sample_repo, text, limit, words):
-    with pytest.raises(CodegraspError) as raised:
+    with pytest.raises(MapError) as raised:
         find(sample_repo, text, limit)
     assert raised.value.exit_code == 2 and words in raised.value.message
 
@@ -696,12 +696,12 @@ def test_the_command_needs_no_index_and_no_key_and_writes_nothing(capsys, sample
     assert "OPENROUTER_API_KEY" not in os.environ
     code, out, err = run_cli(capsys, "exact", "a.b*(c)", "--repo", str(sample_repo), "--json")
     assert code == 0 and json.loads(out)["hits"] == [RATES_HIT]
-    assert not (sample_repo / ".codegrasp").exists()
+    assert not (sample_repo / ".conv-map").exists()
 
 
 def test_without_ripgrep_the_command_exits_2_and_names_it(capsys, monkeypatch, tmp_path, sample_repo):
     no_ripgrep(monkeypatch, tmp_path)
-    assert run_cli(capsys, "exact", "x", "--repo", str(sample_repo)) == (2, "", f"codegrasp: {exact.NO_RIPGREP}\n")
+    assert run_cli(capsys, "exact", "x", "--repo", str(sample_repo)) == (2, "", f"conv-map: {exact.NO_RIPGREP}\n")
 
 
 def test_a_failed_lens_exits_1_and_prints_the_reason_first(capsys, monkeypatch, tmp_path, sample_repo):
@@ -774,7 +774,7 @@ async def test_the_tool_matches_the_command_with_no_index(capsys, sample_repo):
     command = json.loads(run_cli(capsys, "exact", "a.b*(c)", "--repo", str(sample_repo), "--json")[1])
     assert json.loads(text) == command and command["hits"] == [RATES_HIT]
     assert "\n" not in text
-    assert not (sample_repo / ".codegrasp").exists()
+    assert not (sample_repo / ".conv-map").exists()
 
 
 @pytest.mark.anyio

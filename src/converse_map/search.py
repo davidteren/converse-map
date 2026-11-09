@@ -10,7 +10,7 @@ import os
 import sqlite3
 from collections.abc import Callable, Iterable
 
-from codegrasp import CodegraspError, chunk, embed, index, store, walk
+from converse_map import MapError, chunk, embed, index, store, walk
 
 LIMIT, MAX_LIMIT = 8, 50  # hits cost tokens, and tokens are part of the F-21 bar
 DEPTH = 50  # candidates each lens hands to the fusion
@@ -35,17 +35,17 @@ def search(repo: str, question: str, limit: int = LIMIT) -> dict:
     """The best chunks for a question, from both lenses, in the INDEX result shape."""
     question = question.strip()
     if not question:
-        raise CodegraspError('the question is empty; ask one, such as `codegrasp search "where are invoices totalled"`')
+        raise MapError('the question is empty; ask one, such as `conv-map search "where are invoices totalled"`')
     if not 1 <= limit <= MAX_LIMIT:
-        raise CodegraspError(f"--limit must be from 1 to {MAX_LIMIT}, not {limit}")
+        raise MapError(f"--limit must be from 1 to {MAX_LIMIT}, not {limit}")
     root = walk.repo_root(repo)
     store.check_folder(root)  # the same guards as status: search results reach an agent's context
     name = walk.tracked_name(root, store.FOLDER)
     if name:
-        raise CodegraspError(index.committed(name))
+        raise MapError(index.committed(name))
     conn = store.open_readonly(root)  # refuses another schema version or model
     if conn is None:  # a first run, or a rebuild, may not have made the file yet
-        raise CodegraspError(index.INDEXING if store.lock_held(root) else index.MISSING)
+        raise MapError(index.INDEXING if store.lock_held(root) else index.MISSING)
     try:
         needs = index.rebuild_reason(conn)  # the answer status gives, before any paid request
         if needs:

@@ -14,7 +14,7 @@
 
 **How.** Under the call, several lenses run. The agent does not pick the lens. The call returns one packet. A lens that cannot run is named as a skip. A skip is not a fact.
 
-The call does not answer the task. It does not write the plan, the code, or the review. The skill that is running does that. CodeGrasp hands that skill the context.
+The call does not answer the task. It does not write the plan, the code, or the review. The skill that is running does that. Map hands that skill the context.
 
 ---
 
