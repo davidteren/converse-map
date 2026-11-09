@@ -78,6 +78,7 @@ DENY = (
     ("node_modules/", DEPENDENCY),
     (".git/", TOOL),
     (".conv-map/", TOOL),
+    (".codegrasp/", TOOL),  # the index folder under the old name: never search a leftover one
     (".ruby-lsp/", TOOL),
 )
 
