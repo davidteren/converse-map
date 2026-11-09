@@ -6,5 +6,6 @@ __pycache__/
 .mypy_cache/
 *.pyc
 .conv-map/
+.codegrasp/
 .DS_Store
 evals/results/artifacts/
