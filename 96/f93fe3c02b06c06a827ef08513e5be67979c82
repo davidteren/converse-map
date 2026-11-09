@@ -1,0 +1,21 @@
+README.md
+  s_94fbd16fe63aa6::t_95a694b92a8a4d 5
+.gitignore
+  s_94fbd16fe63aa6::t_95a694b92a8a4d 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "96f93fe3c02b06c06a827ef08513e5be67979c82",
+  "prompts": {},
+  "sessions": {
+    "s_94fbd16fe63aa6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4fc166c9-015a-4e0c-a4f1-c3e86990aa27",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
