@@ -1,0 +1,21 @@
+README.md
+  s_94fbd16fe63aa6::t_cef73b0ba1453e 5
+tests/test_walk.py
+  s_94fbd16fe63aa6::t_cef73b0ba1453e 471-472,518-521
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "aad2b10fa702297965fc766d0421ea77048ef5ae",
+  "prompts": {},
+  "sessions": {
+    "s_94fbd16fe63aa6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4fc166c9-015a-4e0c-a4f1-c3e86990aa27",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
