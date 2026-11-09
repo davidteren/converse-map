@@ -61,6 +61,18 @@ codegrasp search where are invoices totalled --limit 3 --json
 
 When a code file and a Markdown note or test file match about equally well, the code file ranks first. A note or test that matches clearly better still wins. A test file here is a Ruby or Python test (`_test.rb`, `_spec.rb`, `_test.py`, `test_*.py`) or any file under a top-level `test`, `tests`, or `spec` folder. Outside those folders, test files in other languages, such as `foo.test.ts`, keep their full score.
 
+**Code first, docs second.** CodeGrasp is built to find code. It also searches the Markdown files in the repo, but they rank below code that matches about as well. A hit's `kind` says which it is:
+
+| `kind` | Content |
+|---|---|
+| `section` | Markdown section |
+| `class`, `module`, `method`, `code` | Ruby code |
+| `text` | Any other file, including code in other languages |
+
+CodeGrasp does not check whether docs and code agree. When they differ, search returns both. The agent compares them, and you decide the intended behaviour. A planned feature returns them as two groups (F-22 in [docs/PRD.md](docs/PRD.md)).
+
+CodeGrasp reads only repo files, not Confluence, GitHub issues, Jira, or other outside documents. To search those, export them to Markdown in a git repo that CodeGrasp indexes.
+
 A file on the deny list never comes back as a hit. This holds even when the deny list grew after the last index run. Quote the question, or put `--` before it, when a word in it starts with `-`.
 
 `--limit N` sets the most hits, from 1 to 50 (default 8). Each hit carries `path`, `start_line`, `end_line`, `snippet`, `found_by` (the lenses that found it), `kind`, `name` (the symbol or heading, or null), and `truncated`. A snippet holds at most 30 lines and 2,000 characters; when it is cut, `truncated` is true, and the line range still covers the whole chunk.

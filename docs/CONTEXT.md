@@ -123,6 +123,7 @@ The packet lists the side effects it can show, with the file and the line. It li
 | Lint, tests, Mutineer, a finding on a path | F-1 to F-5, F-16, F-20. Phase 2 |
 | Rerank of the best hits | F-13. Phase 3 |
 | A spec file used as a query | F-12. Phase 3 |
+| Code and docs as two groups, for the agent to compare | F-22. Phase 3 |
 | A shared index that refreshes when the branch moves | F-19. Phase 3 |
 
 ---

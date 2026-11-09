@@ -9,7 +9,7 @@ CodeGrasp is the context layer for a repo: meaning search, exact search, and sym
 | Doc | Use it for |
 |---|---|
 | `docs/CONTEXT.md` | The one context call. Destination only. Not a phase and not a feature id |
-| `docs/PRD.md` | Features F-1 to F-21, the Augment bar, and the hard constraints |
+| `docs/PRD.md` | Features F-1 to F-22, the Augment bar, and the hard constraints |
 | `docs/EPICS.md` | EP-01 to EP-08 |
 | `docs/ROADMAP.md` | Phase 1, then Phase 2, then Phase 3 |
 | `docs/plans/INDEX-phase-1.md` | The Phase 1 worklist: six plans in build order, and the shared decisions they follow |

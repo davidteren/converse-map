@@ -150,7 +150,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 **How.** A GitHub Action runs the Phase 1 command. Rerank is optional. A spec file is a query, not an editor.
 
-**Features.** F-12, F-13, F-14, F-15
+**Features.** F-12, F-13, F-14, F-15, F-22
 
 **Stories.**
 
@@ -159,6 +159,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 | M | Add a GitHub Action that fails the job when CodeGrasp exits 1. |
 | M | Optional rerank of the top hits, skipped cleanly when it is not configured. |
 | M | Given a spec file, list the code and docs it is likely to touch. |
+| S | Return code hits and doc hits as two groups, so the agent can compare them (F-22). |
 | S | Document how to add another shell check in the config only. |
 
 **Depends on.** EP-02 for the action. EP-05 for the spec check and rerank.
@@ -249,3 +250,4 @@ Every feature has one primary epic.
 | F-19 Shared index | EP-08 |
 | F-20 Findings tied to a file | EP-02 |
 | F-21 The Augment comparison | EP-04 |
+| F-22 Code and docs side by side | EP-06 |

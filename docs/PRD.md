@@ -1,6 +1,6 @@
 # CodeGrasp: Product Requirements
 
-**Status:** Draft v1.6. 2026-09-29
+**Status:** Draft v1.7. 2026-11-09
 **Owner:** David Teren
 **Repo:** private `github.com/davidteren/code_grasp`
 **Command name:** `codegrasp`
@@ -257,6 +257,14 @@ A fixed set of questions is run against Augment context retrieval and against Co
 
 **Acceptance.** The question list, the expected files, and the results are committed. Results cover hit or miss, query time after the index exists, and tokens returned. The bar in the overview is the pass rule. A build that has not run this comparison is not the Augment replacement.
 
+### F-22. Code and docs side by side (P2, extended)
+
+Search can return code hits and doc hits as two groups, so the agent can compare what the code does with what the docs say.
+
+**Story.** As David, I ask how part of the repo works. The agent shows where code and docs disagree. I decide the intended behaviour, so the agent knows which side to fix.
+
+**Acceptance.** One search option, the same in the command line and MCP, returns two groups: code, and the Markdown docs in the repo. Each group keeps the hit shape. An empty group says so. Without the option, search returns one list. CodeGrasp does not judge which side is right, and calls no model to compare.
+
 ---
 
 ## 5. Data
@@ -307,6 +315,7 @@ The first build needs the key for a real index. The default test suite stubs tha
 
 ## 8. Changelog
 
+- **v1.7, 2026-11-09.** CodeGrasp is code first. Docs in the repo are searched too, and search does not judge whether they agree with the code. F-22 returns code and docs as two groups, so the agent can compare them.
 - **v1.6, 2026-09-29.** The embedding model is named by its OpenRouter id, `voyageai/voyage-code-4`, in every doc (F-9).
 - **v1.5, 2026-09-27.** The destination is one context call, written in [docs/CONTEXT.md](CONTEXT.md). Code facts, side effects, and provided business requirements belong in that one packet. The build order does not change.
 - **v1.4, 2026-09-27.** Two harnesses. The internal one ships with the agent and can change with a model. The external one is a few skills a team defines. The spec-driven example is Ablefy's five skills, with a PRD treated as ready only around 90 percent confidence.

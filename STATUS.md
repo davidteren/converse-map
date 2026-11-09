@@ -10,7 +10,7 @@ Use only these ids. They live in `docs/PRD.md`, `docs/EPICS.md`, and `docs/ROADM
 
 | Id | Meaning |
 |---|---|
-| F-1 to F-21 | Features in the product requirements. F-21 is the Augment comparison. |
+| F-1 to F-22 | Features in the product requirements. F-21 is the Augment comparison. F-22 is code and docs side by side. |
 | EP-01 to EP-08 | Epics |
 | Phase 1, Phase 2, Phase 3 | Build order in the roadmap |
 
