@@ -658,7 +658,7 @@ Waits on: nothing.
 - **Goal.** A new person reaches a working `status` call from the first screen of the README.
 - **Requirements.** A Quickstart in three steps at the top. The long reference stays below it. A second user can install while everything is private.
 - **Dependencies.** Every unit above.
-- **Files.** `README.md`, `AGENTS.md`, `STATUS.md`, `docs/plans/INDEX-release.md`, `tests/test_install_lines.py`, `tests/test_clients.py`.
+- **Files.** `README.md`, `STATUS.md`, `docs/plans/INDEX-release.md`, `tests/test_install_lines.py`, `tests/test_clients.py`.
 - **Approach.**
   1. Add "Quickstart" after the first paragraph. Step one is the uv install line. Step two is `conv-map setup --client claude`, with the other client names. Step three is to restart the client and ask it to call `status`. One line below says that meaning search needs a key and one `conv-map index` run. A person starts that run, and it sends code to OpenRouter.
   2. Put two short sentences under step one. The first says: "The repo is private. You need access to it, and if git asks for a password, use the SSH line under Install." It goes away when the repo is public. The second keeps today's hint: if the shell cannot find `conv-map`, run `uv tool update-shell` and open a new terminal.
@@ -816,7 +816,7 @@ Each acceptance sentence of F-23 (install in one step) in docs/PRD.md, with its 
 - No registration, no image layer, and no file that Map writes holds the key's value. The README says that Docker keeps the value in the container's config until the container is removed.
 - The image runs `index`, `search`, `exact`, `status`, `doctor`, and `serve` on a mounted repo, on amd64 and arm64, and the smoke job runs each one. Files under `.conv-map/` belong to the repo's owner.
 - The wrapper makes each client's Docker registration line the same as the native line.
-- `docs/install-lines.json` is the only place that holds the install lines and the repo URL. A test fails when the README differs.
+- `docs/install-lines.json` is the only place that the README, the site, and the skills take the install lines and the repo URL from. A test fails when the README differs.
 - The version is the same in `pyproject.toml`, `docs/install-lines.json`, `CHANGELOG.md`, and the default image tag of the wrapper. The release workflow checks the tag.
 - The release workflow builds and checks the wheel and the image on a tag. No workflow of this plan has a publish job or a publish permission, and a test proves it.
 - The README opens with a three-step Quickstart. The long reference stays. The README says when Docker is the wrong choice.

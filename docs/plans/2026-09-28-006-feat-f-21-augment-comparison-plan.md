@@ -328,7 +328,7 @@ docs/
 | Check | When | What it proves |
 |---|---|---|
 | `uv run pytest` | Every commit in part two | The loader, the rules, and the loop work with no key and no network |
-| The review gate in AGENTS.md: `/ce-code-review`, then `/ie-review`, then `/cubic-loop` in local mode | On each pull request head, in both parts | The change passed the repo's review lenses |
+| The review gate in AGENTS.md: `/ce-code-review`, then `/fit-review`, then `/cubic-loop` in local mode | On each pull request head, in both parts | The change passed the repo's review lenses |
 | The harness preflight | At the start of the run | The set, the clone, this checkout, the key, and the index are what the record will claim |
 | The harness run on the Miela clone | Once, in "Run on Miela and commit the record" | The committed results and verdict come from the approved set and the recorded code |
 

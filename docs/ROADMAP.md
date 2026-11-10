@@ -58,7 +58,7 @@ Build EP-09: F-23, F-26, F-24, then F-25. The worklist is [docs/plans/INDEX-rele
 
 **Order.** Pull request one of F-23 (install in one step) can start now. The plugin, the usage skill, and the eval suite of F-26 (setup and usage skills) can start now. The setup skill and the docs of F-26 need pull request one of F-23, because the skill calls `conv-map doctor` and `conv-map setup`. The table, the harness, and the page of F-24 (the public comparison) can start now. F-21 (the Augment comparison) uses that harness, so the F-21 run in Phase 1 waits for that part. The published run of F-24 waits for F-18 (symbol lookup) and the F-21 record. Pull request one of F-25 (the project site) waits for pull request one of F-23 and for the first part of F-24. Its go-live waits for a public repo and for David.
 
-**Exit.** On a clean machine, one install command and one setup command give an agent a working `status` call. The comparison record and its harness are committed. The site builds from this repo. Nothing is public until David says so for that target: the repo, the package, the image, and the site.
+**Exit.** On a clean machine, one install command and one setup command give an agent a working `status` call. The two skills install in one step. The comparison record and its harness are committed. The site builds from this repo. Nothing is public until David says so for that target: the repo, the package, the image, and the site.
 
 ---
 

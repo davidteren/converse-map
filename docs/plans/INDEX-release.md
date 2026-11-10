@@ -4,9 +4,9 @@
 
 **Why.** Map works, but a new person needs a checkout and a long README to try it. A tool that is hard to install is not tried, and a claim with no numbers is not believed.
 
-**How.** Work the list from top to bottom. Each plan names its files, its tests, and its done-when checks. The shared decisions below apply to every plan. If a plan and this index disagree, fix one of them in the same commit.
+**How.** Start a work item when the things it needs are done. An item that says "can start now" does not wait for the items above it. Read "Open pull requests to read first" before you start an item. Each plan names its files, its tests, and its done-when checks. The shared decisions below apply to every plan. If a plan and this index disagree, fix one of them in the same commit.
 
-Ids here are the board ids only: F-1 to F-26 ([docs/PRD.md](../PRD.md)), EP-01 to EP-09 ([docs/EPICS.md](../EPICS.md)), Phase 1 to Phase 3 and the release track ([docs/ROADMAP.md](../ROADMAP.md)). The plans add no other ids. A plan names its parts with a board id and a plain title.
+Ids here are the board ids only: F-1 to F-26 ([docs/PRD.md](../PRD.md)), EP-01 to EP-09 ([docs/EPICS.md](../EPICS.md)), Phase 1 to Phase 3 and the release track ([docs/ROADMAP.md](../ROADMAP.md)). The plans add no other ids. A plan names its parts with a board id and a plain title. Shared decisions 1 to 13 are numbered in this file, are cited as "shared decision N", and keep their numbers.
 
 ---
 
@@ -25,18 +25,18 @@ Gate for every plan, on the exact commit that becomes the pull request head:
 - [ ] **F-24 run and record (EP-09).** Needs the two F-24 lines above, F-18 (symbol lookup), the F-21 record, and David's decisions on terms, accounts, spend, and tokens. Plan: [F-24 plan](2026-11-10-003-feat-f-24-public-comparison-plan.md).
 - [ ] **F-25 pull request one: the build pipeline and a plain page (EP-09).** Owns `site/`, `scripts/build_site.py`, `scripts/check_site.py`, and `.github/workflows/site.yml`. Needs F-23 pull request one and "F-24 table, harness, and page", both merged. Plan: [F-25 plan](2026-11-10-004-feat-f-25-project-site-plan.md).
 - [ ] **F-25 pull request two: the design (EP-09).** Needs F-25 pull request one, merged, and David's choice of one of three directions. Plan: [F-25 plan](2026-11-10-004-feat-f-25-project-site-plan.md).
-- [ ] **F-25 go-live (EP-09).** Only David starts it. Needs a public repo, a pushed tag, the example result, and real content or David's word for each empty region. Plan: [F-25 plan](2026-11-10-004-feat-f-25-project-site-plan.md).
+- [ ] **F-25 go-live (EP-09).** Only David starts it. Needs a public repo, a pushed tag, the example result, and real content or David's word for each empty region. See "Before the repo is public" below. Plan: [F-25 plan](2026-11-10-004-feat-f-25-project-site-plan.md).
 
-**The release track is done when** the exit line in docs/ROADMAP.md holds: on a clean machine, one install command and one setup command give an agent a working `status` call; the comparison record and its harness are committed; the site builds from this repo; and nothing is public without David's word for that target.
+**The release track is done when** the exit line in docs/ROADMAP.md holds: on a clean machine, one install command and one setup command give an agent a working `status` call; the two skills install in one step; the comparison record and its harness are committed; the site builds from this repo; and nothing is public without David's word for that target.
 
 ---
 
 ## Shared decisions
 
-Written on 2026-11-10, when David asked for the release track. Every plan follows them. Decisions 10 to 13 came from the check of the four plans against each other. Two decisions wait for David and can change: decision 3 (the key and Docker) and decision 5 (quoted facts). See "Decisions for David".
+Written on 2026-11-10, when David asked for the release track. Every plan follows them. Decisions 10 to 13 came from the check of the four plans against each other. Some decisions have an open row under "Decisions for David", and they can change. The last column of that table names each one.
 
 1. **Private until David says public.** The repo, the package registry, the container registry, and the site are four separate targets. Each plan splits its work into parts that work while the repo is private and parts that publish. A publish part names its target and waits for David's typed confirm for that target. No plan assumes public.
-2. **One set of names.** The package is `converse-map`. The command, the MCP server, the container image, and the plugin are `conv-map`. The index folder is `.conv-map/`. The GitHub repo is `davidteren/converse-map` since 2026-11-10. The repo URL is in one file only, `docs/install-lines.json`, so a later rename is a one-file change, and a test moves the README.
+2. **One set of names.** The package is `converse-map`. The command, the MCP server, the container image, and the plugin are `conv-map`. The index folder is `.conv-map/`. The GitHub repo is `davidteren/converse-map` since 2026-11-10. The install lines take the repo URL from one file only, `docs/install-lines.json`. So a later rename is a one-file change for them, and a test moves the README. The header of docs/PRD.md also names the repo.
 3. **The key stays in the environment.** `OPENROUTER_API_KEY` is never written to a file, an image, a client config, a skill, or a log. A command passes it by name only.
 4. **A person starts a first index or a rebuild.** Each sends the repo's code to OpenRouter and costs money. The person runs the command in a terminal. No agent, installer, skill, plugin, or container entry point starts one, also not on request. The benchmark `build` command of F-24 is a first index for each tool, so the same rule holds. A test or a CI job can index a fixture repo that sends nothing.
 5. **A number is measured or it is absent.** No estimate and no vendor claim (risk R1 in docs/PRD.md). Each published number names the tool version, the date, and the command that produced it. Public numbers come from a public repo. The F-21 record on Miela keeps its own plan, and its paths and code are not republished.
@@ -67,7 +67,7 @@ Written on 2026-11-10, when David asked for the release track. Every plan follow
 Making the repo public is David's act. It is the first of the four targets, and no plan does it. Each line must be true first, or David says that it can stay.
 
 1. The repo name is decided: `davidteren/converse-map`, since 2026-11-10 (shared decision 2).
-2. David decided what happens to private names. Today 15 tracked files name Miela, among them README.md, AGENTS.md, docs/PRD.md, and one file under `src/converse_map/`. README.md and docs/PRD.md name Ablefy. The four release plans name Miela too.
+2. David decided what happens to private names. On 2026-11-10, 19 tracked files name Miela, among them README.md, AGENTS.md, docs/PRD.md, and one file under `src/converse_map/`. That count includes this index and the plans of F-23, F-24, and F-25. README.md, docs/PRD.md, this index, and the plans of F-24 and F-25 name Ablefy.
 3. David decided what happens to git history. A commit that removes a file keeps it in history. This covers the Miela build figures in the README, which F-24 removes, and the F-21 data that its plan commits.
 4. The README no longer says that the repo is private (F-23).
 5. A release tag exists, and the install line works on a machine with no GitHub login (F-23, and step 3 of the F-25 go-live runbook).
@@ -96,7 +96,7 @@ David answered these four on the day the plans were written.
 
 ## Open pull requests to read first
 
-These pull requests were open on 2026-11-10. The plans were written against `main` and did not read them. Read each one before the plan it can touch starts. The notes come from the titles only.
+These pull requests were open on 2026-11-10. The plans were written against `main` and did not read them. Read each one before the plan it can touch starts. The notes come from the titles only. Remove a row when its pull request merges or closes. Remove this section when the table is empty.
 
 | Pull request | Title | Can touch |
 |---|---|---|
@@ -108,22 +108,22 @@ These pull requests were open on 2026-11-10. The plans were written against `mai
 
 ## Decisions for David
 
-Each plan lists its own open decisions under the heading "Decisions for David". This table holds the ones that touch more than one plan. No plan assumes an answer.
+Each plan lists its own open decisions under the heading "Decisions for David". This table holds the ones that touch more than one plan. For those, this table holds the recommendation, and a plan row on the same question points here. Each plan goes on with the recommendation as a working answer, unless the last column says that work waits.
 
-| Decision | Recommendation | Touches |
+| Decision | Recommendation | Blocks, and touches |
 |---|---|---|
-| In which order do the four targets go public? | The repo first, then the site. The package and a public image are separate follow-ups, at any time after the repo. Never the site before the repo. | F-23, F-24, F-25 |
-| What happens to private names and to git history before the repo is public? | Decide it when the public date is planned, with the list in "Before the repo is public". | F-23, F-24, F-25, the F-21 plan |
-| Is a publish job or a deploy job built before its target is confirmed? | Keep both answers. F-25 builds its gated deploy job in its first pull request. F-23 builds no publish job until a target is confirmed. | F-23, F-25, shared decision 11 |
-| Can the four new workflows use Actions minutes while the repo is private? | Yes, for Linux jobs only, on changed paths, on a version tag, or by hand. Add macOS jobs when the repo is public. | F-23, F-25 |
-| Is the GitHub account on Free or Pro? | Confirm it once, before pull request one of F-25 opens. It decides if Pages works while the repo is private. | F-23, F-25 |
-| How does a second user get access while the repo is private? | Add a collaborator only when `main` is protected, and only a person trusted with push access. Until then, hand over a built wheel. | F-23, F-26, F-25 |
-| Which pull requests set a version, and who pushes each tag? | The rule in shared decision 10. David pushes each tag right after that merge. | F-23, F-26, F-25 |
-| What are the two skill names? | `conv-map-setup` and `conv-map-usage`. Decide before the plugin work of F-26 starts. | F-26, F-25 |
-| Does F-26 land as one pull request, or do the plugin and the usage skill land first? | One pull request, after pull request one of F-23. Split it only if F-23 is late. | F-26, F-23 |
-| Which route does the README lead with for Claude Code? | The Quickstart of F-23 first, with `conv-map setup --client claude` as step two. The plugin comes below it, as the way to add the skills. | F-26, F-23 |
-| Is it accepted that Docker keeps the key in the config of a container while the container exists? | Yes. Then add the clause to shared decision 3 and to the acceptance of F-23 in docs/PRD.md, in one commit. | F-23, F-26, shared decision 3 |
-| Can a public page show a quoted fact, such as a list price, and a token count that the vendor calls an estimate? | Yes to both. A quoted fact shows its source and its check date. A token count shows the endpoint, the model, and the word "estimate". Then change shared decision 5. | F-24, F-25, F-23, shared decision 5 |
-| Can the results for Augment be run and published? Its terms can forbid it. | Ask Augment in writing, or ask a lawyer, before the first public run. The same question bears on F-21. | F-24, the F-21 plan |
-| Which regions of the site can ship empty? | `benchmark` and `symbols`. Name `skills` only if F-26 is not merged at go-live. | F-25, F-24, F-26, F-18 |
-| Which names are on the one list of private names? | "Miela", "miela_app", and "Ablefy", in `PRIVATE_NAMES` in the harness file of F-24. | F-24, F-25 |
+| In which order do the four targets go public? | The repo first, then the site. The package and a public image are separate follow-ups, at any time after the repo. Never the site before the repo. | Blocks "F-25 go-live". Touches F-23, F-24, F-25. |
+| What happens to private names and to git history before the repo is public? | Decide it when the public date is planned, with the list in "Before the repo is public". | Blocks the day the repo goes public. Touches F-23, F-24, F-25, the F-21 plan. |
+| Is a publish job or a deploy job built before its target is confirmed? | Keep both answers. F-25 builds its gated deploy job in its first pull request. F-23 builds no publish job until a target is confirmed. | Blocks nothing. Touches F-23, F-25, shared decision 11. |
+| Can the four new workflows use Actions minutes while the repo is private? | Yes, for Linux jobs only, on changed paths, on a version tag, or by hand. Add macOS jobs when the repo is public. | Blocks nothing. Touches F-23, F-25, shared decision 11. |
+| Is the GitHub account on Free or Pro? | Confirm it once, before pull request one of F-25 opens. It decides if Pages works while the repo is private. | Blocks "F-25 pull request one". Touches F-23, F-25. |
+| How does a second user get access while the repo is private? | Add a collaborator only when `main` is protected, and only a person trusted with push access. Until then, hand over a built wheel. | Blocks nothing. Touches F-23, F-26, F-25. |
+| Which pull requests set a version, and who pushes each tag? | The rule in shared decision 10. David pushes each tag right after that merge. | Blocks each tag. Touches F-23, F-26, F-25, shared decision 10. |
+| What are the two skill names? | `conv-map-setup` and `conv-map-usage`. They are working names until David decides. A rename changes two paths. | Blocks nothing. Touches F-26, F-25. |
+| Does F-26 land as one pull request, or do the plugin and the usage skill land first? | One pull request. Split it only if David asks for the usage skill sooner. | Blocks nothing. Touches F-26, F-23. |
+| Which route does the README lead with for Claude Code? | The Quickstart of F-23 first, with `conv-map setup --client claude` as step two. The plugin comes below it, as the way to add the skills. | Blocks the docs unit of F-26. Touches F-26, F-23. |
+| Is it accepted that Docker keeps the key in the config of a container while the container exists? | Yes. Then add the clause to shared decision 3 and to the acceptance of F-23 in docs/PRD.md, in one commit. | Blocks "F-23 pull request two". Touches F-23, F-26, shared decision 3. |
+| Can a public page show a quoted fact, such as a list price, and a token count that the vendor calls an estimate? | Yes to both. A quoted fact shows its source and its check date. A token count shows the endpoint, the model, and the word "estimate". Then change shared decision 5. | Blocks token counts and list prices on the page of F-24, and two quoted Codex limits in the README of F-23. Touches F-24, F-25, F-23, shared decision 5. |
+| Can the results for Augment be run and published? Its terms can forbid it. | Ask Augment in writing, or ask a lawyer, before the first public run. The same question bears on F-21. | Blocks Augment in "F-24 run and record". Touches F-24, the F-21 plan. |
+| Which regions of the site can ship empty? | `benchmark` and `symbols`. Name `skills` only if F-26 is not merged at go-live. | Blocks "F-25 go-live". Touches F-25, F-24, F-26, F-18. |
+| Which names are on the one list of private names? | "Miela", "miela_app", and "Ablefy", in `PRIVATE_NAMES` in the harness file of F-24. | Blocks nothing. Touches F-24, F-25. |

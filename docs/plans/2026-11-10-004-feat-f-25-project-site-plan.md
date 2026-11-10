@@ -133,10 +133,10 @@ Considered and not built:
   - `.github/workflows/test.yml` runs on `ubuntu-latest`, with `actions/checkout@v4` and `astral-sh/setup-uv@v6`.
   - `pyproject.toml` names the license MIT.
   - README.md names Miela and Ablefy.
-  - No file in the repo holds the result of a name check.
+  - docs/plans/INDEX-release.md records one name check, from 2026-11-10. It found no trademark and no company named "Converse Insights". It did not read the official US and UK search sites.
 - Sibling plans, read on 2026-11-10. Other agents revise them at the same time, so each borrowed name cites its plan:
   - `docs/plans/2026-11-10-001-feat-f-23-install-in-one-step-plan.md`, F-23 (install in one step): `docs/install-lines.json` and the table of its keys, the tags `v0.2.0` and `v0.3.0`, and a recorded `uv build` run. That plan builds no publish job before David confirms a target.
-  - `docs/plans/2026-11-10-003-feat-f-24-public-comparison-plan.md`, F-24 (the public comparison): the two data files, the three read functions in its harness file, the constant `PRIVATE_NAMES` in that file, its open question on the folder name, the three fixed phrases, `docs/COMPARISON.md`, and its edit of the README section "First index".
+  - `docs/plans/2026-11-10-003-feat-f-24-public-comparison-plan.md`, F-24 (the public comparison): the two data files, the three read functions in its harness file, the constant `PRIVATE_NAMES` in that file, its folder name `benchmark/` (decided on 2026-11-10), the three fixed phrases, `docs/COMPARISON.md`, and its edit of the README section "First index".
   - `docs/plans/2026-11-10-002-feat-f-26-setup-and-usage-skills-plan.md`, F-26 (setup and usage skills): the two skill paths, the frontmatter with `name` and `description`, and its plugin lines in `docs/install-lines.json`. The two skill names are working names until David decides.
 - David's site skills, read on 2026-11-10: `~/.claude/skills/dt-github-site-refresh/SKILL.md` and `~/.claude/skills/html-scope-brief/SKILL.md`.
 - GitHub, checked on 2026-11-10:
@@ -240,7 +240,7 @@ Considered and not built:
 | The example result | `site/data/example-result.json` | This plan |
 | The deny list of private names | `PRIVATE_NAMES`, a constant in `benchmark/compare.py`, the harness file | F-24 (the public comparison) |
 
-Each borrowed name comes from its owning plan, read on 2026-11-10. Those plans are revised at the same time as this one. So check each name against its plan before the first commit. If a plan changes a path, one constant changes in the script, and this table changes with it. Shared decision 13 makes these files contracts between plans. A pull request that changes a key, a path, or a schema number also changes its reader here and the sample files. Only this table names the paths of the comparison folder. The plan of F-24 (the public comparison) asks David about the folder name, and it recommends `benchmark/` in place of `eval/`. On his yes, the first unit of that plan changes the three paths in this table.
+Each borrowed name comes from its owning plan, read on 2026-11-10. Those plans are revised at the same time as this one. So check each name against its plan before the first commit. If a plan changes a path, one constant changes in the script, and this table changes with it. Shared decision 13 makes these files contracts between plans. A pull request that changes a key, a path, or a schema number also changes its reader here and the sample files. Only this table names the paths of the comparison folder. David chose the folder name `benchmark/` on 2026-11-10, and the three paths in this table already use it.
 
 ### Stack comparison
 
@@ -857,12 +857,12 @@ Before go-live:
 
 - **Which host serves the site?** Recommended: GitHub Pages from this repo. You asked for a GitHub site, and it needs no token and no second repo. The other two hosts are in the Hosting options table.
 - **Which address?** Recommended: `map.converseinsights.com`. A subdomain works on every host, hides the account name, and leaves the main domain free for a family site. A path such as `converseinsights.com/map` needs Cloudflare or a repo rename.
-- **Is your GitHub account on Pro?** No recommendation: it is a fact to confirm. GitHub Pages serves a private repo only on Pro or higher, and the site is public even then. The branch rule of the environment also needs Pro while the repo is private.
+- **Is your GitHub account on Pro?** Confirm it once, before pull request one opens, as the row in docs/plans/INDEX-release.md says. GitHub Pages serves a private repo only on Pro or higher, and the site is public even then. The branch rule of the environment also needs Pro while the repo is private.
 - **In which order do the four targets go public?** Recommended: the repo first, then the site. The site needs only the repo, because the install line of the active source is the git line. The package and the image are follow-ups of F-23 (install in one step). Each one can go public at any time after the repo, and each still needs its own typed confirm. When the package goes to PyPI, `active_source` changes, and you deploy the site again.
-- **Do you want the site public before the repo?** Recommended: no. If yes, the site needs GitHub Pro or Cloudflare, and a small change removes the repo links. The install line also fails for a visitor until the repo is public.
+- **Do you want the site public before the repo?** Recommended: no, never the site before the repo, as the row in docs/plans/INDEX-release.md says. If yes, the site needs GitHub Pro or Cloudflare, and a small change removes the repo links. The install line also fails for a visitor until the repo is public.
 - **Which regions may ship empty?** Recommended: `benchmark` and `symbols`. The run waits for F-18 (symbol lookup) and for the record of F-21 (the Augment comparison). The page says so in plain words. Name `skills` only if F-26 (setup and usage skills) is not merged by then. The strict check blocks each region until you name it.
 - **Which other names go on the list of private names?** Recommended: add "Ablefy" to "Miela" and "miela_app". The README names it, and the check then keeps it off the page. The list is `PRIVATE_NAMES` in the harness file of F-24 (the public comparison). So one answer serves the comparison page and the site.
-- **Does the name need a trademark check before the first public target?** Recommended: yes, once, before the repo is public. The repo is the first target, and the same name is on the site, in the package, and in the plugin. The repo holds no record of a name check, so no conflict is ruled out: not verified. The shoe brand is the known risk. This is a legal call.
+- **Does the name need a trademark check before the first public target?** Recommended: yes, once, before the repo is public. The repo is the first target, and the same name is on the site, in the package, and in the plugin. docs/plans/INDEX-release.md records one check from 2026-11-10 that found no conflict. That check did not read the official US and UK sites, so a lawyer has not confirmed it. The shoe brand is the known risk. This is a legal call.
 
 After go-live:
 

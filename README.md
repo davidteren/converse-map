@@ -268,6 +268,7 @@ This is not a Rails app. It does not own an application database.
 | [docs/EPICS.md](docs/EPICS.md) | The work, in epics and stories |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | The order to build it |
 | [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md) | The Phase 1 plans, in build order, and the decisions they share |
+| [docs/plans/INDEX-release.md](docs/plans/INDEX-release.md) | The release track plans (install, skills, comparison, site), and the decisions they share |
 | [AGENTS.md](AGENTS.md) | How any agent must work in this repo |
 | [STATUS.md](STATUS.md) | Where the work stands |
 
@@ -276,6 +277,8 @@ This is not a Rails app. It does not own an application database.
 1. **Phase 1.** Meaning search, exact search, and symbol lookup, on one machine.
 2. **Phase 2.** Lint, tests, and Mutineer, plus a finding stored against a file.
 3. **Phase 3.** A shared index that updates when a branch is merged, and the same gate in GitHub.
+
+The release track runs beside the phases. It makes Map easy to install, to compare, and to learn. It adds no lens.
 
 ## What you do next
 

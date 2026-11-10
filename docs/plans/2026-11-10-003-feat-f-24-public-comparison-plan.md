@@ -14,7 +14,7 @@ execution: code
 ## Goal Capsule
 
 - **Objective.** A developer who chooses a context tool reads one page. The page shows what each tool does, what it costs, and what leaves the machine. It also shows how each tool scored on the same public questions. Anyone can run the benchmark again from this repo. This is F-24 (the public comparison) in EP-09 (release and adoption).
-- **Authority.** AGENTS.md first. Then docs/PRD.md and docs/EPICS.md. Then the shared decisions in docs/plans/INDEX-release.md. Then the F-21 (the Augment comparison) plan, for the rules that this plan reuses. Then this plan. When two disagree, the higher one wins, and the lower one changes in the same commit. This plan does not override the F-21 plan. The first unit below writes each change into that plan and into both indexes, on David's word.
+- **Authority.** AGENTS.md first. Then docs/PRD.md and docs/EPICS.md. Then the shared decisions in docs/plans/INDEX-release.md. Then the F-21 (the Augment comparison) plan, for the rules that this plan reuses. Then this plan. When two disagree, the higher one wins, and the lower one changes in the same commit. This plan does not override the F-21 plan. The first unit below writes each change into that plan and into both indexes. David approved that on 2026-11-10.
 - **Execution profile.** Three parts. Each part is one pull request. The parts are "F-24 table, harness, and page", "F-24 question set", and "F-24 run and record". The first part needs no other feature. It can start now. David answered its two gating questions on 2026-11-10: part two of F-21 (the Augment comparison) uses this harness, and the folder is `benchmark/`. The second part holds the public question set on its own branch. David approves it and does not merge it yet. The third part holds the run and the record. It waits for F-18 (symbol lookup), for the F-21 record, and for the other rows under "Decisions for David".
 - **Stop and ask David when:**
   - a tool on the run list has terms that are not cleared;
@@ -100,7 +100,7 @@ The comparison is only worth reading if it cannot drift toward Map. So the quest
 - A person starts each first index, in a terminal. `build` is that person's command. No agent starts `build`, also not on request (shared decision 4). `run` never starts a first index, and it refuses a tool that has no build sample.
 - `build` deletes nothing. It never clears an index, and it never touches a tool's data for another repo (hard rules 9 and 10).
 - The default suite passes with no key and no network (shared decision 8).
-- F-21 keeps its private set, its bar rules, and its verdict. Its plan changes only in the first unit below, on David's word. The public run happens after the F-21 record is committed.
+- F-21 keeps its private set, its bar rules, and its verdict. Its plan changes only in the first unit below, as David decided on 2026-11-10. The public run happens after the F-21 record is committed.
 - Nobody tunes Map against the public questions.
 - A skip is not a pass (hard rule 8). Each of these gets its own line: a failed call, a timeout, a parser gap, a Map answer with a failed lens, and a tool that was not run.
 
@@ -213,7 +213,7 @@ External sources, each checked on 2026-11-10. The clause numbers and the word se
   - each question is asked once, and a call stops after 120 seconds;
   - a parser gap stops the run, and the harness counts the text that the model reads.
 
-  These rules differ. On David's yes, the first unit writes each one into the F-21 plan:
+  These rules differ. The first unit writes each one into the F-21 plan (decided on 2026-11-10):
   - The set header holds `repo` and `commit`.
   - A call that is not `ok` is a miss here. F-21 scores the hits of a failed Map call. The record keeps the paths of that call, so the F-21 bar rules can still score it.
   - A Map tool error during the timed loop is a failed call here, and the run goes on. F-21 stops the run today.
@@ -322,7 +322,7 @@ flowchart TB
   C[Clean clone at the pinned commit] --> B[build, started by a person: one first-index sample for each named tool, written to the scratch folder]
   B --> P
   Q[benchmark/public/questions.toml, frozen] --> P
-  P[run, preflight: set loads, clone at the commit, expected files present, src and eval clean, keys set, each named tool installed, each named tool has a build sample, the Map and Semble indexes are ready] -->|a check fails| X[Exit 2, no question is asked]
+  P[run, preflight: set loads, clone at the commit, expected files present, src and benchmark clean, keys set, each named tool installed, each named tool has a build sample, the Map and Semble indexes are ready] -->|a check fails| X[Exit 2, no question is asked]
   P --> S[Start each named tool]
   S -->|a tool cannot start, or is not signed in| Y[Exit 1, no record]
   S -->|claude-context says that its index is not ready| X
@@ -471,7 +471,7 @@ The first part waited for two answers, for two reasons. An implementer who reads
 
 The run waits for F-18 so that the Map version in the record is the complete Phase 1 build. The run waits for the F-21 record for two reasons. Any sentence about the F-21 verdict needs that verdict first (shared decision 6). And a public result must not tempt a change to Map before the F-21 record exists, which is a stop condition in the F-21 plan.
 
-The chain between the two plans: the amendment comes first, then this plan's harness units. On David's yes, F-21 part two uses that harness. This plan's run comes after the F-21 record.
+The chain between the two plans: the amendment comes first, then this plan's harness units. F-21 part two uses that harness (decided on 2026-11-10). This plan's run comes after the F-21 record.
 
 ### Run again
 
@@ -514,7 +514,7 @@ Dependencies: EP-03 and EP-05, both merged, for the package and the server. F-18
 
 ### System-Wide Impact
 
-- **F-21 (the Augment comparison).** The first unit changes its plan and docs/plans/INDEX-phase-1.md. On David's yes, its part two builds on `benchmark/compare.py`. In every case, the sentence "Only F-21 calls Augment" changes, because the F-24 run can call Augment too.
+- **F-21 (the Augment comparison).** The first unit changes its plan and docs/plans/INDEX-phase-1.md. Its part two builds on `benchmark/compare.py` (decided on 2026-11-10). The sentence "Only F-21 calls Augment" changes, because the F-24 run can call Augment too.
 - **F-25 (the project site).** It reads `benchmark/public/features.toml` and `benchmark/public/record.json` through the three functions under "The data contract". It keeps no copy of a number. Its sample files follow the shapes in that section. It links `docs/COMPARISON.md`. Three more points bind both plans:
   - It draws each chart from the `values` of a cell. It never parses page text.
   - It joins a `source` that is a repo path to `repo_url`.
@@ -540,7 +540,7 @@ Dependencies: EP-03 and EP-05, both merged, for the package and the server. F-18
 ### Output Structure
 
 ```text
-eval/
+benchmark/
   compare.py               the one harness: loaders, adapters, scoring, timed run, token count, record, render
   public/
     features.toml          the feature table, one source
@@ -581,7 +581,7 @@ The scratch folder of a run is not in this tree. It is outside the repo.
     - The pytest path holds `benchmark`. F-21 adds `benchmark/augment` for its rules file.
     - A Map tool error during the timed loop is a failed call, and the run goes on. The verdict still fails on any failed call.
     - The bar rules score a failed Map call from the paths that the record keeps.
-    - In docs/plans/INDEX-phase-1.md, the line "F-21 run and record" also needs "F-24 table, harness, and page".
+    - docs/plans/INDEX-phase-1.md already says that the line "F-21 run and record" needs "F-24 table, harness, and page". Check that it still does.
   - The folder is `benchmark/` (decided on 2026-11-10). Change each `eval/` path in the F-21 plan. This plan and the source table of the F-25 plan already use `benchmark/`.
   - Shared decision 5 (a number is measured or it is absent) waits for David. This unit changes it in docs/plans/INDEX-release.md only on his yes:
     - On his yes to the list-price row, add this sentence: "A quoted fact, such as a list price, a documented limit, or a license, names its source and its check date." The title of the decision becomes "A number is measured, or it is quoted with its source."
@@ -590,7 +590,7 @@ The scratch folder of a run is not in this tree. It is outside the repo.
     - If an answer comes after this commit, the pull request that first shows such a value makes the change.
   - Update STATUS.md.
 - **Test expectation: none.** This unit changes docs only.
-- **Verification.** The F-21 plan, both indexes, and this plan agree. After a yes, a search of `docs/plans/` finds no line that names a second harness. No harness file exists before this commit.
+- **Verification.** The F-21 plan, both indexes, and this plan agree. A search of `docs/plans/` finds no line that names a second harness. No harness file exists before this commit.
 
 ### The feature table as one data file (F-24)
 
@@ -713,7 +713,7 @@ The scratch folder of a run is not in this tree. It is outside the repo.
   - The preflight exits 2 before any question is asked when one of these holds:
     - the set fails the loader;
     - the clone is not at the set's commit, or an expected file is missing;
-    - `git status --porcelain -- src/ pyproject.toml uv.lock eval/` in this checkout is not empty;
+    - `git status --porcelain -- src/ pyproject.toml uv.lock benchmark/` in this checkout is not empty;
     - a needed key is not set, or a named tool is not installed;
     - the scratch folder is inside this repo or inside the clone;
     - a named tool with a first-index step has no sample for this clone and commit;
@@ -943,7 +943,6 @@ Each acceptance sentence of F-24 in docs/PRD.md has a unit and a check:
 
 ## Open Questions
 
-- **Blocks the first part: who owns the harness, and the folder name.** See "Decisions for David".
 - **Blocks the run, not the first part: Augment's terms.** See "Decisions for David".
 - **Blocks the run, not the first part: accounts and spend for claude-context and Augment.** See "Decisions for David".
 - **Blocks the run, not the first part: the token count and its model.** See "Decisions for David". Until David answers, the page shows characters only.
