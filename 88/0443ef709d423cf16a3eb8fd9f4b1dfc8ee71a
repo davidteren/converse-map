@@ -1,0 +1,39 @@
+AGENTS.md
+  s_94fbd16fe63aa6::t_568147c38b3dee 55
+README.md
+  s_94fbd16fe63aa6::t_17dcc458609907 5,152-159,174-195,202-203
+cubic.yaml
+  s_94fbd16fe63aa6::t_1332208b57a92e 1-8
+evals/RUNBOOK.md
+  s_94fbd16fe63aa6::t_d8aae382c1884d 20-22
+evals/scenarios/s02-scope-concern.md
+  s_94fbd16fe63aa6::t_dea8cbccc4ba57 24
+evals/scenarios/s04-dynamic-finder.md
+  s_94fbd16fe63aa6::t_602e852367aeb4 20
+evals/scenarios/s05-route-helper.md
+  s_94fbd16fe63aa6::t_1a9503e42baf01 12
+evals/scenarios/s07-authorization.md
+  s_94fbd16fe63aa6::t_e60d67bfdf5bcd 12
+evals/scenarios/s08-callers.md
+  s_94fbd16fe63aa6::t_8c35e88369baa6 12,18
+evals/scenarios/s09-rename-blast.md
+  s_94fbd16fe63aa6::t_b6fdabd3c02c0d 19,22
+evals/scenarios/s12-callback.md
+  s_94fbd16fe63aa6::t_f785c777a96e2b 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "880443ef709d423cf16a3eb8fd9f4b1dfc8ee71a",
+  "prompts": {},
+  "sessions": {
+    "s_94fbd16fe63aa6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4fc166c9-015a-4e0c-a4f1-c3e86990aa27",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
