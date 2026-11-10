@@ -1,0 +1,21 @@
+docs/plans/2026-11-10-003-feat-f-24-public-comparison-plan.md
+  s_94fbd16fe63aa6::t_88c59f74570f48 841
+docs/plans/INDEX-release.md
+  s_94fbd16fe63aa6::t_489fee45b54643 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7559a7be75579956a3156456400c258a37141dcb",
+  "prompts": {},
+  "sessions": {
+    "s_94fbd16fe63aa6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4fc166c9-015a-4e0c-a4f1-c3e86990aa27",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
