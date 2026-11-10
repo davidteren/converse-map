@@ -1,0 +1,21 @@
+STATUS.md
+  s_94fbd16fe63aa6::t_cbaa63e9909247 4-5
+docs/plans/INDEX-release.md
+  s_94fbd16fe63aa6::t_cbaa63e9909247 104-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "63f874396483fcd775e6ab8a6f28d9c4d509d1ee",
+  "prompts": {},
+  "sessions": {
+    "s_94fbd16fe63aa6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4fc166c9-015a-4e0c-a4f1-c3e86990aa27",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
