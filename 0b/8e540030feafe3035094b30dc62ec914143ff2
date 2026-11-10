@@ -1,0 +1,23 @@
+docs/plans/2026-11-10-003-feat-f-24-public-comparison-plan.md
+  s_94fbd16fe63aa6::t_7e9ffeaab266d1 204
+docs/plans/2026-11-10-004-feat-f-25-project-site-plan.md
+  s_94fbd16fe63aa6::t_8e056f276f7e76 213,759
+docs/plans/INDEX-release.md
+  s_94fbd16fe63aa6::t_d43842c2a5de2c 70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0b8e540030feafe3035094b30dc62ec914143ff2",
+  "prompts": {},
+  "sessions": {
+    "s_94fbd16fe63aa6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4fc166c9-015a-4e0c-a4f1-c3e86990aa27",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
