@@ -50,7 +50,7 @@ The scope line is the concern, and the include line is the one in the gold. An a
 
 RubyMine should win when the include is a literal constant it has indexed. Ruby LSP should do the same when that constant is in its index. An include through a helper, or a concern pulled in by a class method, is the case a language server often misses. The pin is a literal `include`, so both may hit. Write that in the result if the gold include is literal.
 
-CodeGrasp search may retrieve the concern chunk by the scope name. Retrieval is not the include link. There is no symbol tool yet (F-18). The README's server is `index`, `search`, and `status`.
+Map search may retrieve the concern chunk by the scope name. Retrieval is not the include link. There is no symbol tool yet (F-18). The README's server is `index`, `search`, and `status`.
 
 ## Record
 
@@ -61,7 +61,7 @@ Copy into `evals/results/YYYY-MM-DD-s02-scope-concern-<config>.md`. Fill the gol
 - model:
 - ruby-lsp path: plugin | serena | n/a
 - RubyMine version:
-- CodeGrasp index state:
+- Map index state:
 - connected servers:
 - tools actually called:
 - answer quality notes:

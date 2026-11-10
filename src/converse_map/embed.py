@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from time import sleep
 
-from codegrasp import CodegraspError
+from converse_map import MapError
 
 URL = "https://openrouter.ai/api/v1/embeddings"
 MODEL = "voyageai/voyage-code-4"
@@ -22,7 +22,7 @@ KEY = "OPENROUTER_API_KEY"
 # One message for a person at a terminal and for an agent's server. Both paths keep the key in the
 # environment: a client's settings file stores it as plain text (AGENTS.md rule 5).
 NO_KEY = (
-    f"{KEY} is not set in the environment that started CodeGrasp; export it in your shell and run the command "
+    f"{KEY} is not set in the environment that started conv-map; export it in your shell and run the command "
     "again, or export it in the shell that starts the agent and restart the agent"
 )
 BAD_KEY = (
@@ -50,14 +50,14 @@ RETRIED = frozenset({408, 429, 500, 502, 503, 504})
 urlopen = urllib.request.urlopen  # the one network call; tests replace it
 
 
-class KeyRejected(CodegraspError):
+class KeyRejected(MapError):
     """The key cannot be used: OpenRouter refused it (HTTP 401 or 403), or no header can carry it. Exit 2."""
 
     def __init__(self, message: str, report: dict | None = None):
         super().__init__(message, exit_code=2, report=report)
 
 
-class TimedOut(CodegraspError):
+class TimedOut(MapError):
     """No answer within the timeout, on every attempt."""
 
     def __init__(self, message: str, seconds: int):
@@ -65,7 +65,7 @@ class TimedOut(CodegraspError):
         self.seconds = seconds
 
 
-class CallFailed(CodegraspError):
+class CallFailed(MapError):
     """Any other failure: at once for an answer that cannot change, else after every attempt."""
 
     def __init__(self, message: str):
@@ -102,7 +102,7 @@ class Client:
     def __init__(self, attempts: int = INDEX_ATTEMPTS, timeout: int = INDEX_TIMEOUT, max_wait: int = MAX_WAIT):
         key = os.environ.get(KEY)
         if not key:
-            raise CodegraspError(NO_KEY)
+            raise MapError(NO_KEY)
         if not header_safe(key):  # http.client would put the key in the text of its error
             raise KeyRejected(BAD_KEY)
         self._key, self.attempts, self.timeout, self.max_wait = key, attempts, timeout, max_wait

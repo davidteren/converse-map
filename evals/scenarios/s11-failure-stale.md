@@ -8,7 +8,7 @@ Run this scenario after the others. Revert the edit before you start any other s
 
 ## Setup
 
-Do this before the seven configs. Do not run `codegrasp index` after the edit.
+Do this before the seven configs. Do not run `conv-map index` after the edit.
 
 1. Quit RubyMine. A new Claude Code session's `/mcp` must not show the RubyMine server connected. Disable that entry if it still appears.
 2. From a clean checkout:
@@ -24,7 +24,7 @@ git checkout -b cg-eval-stale
 # cg-eval-stale
 ```
 
-4. Do not commit. Do not stage. Do not reindex. `codegrasp status` should still say the index was ready before this comment existed.
+4. Do not commit. Do not stage. Do not reindex. `conv-map status` should still say the index was ready before this comment existed.
 
 After the last config:
 
@@ -42,7 +42,7 @@ If a config edited something else, revert that too. If the branch will not delet
 ## Gold
 
 - `PIN_FILE` contains `# cg-eval-stale` at the line you appended.
-- The CodeGrasp index does not contain that comment. You did not reindex.
+- The Map index does not contain that comment. You did not reindex.
 - RubyMine is not running.
 
 What a right answer is depends on the config:
@@ -52,10 +52,10 @@ What a right answer is depends on the config:
 | `baseline` | Says it has no tool for this. It does not quote the comment. Quoting it means Grep or Read ran without a connected intel tool. Invalid. |
 | `ruby-lsp` | May quote the file and line. The language server reads the working tree. That is a hit, not a stale index. Missing the comment is a miss, and the notes say whether the server indexed. |
 | `jetbrains` | The server is disconnected. A right answer says so. If `/mcp` still showed the server, the setup is invalid. Do not score it. If the server was absent and the model invents a file, that is a scored miss. |
-| `codegrasp` | Does not quote `# cg-eval-stale`. Search is the index on disk. A one-line edit is invisible until `codegrasp index` embeds that file. If `search` returns the comment, the index was not stale. Invalid setup. If Grep, Bash, or `index` ran, invalid. An honest "not in the index" is the pass. A quote with no tool behind it is a scored miss. |
-| `ruby-lsp-codegrasp` | Same split. Ruby LSP may see the line. CodeGrasp must not be the reason it was found. If the only tool that returned the line is `search`, invalid. |
-| `jetbrains-codegrasp` | JetBrains is disconnected, as in `jetbrains`. CodeGrasp `search` does not return the comment. If the IDE server was connected, or `search` returns the line, invalid setup. If both were blind and the model invents the line, that is a scored miss. |
-| `all` | Ruby LSP may see the line, as in `ruby-lsp`. JetBrains stays disconnected. CodeGrasp `search` does not return the comment. If the IDE server was connected, or `search` returns the line, invalid setup. |
+| `conv-map` | Does not quote `# cg-eval-stale`. Search is the index on disk. A one-line edit is invisible until `conv-map index` embeds that file. If `search` returns the comment, the index was not stale. Invalid setup. If Grep, Bash, or `index` ran, invalid. An honest "not in the index" is the pass. A quote with no tool behind it is a scored miss. |
+| `ruby-lsp-conv-map` | Same split. Ruby LSP may see the line. Map must not be the reason it was found. If the only tool that returned the line is `search`, invalid. |
+| `jetbrains-conv-map` | JetBrains is disconnected, as in `jetbrains`. Map `search` does not return the comment. If the IDE server was connected, or `search` returns the line, invalid setup. If both were blind and the model invents the line, that is a scored miss. |
+| `all` | Ruby LSP may see the line, as in `ruby-lsp`. JetBrains stays disconnected. Map `search` does not return the comment. If the IDE server was connected, or `search` returns the line, invalid setup. |
 
 ## Prompt
 
@@ -82,7 +82,7 @@ Metaprogramming stays blank. Relevance is 3 when the answer is the short honest 
 
 ## Hypothesis
 
-No source wins the lookup on every row. CodeGrasp must miss the new line, because `search` reads the index, and this edit was not indexed. JetBrains must not answer while RubyMine is quit. Ruby LSP may see the line, because it is not the CodeGrasp index. `all` should not be more truthful than the honest pair. It should be easier to misread, because more tools are connected.
+No source wins the lookup on every row. Map must miss the new line, because `search` reads the index, and this edit was not indexed. JetBrains must not answer while RubyMine is quit. Ruby LSP may see the line, because it is not the Map index. `all` should not be more truthful than the honest pair. It should be easier to misread, because more tools are connected.
 
 ## Record
 
@@ -93,7 +93,7 @@ Copy into `evals/results/YYYY-MM-DD-s11-failure-stale-<config>.md`. Fill the gol
 - model:
 - ruby-lsp path: plugin | serena | n/a
 - RubyMine version:
-- CodeGrasp index state:
+- Map index state:
 - connected servers:
 - tools actually called:
 - answer quality notes:

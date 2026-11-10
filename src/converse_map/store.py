@@ -1,8 +1,8 @@
-"""The SQLite index under `.codegrasp/`: open it, lock it, and write one file at a time.
+"""The SQLite index under `.conv-map/`: open it, lock it, and write one file at a time.
 
-This module does the SQLite work and owns every file in `.codegrasp/`: the index, its
+This module does the SQLite work and owns every file in `.conv-map/`: the index, its
 `.gitignore`, the run lock, and the run logs. `index.py` walks, reads, chunks, and calls it.
-The index is a cache: a schema change needs `codegrasp index --rebuild`, and
+The index is a cache: a schema change needs `conv-map index --rebuild`, and
 there are no migrations.
 """
 
@@ -18,24 +18,24 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import IO
 
-from codegrasp import CodegraspError
-from codegrasp.chunk import Chunk
-from codegrasp.embed import MODEL
+from converse_map import MapError
+from converse_map.chunk import Chunk
+from converse_map.embed import MODEL
 
 SCHEMA_VERSION = 2
-FOLDER = ".codegrasp"
+FOLDER = ".conv-map"
 DB_NAME = "index.sqlite"
 LOCK_NAME = "index.lock"
 LOGS = "logs"  # one log for each index run that takes the lock, named by its UTC start time
 LOG_NAME_FORMAT = "%Y-%m-%dT%H-%M-%SZ.log"  # fixed width, so name order is time order
 KEEP_LOGS = 10  # a new log removes the oldest, so this many stay
-REBUILD = "run `codegrasp index --rebuild`"
+REBUILD = "run `conv-map index --rebuild`"
 BUSY = (
     "an index run is still going in this repo (it may be an earlier call that timed out); "
     "call status to see when it ends"
 )
 
-class NeedsRebuild(CodegraspError):
+class NeedsRebuild(MapError):
     """The index is from another schema version or embedding model, or it is not a readable index."""
 
 
@@ -82,7 +82,7 @@ def _open_logs(root: Path) -> int:
 
 
 def _log_time(name: str) -> datetime | None:
-    """The time in a run log's name, or None for a name that CodeGrasp does not make."""
+    """The time in a run log's name, or None for a name that conv-map does not make."""
     with suppress(ValueError):
         when = datetime.strptime(name, LOG_NAME_FORMAT).replace(tzinfo=UTC)
         if when.strftime(LOG_NAME_FORMAT) == name:  # the exact form: no short field, no non-ASCII digit
@@ -185,7 +185,7 @@ def _linked(path: Path) -> bool:
 
 
 def check_folder(root: Path) -> None:
-    """Refuse a `.codegrasp` that is a link, holds a link, or is not a folder.
+    """Refuse a `.conv-map` that is a link, holds a link, or is not a folder.
 
     A repo can commit such links. Following them would read and write outside the repo.
     """
@@ -193,25 +193,25 @@ def check_folder(root: Path) -> None:
     # Not the logs folder: `new_log` removes a link or a file there, and never follows it.
     names = (".gitignore", LOCK_NAME, DB_NAME, f"{DB_NAME}-wal", f"{DB_NAME}-shm")
     if path.is_symlink() or (path.exists() and not path.is_dir()) or any(_linked(path / n) for n in names):
-        raise CodegraspError(
-            f"{path} is a link, holds a link, or is not a folder, and CodeGrasp works only inside the repo; "
+        raise MapError(
+            f"{path} is a link, holds a link, or is not a folder, and conv-map works only inside the repo; "
             "delete it and run again"
         )
 
 
 def ensure_folder(root: Path) -> Path:
-    """Create `.codegrasp/` with a `.gitignore` of `*`, so git ignores the whole folder."""
+    """Create `.conv-map/` with a `.gitignore` of `*`, so git ignores the whole folder."""
     check_folder(root)
     path = folder(root)
     try:
         path.mkdir(exist_ok=True)
         ignore = path / ".gitignore"
-        # CodeGrasp's own file: restore it when it is missing or changed. A `*` line with a
+        # conv-map's own file: restore it when it is missing or changed. A `*` line with a
         # `!index.sqlite` line after it would let git see the index.
         if not ignore.exists() or ignore.read_bytes() != b"*\n":
             ignore.write_text("*\n")
     except OSError as error:
-        raise CodegraspError(
+        raise MapError(
             f"cannot create the index folder {path} ({error.strerror or error}); "
             "make the repo folder writable, then run the command again"
         ) from None
@@ -229,7 +229,7 @@ def run_lock(root: Path) -> Iterator[None]:
         if not _locked(handle, fcntl.LOCK_EX):
             time.sleep(0.1)  # a status probe holds a shared lock for a moment
             if not _locked(handle, fcntl.LOCK_EX):
-                raise CodegraspError(BUSY)
+                raise MapError(BUSY)
         try:
             yield
         finally:
@@ -265,11 +265,11 @@ def _unreadable(path: Path, error: Exception) -> NeedsRebuild:
 def _wrong_version(path: Path, version: int) -> NeedsRebuild:
     if version > SCHEMA_VERSION:
         return NeedsRebuild(
-            f"the index at {path} has schema version {version}, from a newer CodeGrasp than this one "
-            f"(version {SCHEMA_VERSION}); update CodeGrasp, or {REBUILD} to replace that index"
+            f"the index at {path} has schema version {version}, from a newer conv-map than this one "
+            f"(version {SCHEMA_VERSION}); update conv-map, or {REBUILD} to replace that index"
         )
     return NeedsRebuild(
-        f"the index at {path} has schema version {version}, and this CodeGrasp reads "
+        f"the index at {path} has schema version {version}, and this conv-map reads "
         f"version {SCHEMA_VERSION}; {REBUILD}"
     )
 
@@ -291,8 +291,8 @@ def damaged(error: sqlite3.Error) -> bool:
     return getattr(error, "sqlite_errorname", "").startswith(("SQLITE_CORRUPT", "SQLITE_NOTADB"))
 
 
-FOREIGN = "it holds tables but no CodeGrasp schema version"
-NO_TABLES = "it lacks CodeGrasp's tables"
+FOREIGN = "it holds tables but no conv-map schema version"
+NO_TABLES = "it lacks conv-map's tables"
 TABLES = ("meta", "files", "chunks", "chunks_fts")
 # One statement, so one snapshot: a first run that commits its schema meanwhile cannot
 # show a version from before the commit next to the tables from after it.
@@ -304,11 +304,11 @@ _PROBE = (
 
 
 def _schema_version(path: Path, conn: sqlite3.Connection) -> int:
-    """The index's schema version, or 0 for an empty file. NeedsRebuild for a file this CodeGrasp cannot use."""
+    """The index's schema version, or 0 for an empty file. NeedsRebuild for a file this conv-map cannot use."""
     version, objects, tables = conn.execute(_PROBE).fetchone()
     if version not in (0, SCHEMA_VERSION):
         raise _wrong_version(path, version)
-    if version == 0 and objects:  # a SQLite file that CodeGrasp did not create
+    if version == 0 and objects:  # a SQLite file that conv-map did not create
         raise _unreadable(path, FOREIGN)
     if version == SCHEMA_VERSION and tables < len(TABLES):
         raise _unreadable(path, NO_TABLES)
@@ -317,20 +317,20 @@ def _schema_version(path: Path, conn: sqlite3.Connection) -> int:
         if model != MODEL:  # one embedding model per index (AGENTS.md hard rule 6)
             raise NeedsRebuild(
                 f"the index at {path} was built with the embedding model {model or 'none'}, "
-                f"and this CodeGrasp embeds with {MODEL}; {rebuild_advice(conn)}"
+                f"and this conv-map embeds with {MODEL}; {rebuild_advice(conn)}"
             )
     return version
 
 
-def index_error(path: Path, error: sqlite3.Error) -> CodegraspError:
-    """SQLite's error as a CodeGrasp error, exit 2.
+def index_error(path: Path, error: sqlite3.Error) -> MapError:
+    """SQLite's error as a conv-map error, exit 2.
 
     A damaged file needs a rebuild. A disk, permission, or lock problem does not,
     and a rebuild would delete a good index.
     """
     if damaged(error):
         return _unreadable(path, error)
-    return CodegraspError(f"cannot use the index at {path}: {error}")
+    return MapError(f"cannot use the index at {path}: {error}")
 
 
 def connect(root: Path) -> sqlite3.Connection:
@@ -354,7 +354,7 @@ def connect(root: Path) -> sqlite3.Connection:
     except sqlite3.DatabaseError as error:
         conn.close()
         raise index_error(path, error) from None
-    except CodegraspError:
+    except MapError:
         conn.close()
         raise
     return conn
@@ -363,7 +363,7 @@ def connect(root: Path) -> sqlite3.Connection:
 def check_sqlite() -> None:
     """Refuse a SQLite that cannot hold the index, before a run sends, deletes, or writes anything."""
     if sqlite3.sqlite_version_info < (3, 42):  # FTS5's secure-delete option
-        raise CodegraspError(
+        raise MapError(
             f"this Python's SQLite ({sqlite3.sqlite_version}) is older than 3.42, and its keyword index "
             "would keep the words of removed files; use a Python whose SQLite is 3.42 or newer"
         )
@@ -376,7 +376,7 @@ def _create(conn: sqlite3.Connection) -> None:
         conn.executescript(_SCHEMA)
     except sqlite3.OperationalError as error:
         if "no such module: fts5" in str(error):
-            raise CodegraspError(NO_FTS5) from None
+            raise MapError(NO_FTS5) from None
         raise
 
 
@@ -398,7 +398,7 @@ def open_readonly(root: Path) -> sqlite3.Connection | None:
     except sqlite3.DatabaseError as error:
         conn.close()
         raise index_error(path, error) from None
-    except CodegraspError:
+    except MapError:
         conn.close()
         raise
     if version == 0:  # a first run stopped before it wrote the schema: no index yet

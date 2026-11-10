@@ -8,7 +8,7 @@ Run it once before the embedding client changes, and again whenever the pinned m
 It reports the vector length, the response fields, how Voyage's documented prefix compares with
 the `input_type` flag, and whether OpenRouter can route this model with no data collection. It
 exits 0 only when the prefixed call and the no-collection call both work, because every request
-that CodeGrasp sends is prefixed and asks for no collection.
+that conv-map sends is prefixed and asks for no collection.
 """
 
 import http.client
@@ -19,7 +19,7 @@ import sys
 import urllib.error
 import urllib.request
 
-from codegrasp.embed import BAD_KEY, DOCUMENT_PREFIX, MODEL, PROVIDER, QUERY_PREFIX, URL, BadReply, header_safe, parse_reply
+from converse_map.embed import BAD_KEY, DOCUMENT_PREFIX, MODEL, PROVIDER, QUERY_PREFIX, URL, BadReply, header_safe, parse_reply
 
 METHOD = "def total\n  line_items.sum(&:amount_cents)\nend\n"
 QUESTION = "where is the invoice total computed"

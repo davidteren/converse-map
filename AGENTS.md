@@ -4,25 +4,26 @@ Rules for any agent working in this repo. Product scope is `docs/PRD.md`. Order 
 
 ## What this is
 
-CodeGrasp is the context layer for a repo: meaning search, exact search, and symbol lookup. Phase 1 builds that. Phase 2 adds the check gate. It is not the external harness a team defines, not the agent's own harness, not the Mutineer gem, and not a Rails app.
+Map is the context layer for a repo: meaning search, exact search, and symbol lookup. Phase 1 builds that. Phase 2 adds the check gate. It is not the external harness a team defines, not the agent's own harness, not the Mutineer gem, and not a Rails app.
 
 | Doc | Use it for |
 |---|---|
 | `docs/CONTEXT.md` | The one context call. Destination only. Not a phase and not a feature id |
-| `docs/PRD.md` | Features F-1 to F-21, the Augment bar, and the hard constraints |
-| `docs/EPICS.md` | EP-01 to EP-08 |
-| `docs/ROADMAP.md` | Phase 1, then Phase 2, then Phase 3 |
+| `docs/PRD.md` | Features F-1 to F-26, the Augment bar, and the hard constraints |
+| `docs/EPICS.md` | EP-01 to EP-09 |
+| `docs/ROADMAP.md` | Phase 1, then Phase 2, then Phase 3, and the release track beside them |
 | `docs/plans/INDEX-phase-1.md` | The Phase 1 worklist: six plans in build order, and the shared decisions they follow |
+| `docs/plans/INDEX-release.md` | The release track worklist: four plans (F-23 to F-26), and the shared decisions they follow |
 | `STATUS.md` | The three-line handoff |
 
 Ids in chat must be these ids. Do not invent another scheme.
 
 ## Hard rules
 
-1. **Do not build past the current phase.** Phase 1 is the index, exact search, and MCP. Do not start the check runner, the shared server, or skill-file edits in that phase.
+1. **Do not build past the current phase.** Phase 1 is the index, exact search, and MCP. Do not start the check runner, the shared server, or skill-file edits in that phase. The release track (F-23 to F-26 in `docs/ROADMAP.md`) is the one exception: it runs beside the phases and adds no lens.
 2. **Do not revive the 2025 code.** No Torch, FAISS, or the Qodo model. The archive branch is history, not a base.
 3. **Do not copy Mutineer.** Run the gem. Link the repo. Never vendor it.
-4. **Do not write into a target repo's source.** Allowed writes there are `.codegrasp/` and a config file only when the task asked for one.
+4. **Do not write into a target repo's source.** Allowed writes there are `.conv-map/` and a config file only when the task asked for one.
 5. **Secrets stay out.** Never print, log, or commit `OPENROUTER_API_KEY` or a `.env`. Tests stub HTTP.
 6. **One embedding model per index.** Record it. Refuse a mix. The model is `voyageai/voyage-code-4`, its OpenRouter id.
 7. **Do not drop Augment on a hunch.** The bar is in `docs/PRD.md`. Same questions, equal or better hits, query time, and tokens. Until that record is committed, Augment stays the context tool.
@@ -44,10 +45,12 @@ Ids in chat must be these ids. Do not invent another scheme.
 Before `gh pr create`, on the exact commit that will be the pull request head:
 
 1. `/ce-code-review`
-2. `/ie-review`
+2. `/fit-review`
 3. `/cubic-loop` in local mode
 
 Fix findings between steps. A later commit voids the gate. Run it again.
+
+Review and audit reports stay local, in `.expectation-fit/reports/` or a scratch folder. Do not commit them under `docs/`. The fixes, the commit messages, and the pull request threads are the record.
 
 After the pull request is open: wait for CI and review bots, reply on every thread, and do not merge unless David asks. A fix reply names the commit. A deferral names a GitHub issue. Do not resolve a thread before the reply exists.
 

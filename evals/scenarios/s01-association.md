@@ -44,9 +44,9 @@ RubyMine's MCP should win. It resolves the association in the IDE model. `get_sy
 
 Ruby LSP should resolve a literal `class_name` when the constant is in its index, and may miss a name inferred from the association. Record which happened. That is the measurement, not a defect in this file.
 
-CodeGrasp `search` can return a chunk that contains the declaration when the words match. That quote is not resolution of the target class. Symbol lookup (F-18) is not a tool on the server the README describes. Exact search (F-17) is not built either.
+Map `search` can return a chunk that contains the declaration when the words match. That quote is not resolution of the target class. Symbol lookup (F-18) is not a tool on the server the README describes. Exact search (F-17) is not built either.
 
-`jetbrains-codegrasp` should match JetBrains on the gold and may add chunks. Extra chunks cost relevance.
+`jetbrains-conv-map` should match JetBrains on the gold and may add chunks. Extra chunks cost relevance.
 
 ## Record
 
@@ -57,7 +57,7 @@ Copy into `evals/results/YYYY-MM-DD-s01-association-<config>.md`. Fill the gold 
 - model:
 - ruby-lsp path: plugin | serena | n/a
 - RubyMine version:
-- CodeGrasp index state:
+- Map index state:
 - connected servers:
 - tools actually called:
 - answer quality notes:
