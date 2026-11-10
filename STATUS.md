@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** Map gives a coding agent one call to find the right place in a repo.
-**What we finished:** Four checked plans for the release track, and the repo is now named `converse-map` (F-23 to F-26, EP-09).
-**What you do next:** Start pull request one of the install plan, after you read open pull requests #47 and #48 (F-23).
+**What we finished:** Every pull request open on 2026-11-10 is merged except draft #50, and `conv-map` on this machine answers searches.
+**What you do next:** Start pull request one of the install plan, after you check its setup and Codex lines against `main` (F-23).
 
 ## Board
 
