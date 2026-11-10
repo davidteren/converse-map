@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from codegrasp import chunk
+from converse_map import chunk
 from conftest import FIXTURES, spans
 
 INVOICE = "app/models/invoice.rb"

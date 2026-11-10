@@ -1,5 +1,5 @@
 [project]
-name = "codegrasp"
+name = "converse-map"
 version = "0.1.0"
 description = "One context call for a coding agent: the right place in a repo."
 readme = "README.md"
@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.scripts]
-codegrasp = "codegrasp.cli:main"
+conv-map = "converse_map.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]

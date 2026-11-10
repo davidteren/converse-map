@@ -9,7 +9,7 @@ import urllib.error
 
 import pytest
 
-from codegrasp import CodegraspError, embed
+from converse_map import MapError, embed
 from conftest import NetworkBlocked, failing, http_error
 
 TEXTS = ["def total\n  lines.sum(&:amount)\nend", "class Invoice\nend", "# Guide\n\nSetup steps"]
@@ -171,14 +171,14 @@ def test_the_key_never_appears_in_a_message(fake_openrouter, monkeypatch, caplog
     monkeypatch.setenv(embed.KEY, sentinel)
     for status in (401, 402, 403, 400, 503):
         fake_openrouter.every = failing(lambda: http_error(status, f"no such key {sentinel}"))
-        with pytest.raises(CodegraspError) as error:
+        with pytest.raises(MapError) as error:
             embed.Client().documents(["a"])
         assert sentinel not in error.value.message and "[redacted]" in error.value.message
     assert sentinel not in caplog.text
 
 
 def test_no_key_is_bad_setup_with_the_shared_wording():
-    with pytest.raises(CodegraspError) as error:
+    with pytest.raises(MapError) as error:
         embed.Client()
     assert error.value.exit_code == 2 and error.value.message == embed.NO_KEY
     assert "your shell" in embed.NO_KEY and "restart the agent" in embed.NO_KEY  # a terminal user and an agent

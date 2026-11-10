@@ -4,8 +4,8 @@ import struct
 
 import pytest
 
-from codegrasp import CodegraspError, store
-from codegrasp.chunk import Chunk
+from converse_map import MapError, store
+from converse_map.chunk import Chunk
 
 
 def rows_for(path, count, marker="v1", size=4):
@@ -47,10 +47,10 @@ def all_paths(root):
 def test_the_first_open_creates_only_the_index_and_its_gitignore(tmp_path):
     store.ensure_folder(tmp_path)
     store.connect(tmp_path).close()
-    assert (tmp_path / ".codegrasp/.gitignore").read_text() == "*\n"
-    assert {p for p in all_paths(tmp_path) if not p.startswith(".codegrasp")} == set()
-    assert (tmp_path / ".codegrasp/index.sqlite").is_file()
-    with sqlite3.connect(tmp_path / ".codegrasp/index.sqlite") as check:
+    assert (tmp_path / ".conv-map/.gitignore").read_text() == "*\n"
+    assert {p for p in all_paths(tmp_path) if not p.startswith(".conv-map")} == set()
+    assert (tmp_path / ".conv-map/index.sqlite").is_file()
+    with sqlite3.connect(tmp_path / ".conv-map/index.sqlite") as check:
         assert check.execute("PRAGMA user_version").fetchone()[0] == store.SCHEMA_VERSION
         assert check.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
 
@@ -105,13 +105,13 @@ def test_meta_values_are_set_and_replaced(conn):
 
 def test_another_schema_version_needs_a_rebuild(tmp_path):
     store.ensure_folder(tmp_path)
-    with sqlite3.connect(tmp_path / ".codegrasp/index.sqlite") as other:
+    with sqlite3.connect(tmp_path / ".conv-map/index.sqlite") as other:
         other.execute("PRAGMA user_version = 99")
-    with pytest.raises(CodegraspError) as raised:
+    with pytest.raises(MapError) as raised:
         store.connect(tmp_path)
     assert raised.value.exit_code == 2
-    assert "codegrasp index --rebuild" in raised.value.message
-    with sqlite3.connect(tmp_path / ".codegrasp/index.sqlite") as other:
+    assert "conv-map index --rebuild" in raised.value.message
+    with sqlite3.connect(tmp_path / ".conv-map/index.sqlite") as other:
         assert other.execute("PRAGMA journal_mode").fetchone()[0] == "delete"  # refused, so unchanged
     store.delete_index(tmp_path)
     fresh = store.connect(tmp_path)
@@ -121,19 +121,19 @@ def test_another_schema_version_needs_a_rebuild(tmp_path):
 
 def test_a_file_that_is_not_an_index_needs_a_rebuild(tmp_path):
     store.ensure_folder(tmp_path)
-    (tmp_path / ".codegrasp/index.sqlite").write_bytes(b"this is not sqlite at all, just garbage bytes")
+    (tmp_path / ".conv-map/index.sqlite").write_bytes(b"this is not sqlite at all, just garbage bytes")
     for opener in (store.connect, store.open_readonly):
-        with pytest.raises(CodegraspError) as raised:
+        with pytest.raises(MapError) as raised:
             opener(tmp_path)
         assert "not a readable index" in raised.value.message
-        assert "codegrasp index --rebuild" in raised.value.message
+        assert "conv-map index --rebuild" in raised.value.message
 
 
 def test_a_second_run_lock_is_refused_while_the_first_is_held(tmp_path):
     store.ensure_folder(tmp_path)
     with store.run_lock(tmp_path):
         assert store.lock_held(tmp_path)
-        with pytest.raises(CodegraspError) as raised, store.run_lock(tmp_path):
+        with pytest.raises(MapError) as raised, store.run_lock(tmp_path):
             pass
         assert raised.value.exit_code == 2
         assert raised.value.message.startswith("an index run is still going in this repo")
@@ -145,12 +145,12 @@ def test_a_second_run_lock_is_refused_while_the_first_is_held(tmp_path):
 def test_the_lock_probe_never_creates_the_lock_file(tmp_path):
     store.ensure_folder(tmp_path)
     assert not store.lock_held(tmp_path)
-    assert not (tmp_path / ".codegrasp/index.lock").exists()
+    assert not (tmp_path / ".conv-map/index.lock").exists()
 
 
 def test_a_read_only_open_with_no_index_creates_nothing(tmp_path):
     assert store.open_readonly(tmp_path) is None
-    assert not (tmp_path / ".codegrasp").exists()
+    assert not (tmp_path / ".conv-map").exists()
 
 
 def test_a_read_only_open_cannot_write(conn, tmp_path):
@@ -164,7 +164,7 @@ def test_a_read_only_open_cannot_write(conn, tmp_path):
 
 def test_a_status_probe_does_not_make_a_run_busy(tmp_path, monkeypatch):
     store.ensure_folder(tmp_path)
-    probe = open(tmp_path / ".codegrasp" / store.LOCK_NAME, "a")
+    probe = open(tmp_path / ".conv-map" / store.LOCK_NAME, "a")
     fcntl.flock(probe, fcntl.LOCK_SH)  # what the status probe holds for a moment
     monkeypatch.setattr(store.time, "sleep", lambda seconds: probe.close())  # the probe ends
     with store.run_lock(tmp_path):
@@ -174,18 +174,18 @@ def test_a_status_probe_does_not_make_a_run_busy(tmp_path, monkeypatch):
 def test_a_write_that_sqlite_rolled_back_keeps_its_own_error(tmp_path):
     store.ensure_folder(tmp_path)
     store.connect(tmp_path).close()
-    conn = sqlite3.connect(tmp_path / ".codegrasp/index.sqlite", isolation_level=None, factory=FullDisk)
+    conn = sqlite3.connect(tmp_path / ".conv-map/index.sqlite", isolation_level=None, factory=FullDisk)
     with pytest.raises(sqlite3.OperationalError, match="database or disk is full"):
         store.replace_file(conn, "a.rb", "sha", None, rows_for("a.rb", 1))
     assert not conn.in_transaction
     conn.close()
 
 
-def test_a_newer_index_says_to_update_codegrasp(tmp_path):
+def test_a_newer_index_says_to_update_the_tool(tmp_path):
     store.ensure_folder(tmp_path)
-    with sqlite3.connect(tmp_path / ".codegrasp/index.sqlite") as other:
+    with sqlite3.connect(tmp_path / ".conv-map/index.sqlite") as other:
         other.execute(f"PRAGMA user_version = {store.SCHEMA_VERSION + 1}")
-    with pytest.raises(store.NeedsRebuild, match="from a newer CodeGrasp than this one"):
+    with pytest.raises(store.NeedsRebuild, match="from a newer conv-map than this one"):
         store.connect(tmp_path)
 
 
@@ -199,40 +199,40 @@ def test_chunk_ids_are_never_reused(conn):
 
 def test_an_empty_index_file_opens_as_no_index(tmp_path):
     store.ensure_folder(tmp_path)
-    (tmp_path / ".codegrasp/index.sqlite").write_bytes(b"")
+    (tmp_path / ".conv-map/index.sqlite").write_bytes(b"")
     assert store.open_readonly(tmp_path) is None
 
 
 def test_a_plain_file_named_like_the_index_folder_is_refused(tmp_path):
-    (tmp_path / ".codegrasp").write_text("not a folder")
-    with pytest.raises(CodegraspError, match="is a link, holds a link, or is not a folder"):
+    (tmp_path / ".conv-map").write_text("not a folder")
+    with pytest.raises(MapError, match="is a link, holds a link, or is not a folder"):
         store.ensure_folder(tmp_path)
 
 
 def test_a_hard_linked_index_file_is_refused(tmp_path):
     outside = tmp_path / "outside.sqlite"
     outside.write_bytes(b"someone else's file")
-    (tmp_path / ".codegrasp").mkdir()
-    (tmp_path / ".codegrasp/index.sqlite-wal").hardlink_to(outside)  # SQLite would overwrite it
-    with pytest.raises(CodegraspError, match="is a link, holds a link, or is not a folder"):
+    (tmp_path / ".conv-map").mkdir()
+    (tmp_path / ".conv-map/index.sqlite-wal").hardlink_to(outside)  # SQLite would overwrite it
+    with pytest.raises(MapError, match="is a link, holds a link, or is not a folder"):
         store.ensure_folder(tmp_path)
     assert outside.read_bytes() == b"someone else's file"
 
 
 @pytest.mark.parametrize("content", [b"*\n!index.sqlite\n", b"# *\n", b"\xff\n", b"*"])
 def test_a_changed_index_folder_gitignore_is_restored(tmp_path, content):
-    (tmp_path / ".codegrasp").mkdir()
-    (tmp_path / ".codegrasp/.gitignore").write_bytes(content)
+    (tmp_path / ".conv-map").mkdir()
+    (tmp_path / ".conv-map/.gitignore").write_bytes(content)
     store.ensure_folder(tmp_path)
-    assert (tmp_path / ".codegrasp/.gitignore").read_bytes() == b"*\n"
+    assert (tmp_path / ".conv-map/.gitignore").read_bytes() == b"*\n"
 
 
 def test_a_current_version_file_without_the_tables_needs_a_rebuild(tmp_path):
-    (tmp_path / ".codegrasp").mkdir()
-    with sqlite3.connect(tmp_path / ".codegrasp/index.sqlite") as other:
+    (tmp_path / ".conv-map").mkdir()
+    with sqlite3.connect(tmp_path / ".conv-map/index.sqlite") as other:
         other.execute(f"PRAGMA user_version = {store.SCHEMA_VERSION}")
     for opener in (store.connect, store.open_readonly):
-        with pytest.raises(store.NeedsRebuild, match="lacks CodeGrasp's tables"):
+        with pytest.raises(store.NeedsRebuild, match="lacks conv-map's tables"):
             opener(tmp_path)
 
 
@@ -287,21 +287,21 @@ def test_another_embedding_model_needs_a_rebuild_that_names_the_job_size(tmp_pat
         with pytest.raises(store.NeedsRebuild) as raised:
             opener(tmp_path)
         assert "built with the embedding model openai/text-embedding-3-small" in raised.value.message
-        assert "run `codegrasp index --rebuild` (re-embeds about 3 chunks; costs cents)" in raised.value.message
+        assert "run `conv-map index --rebuild` (re-embeds about 3 chunks; costs cents)" in raised.value.message
 
 
 def test_a_version_1_index_from_ep_03_needs_a_rebuild(tmp_path):
     store.ensure_folder(tmp_path)
-    with sqlite3.connect(tmp_path / ".codegrasp/index.sqlite") as other:
+    with sqlite3.connect(tmp_path / ".conv-map/index.sqlite") as other:
         other.executescript("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); PRAGMA user_version = 1;")
-    with pytest.raises(store.NeedsRebuild, match="schema version 1, and this CodeGrasp reads version 2; run `codegrasp index --rebuild`"):
+    with pytest.raises(store.NeedsRebuild, match="schema version 1, and this conv-map reads version 2; run `conv-map index --rebuild`"):
         store.connect(tmp_path)
 
 
 def test_a_sqlite_without_fts5_is_named(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "_SCHEMA", store._SCHEMA.replace("USING fts5", "USING fts5_missing"))
     store.ensure_folder(tmp_path)
-    with pytest.raises(CodegraspError, match="has no FTS5, which keyword search needs"):
+    with pytest.raises(MapError, match="has no FTS5, which keyword search needs"):
         store.connect(tmp_path)
 
 
@@ -309,7 +309,7 @@ def test_a_sqlite_older_than_3_42_is_named(tmp_path, monkeypatch):
     monkeypatch.setattr(sqlite3, "sqlite_version_info", (3, 41, 2))
     monkeypatch.setattr(sqlite3, "sqlite_version", "3.41.2")
     store.ensure_folder(tmp_path)
-    with pytest.raises(CodegraspError, match=r"SQLite \(3.41.2\) is older than 3.42"):
+    with pytest.raises(MapError, match=r"SQLite \(3.41.2\) is older than 3.42"):
         store.connect(tmp_path)
 
 
