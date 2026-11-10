@@ -1,0 +1,21 @@
+docs/plans/2026-11-10-001-feat-f-23-install-in-one-step-plan.md
+  s_94fbd16fe63aa6::t_15ca30a4987d2e 277-278,420-421,430,692-693,705,735
+docs/plans/2026-11-10-003-feat-f-24-public-comparison-plan.md
+  s_94fbd16fe63aa6::t_15ca30a4987d2e 237,348,394,419,670,812
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "065de75f3b3c27e74e965a8f76737d80562b6e6b",
+  "prompts": {},
+  "sessions": {
+    "s_94fbd16fe63aa6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4fc166c9-015a-4e0c-a4f1-c3e86990aa27",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
