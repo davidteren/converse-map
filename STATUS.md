@@ -1,7 +1,7 @@
 # STATUS
 
 **What this is:** Map gives a coding agent one call to find the right place in a repo.
-**What we finished:** Every pull request open on 2026-11-10, except draft #50, is merged, and `conv-map` is installed and answers searches (EP-05).
+**What we finished:** Every pull request open on 2026-11-10 is merged except draft #50, and `conv-map` on this machine answers searches.
 **What you do next:** Start pull request one of the install plan, after you check its setup and Codex lines against `main` (F-23).
 
 ## Board

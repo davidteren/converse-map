@@ -17,9 +17,9 @@ Gate for every plan, on the exact commit that becomes the pull request head:
 1. The local suite passes with no API key and no network: `uv run pytest`.
 2. The review gate in [AGENTS.md](../../AGENTS.md).
 
-- [ ] **F-23 pull request one: the native path (EP-09).** Owns `conv-map doctor`, `conv-map setup`, `docs/install-lines.json`, `CHANGELOG.md`, the README Quickstart, and `.github/workflows/install.yml`. Sets version 0.2.0. Can start now. Plan: [F-23 plan](2026-11-10-001-feat-f-23-install-in-one-step-plan.md).
+- [ ] **F-23 pull request one: the native path (EP-09).** Owns `conv-map doctor`, `conv-map setup`, `docs/install-lines.json`, `CHANGELOG.md`, the README Quickstart, and `.github/workflows/install.yml`. Sets version 0.2.0. Can start now. Before it starts, check its `--repo` cases of `conv-map setup` against #48 and its Codex lines against #47. Both merged on 2026-11-10, after this plan was written. Plan: [F-23 plan](2026-11-10-001-feat-f-23-install-in-one-step-plan.md).
 - [ ] **F-23 pull request two: the container and the release workflow (EP-09).** Owns the image, the wrapper `docker/conv-map-docker`, `.github/workflows/image.yml`, and `.github/workflows/release.yml`. Sets version 0.3.0. Needs F-23 pull request one, merged, and David's answer on the key in Docker. Plan: [F-23 plan](2026-11-10-001-feat-f-23-install-in-one-step-plan.md).
-- [ ] **F-26 Setup and usage skills (EP-09).** One pull request. Owns `plugins/conv-map/`, `.claude-plugin/marketplace.json`, the two skills, and the plugin lines in `docs/install-lines.json`. The plugin, the usage skill, and the eval suite can start now. The setup skill and the docs need F-23 pull request one, merged. Sets the next patch version. Plan: [F-26 plan](2026-11-10-002-feat-f-26-setup-and-usage-skills-plan.md).
+- [ ] **F-26 Setup and usage skills (EP-09).** One pull request. Owns `plugins/conv-map/`, `.claude-plugin/marketplace.json`, the two skills, and the plugin lines in `docs/install-lines.json`. The plugin, the usage skill, and the eval suite can start now. The setup skill and the docs need F-23 pull request one, merged. Sets the next patch version. Before it starts, check the folder in which the plugin starts the server against #48, which merged on 2026-11-10, after this plan was written. Plan: [F-26 plan](2026-11-10-002-feat-f-26-setup-and-usage-skills-plan.md).
 - [ ] **F-24 table, harness, and page (EP-09).** Owns the harness, the feature table, `docs/COMPARISON.md`, and the README section "How Map compares". Needs no other feature. Can start now. Its first commit amends the F-21 plan and [the Phase 1 index](INDEX-phase-1.md). The F-21 run (the Augment comparison) in Phase 1 uses this harness, so it waits for this line. The Phase 1 index owns the two F-21 work items. This index owns only the harness that the F-21 run uses. Plan: [F-24 plan](2026-11-10-003-feat-f-24-public-comparison-plan.md).
 - [ ] **F-24 question set (EP-09).** Thirty public questions on their own branch. David approves the pull request and does not merge it. Needs David's choice of repo. No code. Plan: [F-24 plan](2026-11-10-003-feat-f-24-public-comparison-plan.md).
 - [ ] **F-24 run and record (EP-09).** Needs the two F-24 lines above, F-18 (symbol lookup), the F-21 record, and David's decisions on terms, accounts, spend, and tokens. If the F-21 record never comes, the run waits for David's word to go ahead without it, with Augment shown as "not run" (a row in the plan). Plan: [F-24 plan](2026-11-10-003-feat-f-24-public-comparison-plan.md).
@@ -102,8 +102,6 @@ These pull requests were open on 2026-11-10. The plans were written against `mai
 | Pull request | Title | Can touch |
 |---|---|---|
 | #50 (draft) | Add opt-in local corpus mapping and bounded research context | F-24 (the feature table) and F-26 (the usage skill) |
-
-Merged on 2026-11-10, after the plans were written: #44, #47, #48, and #49. Their changes are on `main` now. Before F-23 pull request one starts, check its `--repo` cases of `conv-map setup` and its Codex lines against #48 and #47. Before F-26 starts, check the folder in which the plugin starts the server against #48.
 
 ## Decisions for David
 
