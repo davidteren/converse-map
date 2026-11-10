@@ -234,7 +234,7 @@ External sources, each checked on 2026-11-10. The clause numbers and the word se
   - Every other run says "unseen set".
 
   So a parser fix between a stopped run and the next run keeps the set unseen. A change to Map does not.
-- **One pass, as in F-21.** Each question goes to each tool once, after one untimed warm-up call. The tool order rotates from one question to the next. A tool's query time is the median over its calls that answered. The slowest call is shown beside it. The record keeps every raw time. The set header holds `hit_depth = 5`, written before any run.
+- **One pass, as in F-21.** Each question goes to each tool once, after one untimed warm-up call. The tool order rotates from one question to the next. A tool's query time has two medians. One is over its calls that answered, which is the speed rule of F-21. One is over all its calls, where a failed or timed-out call counts with its elapsed time. The page shows both, the number of calls that answered, and the slowest of all calls. So a tool with many timeouts and one quick answer cannot show a fast time. The record keeps every raw time. The set header holds `hit_depth = 5`, written before any run.
 - **One failure rule for all tools.** A setup fault on a named tool stops the run, and no record is written. A setup fault is a tool that cannot start, is not signed in, or has no ready index. Answer text that the parser cannot read is one too. A Map result whose vector lens is `skipped` is one too, because Map then answers from keywords alone. During the run, each call gets one status:
   - `ok`: the tool answered. For Map, every lens also says `answered`.
   - `failed`: an answer arrived, and a Map lens says `failed` or `timeout`.
@@ -345,7 +345,7 @@ What each number means. The first five numbers are the ones in the Summary. Char
 | Number | Computed as | When the cell holds a fixed phrase |
 |---|---|---|
 | Hits | Questions where the call is `ok` and an expected file is among the first five distinct files of the answer. Shown as a count, such as "22 of 30". | "not run": the tool was not named for the run. |
-| Query time | The median over the tool's calls that answered. The slowest call is shown beside it. | "not run": the tool was not named for the run. |
+| Query time | The median over the tool's calls that answered, with the count of those calls, such as "22 of 30 answered". Beside it: the median over all calls, and the slowest of all calls. A failed or timed-out call counts with its elapsed time, so a timeout counts as 120 seconds. | "not run": the tool was not named for the run. |
 | Tokens returned | The tokens of the whole answer text, from Anthropic's count endpoint, for the model in the set header. Shown as the median for each answer and the sum. | "not counted": David did not allow the count, the flag was not set, or the endpoint failed. |
 | Characters returned | The characters of the same text. | "not run": the tool was not named for the run. |
 | Index build time | The wall time of the tool's first-index step on the clean clone. One sample, with its own date, version, and command. | "not reported": the tool builds no index, or a cold build cannot be forced. The cell gives the reason. |
@@ -391,7 +391,7 @@ repo          name, commit
 set           commit, sha256, question_count, hit_depth, drafted_with, seen (true or false)
 token_basis   null, or method and model
 tools[]       slug, version, start_command, transport ("mcp" or "in-process"),
-              hits, failed_calls, time_ms (median, slowest), characters (median, sum),
+              hits, failed_calls, time_ms (median, median_all, slowest, answered, of), characters (median, sum),
               tokens (null, or median and sum),
               index (status, reason, seconds, tokens, cost_usd, date, version, command)
 questions[]   slug, and for each tool slug: status, paths, hit, rank, characters, tokens, ms
@@ -416,7 +416,7 @@ A measured cell holds five fields:
 | Cell | Names in `values` |
 |---|---|
 | `hits` | `count`, `of` |
-| `time_ms` | `median`, `slowest` |
+| `time_ms` | `median` (calls that answered), `median_all` (all calls), `slowest` (all calls), `answered`, `of` |
 | `tokens` | `median`, `sum` |
 | `characters` | `median`, `sum` |
 | `index_seconds` | `seconds` |
@@ -667,7 +667,7 @@ The scratch folder of a run is not in this tree. It is outside the repo.
   - A Map result whose vector lens says `failed`, with keyword hits that hold the expected file. The status is `failed`, and the question is a miss. The failed-call count is 1, and the paths are in the record.
   - A Map result whose vector lens says `skipped` is a setup fault, and no record is built.
   - A Map result with every lens `answered` is `ok`. No answer from the keyword lens alone is ever `ok`.
-  - Query time: with times of 10, 30, and 500 milliseconds for three questions, the tool's time is 30. A failed call is left out of the median.
+  - Query time: with answered times of 10, 30, and 500 milliseconds for three questions, the answered median is 30. A failed call is left out of that median. Add a fourth call that times out at 120 seconds. The answered median stays 30, the median over all calls is 265, the slowest call is 120,000, and the count says 3 of 4 answered.
   - Tokens: with no token basis, each token value is `null`, and the characters are present.
   - A record built from fake answers that hold code text holds none of that text.
   - A record whose text would hold a fake key's value is not written, and the message names the key by name only.
@@ -809,7 +809,7 @@ The scratch folder of a run is not in this tree. It is outside the repo.
   - The limits state Map's gaps. Syntax chunks miss Rails magic such as callbacks and `send` (risk R2). A language server is thinner than RubyMine (risk R6). Map needs a paid key, and it sends code to OpenRouter.
   - The page carries one fixed sentence: "This page does not say that Map replaces Augment, because only the Augment comparison (F-21 in docs/PRD.md) decides that." No other sentence on the page or in the README regions holds both "replace" and "Augment".
   - The README gains a section "How Map compares". It sits after "What leaves the machine" and before "Stack" (shared decision 12 names the place). It holds a short table and a link to the page, and no code block. The Docs table gains a row.
-  - The short table has four columns: the tool, the hits, the median query time, and the characters returned. A fifth column holds the tokens, only when a count was made. With no record, the section says that no run is published yet.
+  - The short table has four columns: the tool, the hits, the median query time over all calls, and the characters returned. A fifth column holds the tokens, only when a count was made. With no record, the section says that no run is published yet.
   - In the README section "First index", replace the sentence that quotes the Miela build. The new text holds no number. It says that a first build sends the repo's code to OpenRouter and costs money. It says that the summary shows the real tokens and cost.
   - Add a second marker pair in "First index" for the first-build sample. `render` leaves it empty until the record holds a measured Map index sample.
 - **Patterns to follow.** The doc-table rows in README.md and AGENTS.md. The What, Why, How opening of the other docs. The README table test in `tests/test_walk.py`, which proves that a README copy matches the code.
