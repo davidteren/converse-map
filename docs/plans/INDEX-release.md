@@ -101,11 +101,9 @@ These pull requests were open on 2026-11-10. The plans were written against `mai
 
 | Pull request | Title | Can touch |
 |---|---|---|
-| #48 | feat: let one MCP server serve any repo and report cost | F-23 (the `--repo` cases of `conv-map setup`) and F-26 (the folder in which the plugin starts the server) |
-| #47 | docs: add OpenAI Codex to the agent setup | F-23 (the Codex lines in "Use from an agent") |
-| #50 | Add opt-in local corpus mapping and bounded research context | F-24 (the feature table) and F-26 (the usage skill) |
-| #49 | fix: use git grep -P for eval pins that need a word boundary | F-24 (the `evals/` folder, which the plan leaves alone) |
-| #44 | chore(cubic): turn off automatic AI reviews | The review gate of each plan |
+| #50 (draft) | Add opt-in local corpus mapping and bounded research context | F-24 (the feature table) and F-26 (the usage skill) |
+
+Merged on 2026-11-10, after the plans were written: #44, #47, #48, and #49. Their changes are on `main` now. Before F-23 pull request one starts, check its `--repo` cases of `conv-map setup` and its Codex lines against #48 and #47. Before F-26 starts, check the folder in which the plugin starts the server against #48.
 
 ## Decisions for David
 
