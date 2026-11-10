@@ -272,9 +272,9 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
         # would look like one that needs a rebuild. Only a restart loads the new code (issue #13).
         if _code() != loaded:
             raise _ToolFailure(RESTART, NEXT_RESTART)
-        chosen = (repo_arg or "").strip()
-        if chosen:
-            return str(walk.repo_root(chosen))
+        # Blank means "not given". A real path keeps its spaces: a folder name can start or end with one.
+        if repo_arg and repo_arg.strip():
+            return str(walk.repo_root(repo_arg))
         if repo is None:
             raise _ToolFailure(problem or "no repo", NEXT_PASS_REPO)
         return repo

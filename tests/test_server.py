@@ -823,6 +823,16 @@ async def test_a_blank_repo_uses_the_server_repo(sample_repo):
 
 
 @pytest.mark.anyio
+async def test_a_repo_path_keeps_its_spaces(tmp_path, sample_repo):
+    spaced = tmp_path / " spaced repo "
+    shutil.copytree(sample_repo, spaced)
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("status", {"repo": str(spaced)})
+    assert result.is_error is False
+    assert tool_payload(result)["repo"] == str(walk.repo_root(spaced))
+
+
+@pytest.mark.anyio
 async def test_a_repo_argument_that_is_not_a_git_repo_names_the_folder(tmp_path, sample_repo):
     async with Client(build_server(str(sample_repo))) as client:
         result = await client.call_tool("status", {"repo": str(tmp_path)})
