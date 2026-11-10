@@ -15,7 +15,7 @@ Ids here are the board ids only: F-1 to F-21 ([docs/PRD.md](../PRD.md)), EP-01 t
 Gate for every plan, on the exact commit that becomes the pull request head:
 
 1. The local suite passes with no API key and no network: `uv run pytest`.
-2. The review gate in [AGENTS.md](../../AGENTS.md): `/ce-code-review`, then `/ie-review`, then `/cubic-loop` in local mode.
+2. The review gate in [AGENTS.md](../../AGENTS.md): `/ce-code-review`, then `/fit-review`, then `/cubic-loop` in local mode.
 
 - [ ] **F-21 question set.** Draft the Miela questions from merged Miela pull requests, in a session with no MCP servers connected. Commit them on the branch `eval/f21-questions` and open a pull request. David reviews and approves it, but merges it only with the run, so nobody who builds EP-03 to F-18 reads the answer key. No code. It can start now. Plan: [F-21 plan](2026-09-28-006-feat-f-21-augment-comparison-plan.md), first part.
 - [x] **EP-03 The local index (F-6, F-7, F-8).** Owns the Python package, the test run, CI, the walk and its deny list, the chunkers, the SQLite store, the index run, and the `index` and `status` commands. Plan: [EP-03 plan](2026-09-28-001-feat-ep-03-local-index-plan.md). Merged in pull request #15. Review: [deep review](../reviews/deep-review-ep-03-2026-09-28.md) and [test audit](../reviews/test-audit-ep-03-2026-09-28.md).
@@ -191,7 +191,7 @@ Every command prints plain text by default, with no color and no layout that dep
 ### Docs and writing
 
 - Docs change in the same commit as the code that changes them.
-- The README sections, in order: What and why; Status; Install; First index; Search; Exact search; Symbol lookup; Use from an agent; Commands and exit codes; What Map never reads and what the index skips; What leaves the machine; Docs; Roadmap. Each plan adds its section in that place.
+- The README sections, in order: What and why; Status; Install; First index; Search; Exact search; Symbol lookup; Use from an agent; Commands and exit codes; What Map never reads and what the index skips; What leaves the machine; Docs; Roadmap. Each plan adds its section in that place. The release track adds four sections: Quickstart, Run in Docker, How Map compares, and Releases. Shared decision 12 in docs/plans/INDEX-release.md names the place and the owner of each.
 - Plans and docs use plain English, short sentences, and no em-dashes. An id always comes with a plain name.
 - STATUS.md gets the three-line handoff at the end of each session that changes the plan or the code.
 

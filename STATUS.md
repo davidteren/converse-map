@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** Map gives a coding agent one call to find the right place in a repo.
-**What we finished:** Exact search with ripgrep works as a command and as a tool on the same server, in pull request #26 (F-17, EP-07).
-**What you do next:** Review pull request #26, then merge it (F-17, EP-07).
+**What we finished:** Four checked plans for the release track, and the repo is now named `converse-map` (F-23 to F-26, EP-09).
+**What you do next:** Start pull request one of the install plan, after you read open pull requests #47 and #48 (F-23).
 
 ## Board
 
@@ -10,9 +10,10 @@ Use only these ids. They live in `docs/PRD.md`, `docs/EPICS.md`, and `docs/ROADM
 
 | Id | Meaning |
 |---|---|
-| F-1 to F-22 | Features in the product requirements. F-21 is the Augment comparison. F-22 is code and docs side by side. |
-| EP-01 to EP-08 | Epics |
+| F-1 to F-26 | Features in the product requirements. F-21 is the Augment comparison. F-22 is code and docs side by side. F-23 to F-26 are the release track: install in one step, the public comparison, the project site, and setup and usage skills. |
+| EP-01 to EP-09 | Epics. EP-09 is release and adoption. |
 | Phase 1, Phase 2, Phase 3 | Build order in the roadmap |
+| Release track | F-23 to F-26, beside the phases. Its worklist is `docs/plans/INDEX-release.md`. |
 
 The Phase 1 plans use these ids. Their worklist, in build order, is `docs/plans/INDEX-phase-1.md`.
 

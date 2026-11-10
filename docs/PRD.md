@@ -1,8 +1,8 @@
 # Converse Insights Map: Product Requirements
 
-**Status:** Draft v1.8. 2026-11-09
+**Status:** Draft v1.9. 2026-11-10
 **Owner:** David Teren
-**Repo:** private `github.com/davidteren/code_grasp`
+**Repo:** private `github.com/davidteren/converse-map`
 **Command name:** `conv-map`
 
 ---
@@ -81,13 +81,15 @@ In that Ablefy harness today, product often writes the PRD, and the engineer sta
 
 David, on his Mac, working in git repos with coding agents. The first target is a Ruby repo such as Miela. The same MCP shape must work for a team later: the index runs on a stronger machine, and each laptop calls it.
 
+The release track (F-23 to F-26) prepares Map for a second kind of user: a developer who installs it on their own machine. It adds no accounts.
+
 The first build is still one user and one checkout. Do not add accounts. The threat model for the local file is a person who already has a shell. The shared machine, when it exists, must not expose the index on the public internet.
 
 ---
 
 ## 4. Features
 
-**P0** is the context layer, the first build. **P1** is the local gate and the finding notes. **P2** is the shared machine and the extras. v1.1 flipped this on 2026-09-27: context comes before the gate, because the early stages need the repo before the pull request exists.
+**Release track** features (F-23 to F-26) make the built lenses easy to install, compare, and use. They add no lens. **P0** is the context layer, the first build. **P1** is the local gate and the finding notes. **P2** is the shared machine and the extras. v1.1 flipped this on 2026-09-27: context comes before the gate, because the early stages need the repo before the pull request exists.
 
 ### F-1. Check runner (P1)
 
@@ -265,6 +267,38 @@ Search can return code hits and doc hits as two groups, so the agent can compare
 
 **Acceptance.** One search option, the same in the command line and MCP, returns two groups: code, and the Markdown docs in the repo. Each group keeps the hit shape. An empty group says so. Without the option, search returns one list. Map does not judge which side is right, and calls no model to compare.
 
+### F-23. Install in one step (release track)
+
+Map installs with one command, with no checkout. A second command checks the machine and connects an agent. A container image gives the same commands on a machine with no Python.
+
+**Story.** As a developer who is new to Map, I install it, connect my agent, and get a first answer without reading the whole README.
+
+**Acceptance.** One documented command installs `conv-map` from a package source. One command reports what is missing: git, ripgrep, the key, and the index. It never prints the key. One command registers the MCP server with a named client, or prints the exact line when it cannot. A container image runs `index`, `search`, `exact`, and `serve` on a mounted repo, and the files it writes belong to the user. The key never lands in a config file or in an image. Nothing goes to a public registry until David says so.
+
+### F-24. The public comparison (release track)
+
+A page shows how Map differs from Augment context retrieval and from other code-context tools, with measured numbers that anyone can run again.
+
+**Story.** As a developer who is choosing a context tool, I see what each tool does, what it costs, what leaves my machine, and how each one scored on the same questions.
+
+**Acceptance.** A feature table and a benchmark record are committed. The benchmark uses a public repo, so the questions and the expected files can be published. Each number names the tool version, the date, and the command that produced it. A loss for Map is shown the same way as a win. A tool that was not run says "not run", never a guess. No private repo's paths or code appear. The page does not say that Map replaces Augment until the F-21 record meets the bar.
+
+### F-25. The project site (release track)
+
+A small website presents Map: what it is, how to install it, how it works, and the comparison.
+
+**Story.** As a developer who hears about Map, I understand it in one screen and can install it from the page.
+
+**Acceptance.** The site builds from files in this repo and deploys with one workflow. It takes the install line (F-23) and the numbers (F-24) from the same source files as the README, not from a copy. It works on a phone, with a keyboard, and in light and dark mode. It goes live only when David says the content can be public.
+
+### F-26. Setup and usage skills (release track)
+
+Agent skills install Map, connect it, and teach an agent when to use each lens.
+
+**Story.** As a developer, I ask my agent to set up Map, and it does the steps and checks them. Later the agent picks meaning search, exact search, or symbol lookup without my help.
+
+**Acceptance.** One skill sets Map up and proves the connection with `status`. One skill tells the agent which lens answers which question, and what to do when the index is missing or needs a rebuild. A person still starts a first index or a rebuild, because each sends code to OpenRouter. The skills are Map's own. They do not edit the skills of a lifecycle. They install in one step in Claude Code, and other agents can read them as plain files.
+
 ---
 
 ## 5. Data
@@ -315,6 +349,7 @@ The first build needs the key for a real index. The default test suite stubs tha
 
 ## 8. Changelog
 
+- **v1.9, 2026-11-10.** David asked for a release track: install in one step (F-23), the public comparison (F-24), the project site (F-25), and setup and usage skills (F-26). The repo stays private until David says otherwise. Each publish step waits for his word. The GitHub repo was renamed from `code_grasp` to `converse-map` on 2026-11-10.
 - **v1.8, 2026-11-09.** Renamed from CodeGrasp to Converse Insights Map, part of the Converse Insights family. The package is `converse-map`. The command, the MCP server, and the index folder are `conv-map`.
 - **v1.7, 2026-11-09.** Map is code first. Docs in the repo are searched too, and search does not judge whether they agree with the code. F-22 returns code and docs as two groups, so the agent can compare them.
 - **v1.6, 2026-09-29.** The embedding model is named by its OpenRouter id, `voyageai/voyage-code-4`, in every doc (F-9).

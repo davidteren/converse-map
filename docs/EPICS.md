@@ -223,6 +223,36 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 ---
 
+## EP-09. Release and adoption
+
+**What.** A developer who has never seen Map can install it, connect an agent, see how it compares, and learn it from a site and from skills.
+
+**Why.** The lenses work, but only from a checkout and a long README. A tool that is hard to install is not tried, and a claim with no numbers is not believed.
+
+**How.** A package install and a container image. A command that checks the machine and registers the MCP server. A benchmark on a public repo, with the harness in this repo. A static site built from the same files as the README. Two skills, shipped as a Claude Code plugin and as plain files. The worklist is `docs/plans/INDEX-release.md`.
+
+**Features.** F-23, F-24, F-25, F-26
+
+**Stories.**
+
+| Size | Story |
+|---|---|
+| M | Install `conv-map` with one command and no checkout (F-23). |
+| M | One command checks the machine and registers the MCP server with a named client (F-23). |
+| M | A container image runs the commands and the server on a mounted repo (F-23). |
+| M | A setup skill and a usage skill, installable in one step (F-26). |
+| L | A benchmark on a public repo against Augment and other tools, with a committed record (F-24). |
+| S | A feature table that says what each tool does, costs, and sends off the machine (F-24). |
+| L | A static site with the install line, the lenses, and the comparison (F-25). |
+
+**Depends on.** EP-05 and EP-07 for the commands and the server. The setup skill (F-26) needs the two commands of F-23. The published benchmark run needs F-18 and the F-21 record. The first site pull request needs pull request one of F-23 and the first part of F-24. The site goes live only after the repo is public.
+
+**Done when.** On a clean machine, one install command and one setup command give an agent a working `status` call. The comparison record is committed with its harness. The site builds from this repo. Each publish step has David's word.
+
+**Out of scope.** Accounts, billing, a hosted service, and telemetry. Editing the skills of a lifecycle. A claim that Map replaces Augment before the F-21 record meets the bar.
+
+---
+
 ## Coverage
 
 Every feature has one primary epic.
@@ -251,3 +281,7 @@ Every feature has one primary epic.
 | F-20 Findings tied to a file | EP-02 |
 | F-21 The Augment comparison | EP-04 |
 | F-22 Code and docs side by side | EP-06 |
+| F-23 Install in one step | EP-09 |
+| F-24 The public comparison | EP-09 |
+| F-25 The project site | EP-09 |
+| F-26 Setup and usage skills | EP-09 |
