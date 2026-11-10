@@ -30,10 +30,9 @@ _READ_ONLY = ToolAnnotations(
 _SEARCH = ToolAnnotations(
     read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True
 )
-# Refresh and a first build only add to the index. The one path that deletes it is `rebuild`
-# with `confirm` equal to CONFIRM, so the hint stays false and a refresh is not flagged as a delete.
+# A rebuild deletes the index, and every build or rebuild is a paid call, so a client should ask first.
 _INDEX = ToolAnnotations(
-    read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True
+    read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=True
 )
 
 
@@ -60,17 +59,19 @@ NEXT_CREDITS = (
     "Add credits to the OpenRouter account, then call index again. "
     "Read report when this attempt embedded any chunks."
 )
-NEXT_REBUILD = (
+# Every next step that starts a first build or a rebuild says to ask the person first (PRD v1.10).
+ASK = "Ask the person first, and go on only when they say yes in this session. "
+NEXT_REBUILD = ASK + (
     'Call index again with rebuild set to true and confirm set to the exact string "rebuild". '
     "That deletes this index and re-embeds every chunk, which sends the repo's code to OpenRouter and costs money. "
     "This call did not start."
 )
-NEXT_REBUILD_AFTER = (
+NEXT_REBUILD_AFTER = ASK + (
     'Call index again with rebuild set to true and confirm set to the exact string "rebuild". '
     "That deletes this index and re-embeds every chunk, which sends the repo's code to OpenRouter and costs money. "
     "Read report for the tokens and cost of this attempt."
 )
-NEXT_REBUILD_THEN_SEARCH = (
+NEXT_REBUILD_THEN_SEARCH = ASK + (
     'Call index with rebuild set to true and confirm set to the exact string "rebuild", then call search again. '
     "The rebuild deletes this index and re-embeds every chunk, which sends the repo's code to OpenRouter and costs money. "
     "This search did not start that rebuild."
@@ -79,7 +80,7 @@ NEXT_FORBIDDEN = (
     "Check the OpenRouter account settings for permissions, guardrails, or moderation, then call index again. "
     "Read report when this attempt embedded any chunks."
 )
-NEXT_CONFIRM = (
+NEXT_CONFIRM = ASK + (
     'Call index again with rebuild set to true and confirm set to the exact string "rebuild". '
     "This call did not start."
 )
@@ -88,14 +89,17 @@ NEXT_RESUME_NOT_REBUILD = (
     "This call did not start."
 )
 NEXT_RESUME = "Call index again for this repo. It resumes. Read report for the tokens and cost of this attempt."
-NEXT_SEARCH_INDEX = "Call index for this repo, then call search again."
+NEXT_FIRST_BUILD = ASK + (
+    "A first build sends the repo's code to OpenRouter and costs money. On a yes, call index for this repo."
+)
+NEXT_SEARCH_INDEX = NEXT_FIRST_BUILD + " Then call search again."
 NEXT_LIMIT = f"Call search again with limit set from 1 to {search_core.MAX_LIMIT}."
 NEXT_EXACT_LIMIT = f"Call exact again with limit set from 1 to {exact_core.MAX_LIMIT}."
 NEXT_TEXT = 'Call exact again with one line of literal text, such as "def total".'
 NEXT_QUESTION = 'Call search again with a question, such as "where are invoices totalled".'
 NEXT_NO_LENS = "Read each lens reason and follow it. Do not repeat the same question unchanged."
 NEXT_SETUP = "Read the message and do what it says, then call the tool again."
-NEXT_UNTRACK = (
+NEXT_UNTRACK = ASK + (
     "Run the git rm command in the message, then call index with rebuild set to true "
     'and confirm set to the exact string "rebuild". This call did not start.'
 )
@@ -190,7 +194,7 @@ def _classify(error: MapError, tool: str) -> str:
     if message == store.BUSY:
         return NEXT_WAIT
     if message == index_core.MISSING:
-        return NEXT_SEARCH_INDEX if tool == "search" else NEXT_SETUP
+        return NEXT_SEARCH_INDEX if tool == "search" else NEXT_FIRST_BUILD
     if message.startswith("--limit must be"):
         return NEXT_EXACT_LIMIT if tool == "exact" else NEXT_LIMIT
     if message.startswith("the question is empty"):
@@ -302,11 +306,12 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
         except _ToolFailure as error:
             return _failure(error.message, error.nxt, error.report)
         if report["state"] == "missing":
+            report = dict(report)
             try:
-                report = dict(report)
                 report["estimate"] = index_core.rough_size(root)
-            except (MapError, OSError):
-                pass
+            except (MapError, OSError) as error:
+                unknown = dict.fromkeys(("files", "bytes", "tokens", "cost"), "unknown")
+                report["estimate"] = {**unknown, "note": f"the size estimate failed: {error}"}
         return _result(report)
 
     @server.tool(
@@ -359,8 +364,9 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
         "It sends new and changed chunks to the paid embedding API and needs OPENROUTER_API_KEY "
         "in the environment that started this server. The key is never stored or printed. "
         "Pass repo to choose the repo. Omit it to use the repo this server was started for. "
-        "A first build is allowed, and so is resuming a build that stopped early. "
-        "Pass rebuild true only when status says needs_rebuild, or the user asked to rebuild, "
+        "A first build or a rebuild sends the repo's code to OpenRouter and costs money, "
+        "so start one only when the person asked for it in this session. "
+        "Pass rebuild true only after the person said yes to a rebuild, "
         'and also pass confirm as the exact string "rebuild". '
         "That deletes the index and re-embeds every chunk. Any other confirm does not start. "
         "A stopped build resumes when you call index again without rebuild, so chunks already paid for stay. "
@@ -404,7 +410,7 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
                 # A first build holds the lock. Say so before the key check, which would hide it.
                 raise _ToolFailure(report["reason"], NEXT_WAIT)
             # A second rebuild would delete chunks already paid for. Resume instead.
-            if rebuild and report["state"] == "incomplete" and report["last_indexed_at"] is None:
+            if rebuild and index_core.unfinished_paid_run(Path(root)):
                 raise _ToolFailure(index_core.PAID_INCOMPLETE, NEXT_RESUME_NOT_REBUILD)
             if report["state"] == "needs_rebuild" and not rebuild:
                 # A tracked index needs `git rm` before a rebuild can help. Confirm alone does not.

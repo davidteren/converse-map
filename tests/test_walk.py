@@ -7,6 +7,7 @@ import pytest
 
 from converse_map import MapError, chunk, walk
 from conftest import FAKE_SECRET, OUTSIDE_MARKER, SECRET_FILES, git
+from test_index import run_cli
 
 README = Path(__file__).parents[1] / "README.md"
 
@@ -326,6 +327,16 @@ def test_a_home_folder_is_never_indexed(sample_repo, monkeypatch):
     monkeypatch.setenv("HOME", str(sample_repo))
     with pytest.raises(MapError, match="is your home folder"):
         walk.repo_root(sample_repo)
+
+
+def test_a_repo_that_holds_the_home_folder_is_never_indexed(capsys, sample_repo, monkeypatch):
+    # A stray `git init` above the home folder makes the home folder part of that repo.
+    home = sample_repo / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    code, out, err = run_cli(capsys, "status", "--repo", str(home))
+    assert code == 2 and out == ""
+    assert err.startswith("conv-map: ") and "holds your home folder" in err
 
 
 def test_git_says_why_it_cannot_use_a_folder(sample_repo, monkeypatch):

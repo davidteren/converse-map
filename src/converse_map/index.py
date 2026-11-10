@@ -19,18 +19,19 @@ from pathlib import Path
 from converse_map import MapError, chunk, embed, exact, store, walk
 
 MISSING = (
-    "no index yet: call the index tool, or run `conv-map index` "
-    "(it sends this repo's code to OpenRouter)"
+    "no index yet: run `conv-map index` in a terminal, or ask the person before an agent calls the index tool "
+    "(it uploads the code to OpenRouter and costs money)"
 )
 INDEXING = "an index run is in progress; wait for it to finish"
 PAID_INCOMPLETE = (
-    "an index run stopped before any run finished; another rebuild would delete chunks already paid for"
+    "an index run stopped before any run finished; another rebuild would delete chunks already paid for; "
+    "run `conv-map index` to resume it"
 )
 # Status adds this when there is no index. It is a size, not a bill: OpenRouter's price is not pinned here.
 ESTIMATE_NOTE = (
     "files and bytes come from git's listing, before the deny list and the skip rules. "
     "tokens and cost stay unknown until an index run, because conv-map does not guess a price. "
-    "Call the index tool to build. Its result reports tokens and cost in USD, or unknown when OpenRouter does not."
+    "Ask the person before you call the index tool to build. Its result reports tokens and cost in USD, or unknown when OpenRouter does not."
 )
 
 

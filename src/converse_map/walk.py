@@ -199,10 +199,12 @@ def repo_root(path: str | os.PathLike) -> Path:
         raise MapError(f"git cannot use {folder}: {detail}")
     root = Path(os.fsdecode(result.stdout.rstrip(b"\n")))
     home = os.path.expanduser("~")  # "~" itself when there is no home folder to find
-    if home != "~" and os.path.realpath(root) == os.path.realpath(home):
-        # A stray `git init` in the home folder makes every folder below it "inside a repo".
+    real_home, real_root = Path(os.path.realpath(home)), Path(os.path.realpath(root))
+    if home != "~" and real_home.is_relative_to(real_root):
+        # A stray `git init` in the home folder, or above it, makes every folder below it "inside a repo".
+        where = "is your home folder" if real_home == real_root else "holds your home folder"
         raise MapError(
-            f"{root} is your home folder, and conv-map does not index it, because it holds private "
+            f"{root} {where}, and conv-map does not index it, because it holds private "
             "files that no deny list can name; use --repo with a folder that is its own git repo"
         )
     return root

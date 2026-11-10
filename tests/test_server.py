@@ -15,10 +15,11 @@ import anyio
 import pytest
 from mcp import Client, StdioServerParameters
 
-from converse_map import MapError, chunk, cli, embed, index, search, server, store, walk
+from converse_map import MapError, chunk, cli, embed, exact, index, search, server, store, walk
 from converse_map.server import build_server
 from conftest import FAKE_SECRET, failing, git, http_error
 from test_index import db, index_json, run_cli, status_json
+from test_index_embed import stop_with_paid_chunks
 from test_search import lens, small_repo
 
 HERE = Path(__file__).parent
@@ -47,8 +48,7 @@ def tool_message(result, name: str) -> str:
     """The core message on an error result. `name` stays so a failure says which tool."""
     payload = tool_payload(result)
     assert result.is_error is True, payload
-    assert payload["message"] and payload["next"], payload
-    assert name
+    assert payload["message"] and payload["next"], (name, payload)
     return payload["message"]
 
 
@@ -103,6 +103,20 @@ async def test_status_with_no_index_is_a_normal_result(sample_repo):
     assert estimate["files"] >= 1 and estimate["bytes"] > 0
     assert estimate["tokens"] == "unknown" and estimate["cost"] == "unknown"
     assert "does not guess a price" in estimate["note"]
+
+
+@pytest.mark.anyio
+async def test_status_says_unknown_when_the_size_estimate_fails(sample_repo, monkeypatch):
+    def fail(_repo):
+        raise MapError("git could not list the files")
+
+    monkeypatch.setattr(index, "rough_size", fail)
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("status", {})
+    assert result.is_error is False
+    estimate = tool_payload(result)["estimate"]
+    assert {estimate[key] for key in ("files", "bytes", "tokens", "cost")} == {"unknown"}
+    assert estimate["note"] == "the size estimate failed: git could not list the files"
 
 
 @pytest.mark.anyio
@@ -274,14 +288,44 @@ async def test_the_tool_list_states_what_each_tool_does(sample_repo):
         "Do not skip `search` for a blind multi-grep thrash on “where is this handled” questions."
     ) in search_tool.description
     assert "needs a rebuild" in index_tool.description and "indexing" in index_tool.description
-    assert "first build is allowed" in index_tool.description
     assert 'exact string "rebuild"' in index_tool.description
     assert index_tool.annotations.read_only_hint is False
-    assert index_tool.annotations.destructive_hint is False
-    assert index_tool.annotations.idempotent_hint is True
+    assert index_tool.annotations.destructive_hint is True  # a rebuild deletes the index
+    assert index_tool.annotations.idempotent_hint is False  # every build is a paid call
     assert index_tool.annotations.open_world_hint is True
     assert set(index_tool.input_schema["properties"]) == {"repo", "rebuild", "confirm"}
     assert index_tool.input_schema.get("required", []) == []
+
+
+ASK_FIRST_STEPS = [
+    server.NEXT_FIRST_BUILD,
+    server.NEXT_SEARCH_INDEX,
+    server.NEXT_REBUILD,
+    server.NEXT_REBUILD_AFTER,
+    server.NEXT_REBUILD_THEN_SEARCH,
+    server.NEXT_CONFIRM,
+    server.NEXT_UNTRACK,
+]
+
+
+@pytest.mark.anyio
+async def test_each_text_that_leads_to_a_paid_build_says_to_ask_the_person_first(sample_repo):
+    # PRD v1.10: an agent starts a first build or a rebuild only when the person asked for it in this session.
+    async with Client(build_server(str(sample_repo))) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+        searched = await client.call_tool("search", {"question": "invoice"})
+    description = tools["index"].description
+    assert "A first build or a rebuild sends the repo's code to OpenRouter and costs money" in description
+    assert "only when the person asked for it in this session" in description
+    for step in ASK_FIRST_STEPS:
+        assert step.startswith("Ask the person first, and go on only when they say yes in this session. "), step
+    assert "costs money" in server.NEXT_FIRST_BUILD
+    assert tool_payload(searched)["next"] == server.NEXT_SEARCH_INDEX
+    assert index.MISSING == (
+        "no index yet: run `conv-map index` in a terminal, or ask the person before an agent calls the index tool "
+        "(it uploads the code to OpenRouter and costs money)"
+    )
+    assert "Ask the person before you call the index tool" in index.ESTIMATE_NOTE
 
 
 @pytest.mark.anyio
@@ -364,6 +408,35 @@ async def test_the_index_tool_builds_the_first_index_and_reports_the_cost(capsys
     assert "OPENROUTER_API_KEY=" not in tool_text(result)
     assert FAKE_SECRET not in tool_text(result)
     assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+KEY_SENTINEL = "sk-or-v1-sentinel-0000-not-a-real-key"
+
+
+@pytest.mark.anyio
+async def test_no_tool_result_or_progress_line_holds_the_key(sample_repo, fake_openrouter, monkeypatch):
+    monkeypatch.setenv(embed.KEY, KEY_SENTINEL)
+    # OpenRouter's error text echoes the key, so the failing call proves the client removes it.
+    fake_openrouter.every = failing(lambda: http_error(401, f"no user for key {KEY_SENTINEL}"))
+    seen = []
+
+    async def collect(progress, total, message):
+        seen.append(message)
+
+    async with Client(build_server(str(sample_repo))) as client:
+        failed = await client.call_tool("index", {}, progress_callback=collect)
+        fake_openrouter.every = None
+        results = [failed]
+        results.append(await client.call_tool("index", {}, progress_callback=collect))
+        results.append(await client.call_tool("status", {}))
+        results.append(await client.call_tool("search", {"question": "invoice total"}))
+        results.append(await client.call_tool("exact", {"text": "def"}))
+    assert failed.is_error is True and "HTTP 401" in tool_payload(failed)["message"]
+    assert results[1].is_error is False and seen
+    for result in results:
+        assert KEY_SENTINEL not in tool_text(result)
+        assert KEY_SENTINEL not in json.dumps(result.structured_content)
+    assert all(KEY_SENTINEL not in line for line in seen)
 
 
 @pytest.mark.anyio
@@ -550,14 +623,27 @@ def stop_the_first_build(capsys, repo, fake_openrouter):
 
 
 @pytest.mark.anyio
-async def test_the_index_tool_refuses_a_second_rebuild_of_a_stopped_first_build(capsys, sample_repo, fake_openrouter):
-    stop_the_first_build(capsys, sample_repo, fake_openrouter)
-    async with Client(build_server(str(sample_repo))) as client:
+async def test_the_index_tool_refuses_a_second_rebuild_of_a_stopped_first_build(capsys, tmp_path, fake_openrouter, monkeypatch):
+    repo = stop_with_paid_chunks(capsys, tmp_path, fake_openrouter, monkeypatch)
+    async with Client(build_server(str(repo))) as client:
         result = await client.call_tool("index", {"rebuild": True, "confirm": server.CONFIRM})
     assert result.is_error is True
     payload = tool_payload(result)
+    assert payload["message"] == index.PAID_INCOMPLETE
     assert payload["next"] == server.NEXT_RESUME_NOT_REBUILD
     assert fake_openrouter.requests == []
+
+
+@pytest.mark.anyio
+async def test_the_index_tool_rebuilds_a_stopped_first_build_that_paid_for_nothing(capsys, sample_repo, fake_openrouter):
+    # The same rule as the index code: with no chunk stored, a rebuild deletes nothing paid for.
+    stop_the_first_build(capsys, sample_repo, fake_openrouter)
+    with db(sample_repo) as conn:
+        assert store.chunk_count(conn) == 0
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("index", {"rebuild": True, "confirm": server.CONFIRM})
+    assert result.is_error is False, tool_payload(result)
+    assert status_json(capsys, sample_repo)["state"] == "ready"
 
 
 @pytest.mark.anyio
@@ -757,6 +843,19 @@ async def test_a_call_refuses_the_home_folder(sample_repo, monkeypatch):
 
 
 @pytest.mark.anyio
+async def test_a_call_refuses_a_repo_that_holds_the_home_folder(sample_repo, monkeypatch):
+    home = sample_repo / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("index", {"repo": str(sample_repo)})
+    assert result.is_error is True
+    assert "holds your home folder" in tool_message(result, "index")
+    assert tool_payload(result)["next"] == server.NEXT_PASS_REPO
+    assert not (sample_repo / ".conv-map").exists()
+
+
+@pytest.mark.anyio
 async def test_rebuild_runs_only_when_confirm_is_the_word(capsys, sample_repo, fake_openrouter):
     index_json(capsys, sample_repo)
     plant_model(sample_repo)
@@ -821,3 +920,60 @@ async def test_a_first_build_reports_its_size_before_it_embeds(sample_repo, fake
     assert "bytes" in seen[0][1]
     assert [progress for progress, _ in seen] == [float(n) for n in range(1, len(seen) + 1)]
     assert any(message.startswith("embedding ") for _, message in seen)
+
+
+def _http(fake, status, said):
+    """The core's own message for an OpenRouter answer, made by the real client against the fake."""
+    fake.every = failing(lambda: http_error(status, said))
+    try:
+        embed.Client(attempts=1).query("x")
+    except MapError as error:
+        return error
+    raise AssertionError("the fake did not fail")
+
+
+def _raised(call):
+    try:
+        call()
+    except MapError as error:
+        return error
+    raise AssertionError("the core did not fail")
+
+
+RESUME_ERROR = MapError(
+    "stopped after 1 of 2 changed files: HTTP 503 from OpenRouter after 5 attempts; run `conv-map index` again to resume",
+    exit_code=1,
+)
+
+
+@pytest.mark.parametrize(
+    ("make", "tool", "expected"),
+    [
+        (lambda repo, fake: MapError(embed.NO_KEY), "index", "NEXT_KEY"),
+        (lambda repo, fake: embed.KeyRejected(embed.BAD_KEY), "index", "NEXT_BAD_KEY"),
+        (lambda repo, fake: _http(fake, 402, "Insufficient credits"), "index", "NEXT_CREDITS"),
+        # A 403 is a KeyRejected too. Checked after the 401 rule, it would say to set the key again.
+        (lambda repo, fake: _http(fake, 403, "Blocked by guardrail"), "index", "NEXT_FORBIDDEN"),
+        (lambda repo, fake: _http(fake, 401, "User not found"), "index", "NEXT_KEY"),
+        (lambda repo, fake: MapError(index.INDEXING), "index", "NEXT_WAIT"),
+        (lambda repo, fake: MapError(index.INDEXING), "search", "NEXT_SEARCH_LATER"),
+        (lambda repo, fake: MapError(store.BUSY), "index", "NEXT_WAIT"),
+        (lambda repo, fake: _raised(lambda: search.search(str(repo), "invoice")), "search", "NEXT_SEARCH_INDEX"),
+        (lambda repo, fake: MapError(index.MISSING), "index", "NEXT_FIRST_BUILD"),
+        (lambda repo, fake: _raised(lambda: search.search(str(repo), "invoice", 0)), "search", "NEXT_LIMIT"),
+        (lambda repo, fake: _raised(lambda: exact.search(str(repo), "def", 0)), "exact", "NEXT_EXACT_LIMIT"),
+        (lambda repo, fake: _raised(lambda: search.search(str(repo), "  ")), "search", "NEXT_QUESTION"),
+        (lambda repo, fake: _raised(lambda: exact.search(str(repo), "a\nb")), "exact", "NEXT_TEXT"),
+        (lambda repo, fake: _raised(lambda: walk.repo_root(repo.parent)), "status", "NEXT_PASS_REPO"),
+        (lambda repo, fake: MapError(HOME_FOLDER), "index", "NEXT_PASS_REPO"),
+        (lambda repo, fake: MapError(index.PAID_INCOMPLETE), "index", "NEXT_RESUME_NOT_REBUILD"),
+        (lambda repo, fake: MapError(index.committed(store.FOLDER)), "index", "NEXT_UNTRACK"),
+        (lambda repo, fake: store.NeedsRebuild(f"another model; {store.REBUILD}"), "search", "NEXT_REBUILD_THEN_SEARCH"),
+        (lambda repo, fake: store.NeedsRebuild(f"another length; {store.REBUILD}", report={}), "index", "NEXT_REBUILD_AFTER"),
+        (lambda repo, fake: store.NeedsRebuild(f"another model; {store.REBUILD}"), "index", "NEXT_REBUILD"),
+        (lambda repo, fake: RESUME_ERROR, "index", "NEXT_RESUME"),
+    ],
+)
+def test_classify_names_the_next_step_for_each_core_error(sample_repo, fake_openrouter, make, tool, expected):
+    error = make(sample_repo, fake_openrouter)
+    assert server._classify(error, tool) == getattr(server, expected), error.message
