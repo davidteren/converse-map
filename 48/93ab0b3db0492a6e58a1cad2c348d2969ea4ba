@@ -1,0 +1,21 @@
+docs/plans/INDEX-phase-1.md
+  s_94fbd16fe63aa6::t_122b952a0a3d11 243
+.gitignore
+  s_94fbd16fe63aa6::t_122b952a0a3d11 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4893ab0b3db0492a6e58a1cad2c348d2969ea4ba",
+  "prompts": {},
+  "sessions": {
+    "s_94fbd16fe63aa6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4fc166c9-015a-4e0c-a4f1-c3e86990aa27",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
