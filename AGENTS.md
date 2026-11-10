@@ -50,6 +50,8 @@ Before `gh pr create`, on the exact commit that will be the pull request head:
 
 Fix findings between steps. A later commit voids the gate. Run it again.
 
+Review and audit reports stay local, in `.expectation-fit/reports/` or a scratch folder. Do not commit them under `docs/`. The fixes, the commit messages, and the pull request threads are the record.
+
 After the pull request is open: wait for CI and review bots, reply on every thread, and do not merge unless David asks. A fix reply names the commit. A deferral names a GitHub issue. Do not resolve a thread before the reply exists.
 
 GitHub comments start with `**Grok:**` or the name of the agent that wrote them.

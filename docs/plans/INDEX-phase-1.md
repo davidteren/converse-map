@@ -240,6 +240,6 @@ How the plans were checked:
 | F-18 Symbol lookup | 5/10 (interaction states, failure transparency, representation fidelity, essential complexity) | Ready to implement |
 | F-21 The Augment comparison | 3/10 (information architecture: the verdict came last) | Ready to implement |
 
-The full reports were removed from the repo on 2026-11-10, because review reports now stay local. Git history keeps them: run `git show 7890501:docs/intent-engineering/20260928-144936-validate-plan-phase-1.md` to read the scores, every finding, and its resolution. The same folder held the cross-model review and the re-check. The deep reviews and test audits of EP-03 and EP-04 were in `docs/reviews/`, and git history keeps them too.
+The full reports were removed from the repo on 2026-11-10, because review reports now stay local. Git history keeps them: run `git show 7890501:docs/intent-engineering/20260928-144936-validate-plan-phase-1.md` to read the scores, every finding, and its resolution. The same folder held the cross-model review and the re-check. List every removed report with `git ls-tree --name-only 7890501 docs/intent-engineering/ docs/reviews/`. The deep reviews and test audits of EP-03 and EP-04 were in `docs/reviews/`, and git history keeps them too.
 
 One decision stays open for David. It is listed under "Decision still open" above.
