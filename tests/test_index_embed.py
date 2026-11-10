@@ -271,7 +271,10 @@ def test_a_rebuild_of_a_stopped_first_build_says_to_resume_it(capsys, tmp_path, 
     code, out, err = run_cli(capsys, "index", "--repo", str(repo), "--rebuild")
     assert code == 2 and out == ""
     assert err.splitlines()[-1] == f"conv-map: {index.PAID_INCOMPLETE}"
-    assert err.splitlines()[-1].endswith("; run `conv-map index` to resume it")
+    assert err.splitlines()[-1].endswith("run `conv-map index`, or call the index tool without rebuild")
+    asked = len(fake_openrouter.requests)
+    run_cli(capsys, "index", "--repo", str(repo), "--rebuild")
+    assert len(fake_openrouter.requests) == asked  # refused before the paid key check
     with db(repo) as conn:
         assert store.chunk_count(conn) > 0  # nothing paid for was deleted
 

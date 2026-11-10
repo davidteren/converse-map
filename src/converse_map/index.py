@@ -18,14 +18,11 @@ from pathlib import Path
 
 from converse_map import MapError, chunk, embed, exact, store, walk
 
-MISSING = (
-    "no index yet: run `conv-map index` in a terminal, or ask the person before an agent calls the index tool "
-    "(it uploads the code to OpenRouter and costs money)"
-)
+MISSING = "no index yet: run `conv-map index` (it uploads the code to OpenRouter and costs money)"
 INDEXING = "an index run is in progress; wait for it to finish"
 PAID_INCOMPLETE = (
-    "an index run stopped before any run finished; another rebuild would delete chunks already paid for; "
-    "run `conv-map index` to resume it"
+    "an index run stopped before any run finished; a rebuild would delete chunks already paid for; "
+    "resume it instead: run `conv-map index`, or call the index tool without rebuild"
 )
 # Status adds this when there is no index. It is a size, not a bill: OpenRouter's price is not pinned here.
 ESTIMATE_NOTE = (
@@ -175,6 +172,8 @@ def run(
         raise MapError(committed(name))
     # The key check, before `.conv-map/` exists, so a run with no usable key leaves nothing behind.
     client = embed.Client()
+    if rebuild and unfinished_paid_run(root):  # before the paid key check; the check under the lock stays as the race guard
+        raise MapError(PAID_INCOMPLETE)
     if rebuild:  # one tiny paid request, so a bad key, no credits, or no network deletes nothing
         progress("checking the key with one small request before the rebuild")
         try:

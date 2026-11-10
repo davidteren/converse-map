@@ -41,7 +41,7 @@ CONFIRM = "rebuild"
 
 NEXT_RESTART = "Restart the client, then call the tool again."
 NEXT_PASS_REPO = (
-    "Pass repo set to a folder inside a git repo that is not the home folder. "
+    "Pass repo set to a folder inside a git repo that is not the home folder and does not hold it. "
     "A relative path is resolved from the server's working directory. "
     "Or start the server with --repo."
 )
@@ -310,8 +310,8 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
             try:
                 report["estimate"] = index_core.rough_size(root)
             except (MapError, OSError) as error:
-                unknown = dict.fromkeys(("files", "bytes", "tokens", "cost"), "unknown")
-                report["estimate"] = {**unknown, "note": f"the size estimate failed: {error}"}
+                unknown = dict.fromkeys(("files", "bytes", "unreadable", "tokens", "cost"), "unknown")
+                report["estimate"] = {**unknown, "note": f"the size estimate failed: {error}. {index_core.ESTIMATE_NOTE}"}
         return _result(report)
 
     @server.tool(

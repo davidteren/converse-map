@@ -115,8 +115,8 @@ async def test_status_says_unknown_when_the_size_estimate_fails(sample_repo, mon
         result = await client.call_tool("status", {})
     assert result.is_error is False
     estimate = tool_payload(result)["estimate"]
-    assert {estimate[key] for key in ("files", "bytes", "tokens", "cost")} == {"unknown"}
-    assert estimate["note"] == "the size estimate failed: git could not list the files"
+    assert {estimate[key] for key in ("files", "bytes", "unreadable", "tokens", "cost")} == {"unknown"}
+    assert estimate["note"] == f"the size estimate failed: git could not list the files. {index.ESTIMATE_NOTE}"
 
 
 @pytest.mark.anyio
@@ -321,10 +321,8 @@ async def test_each_text_that_leads_to_a_paid_build_says_to_ask_the_person_first
         assert step.startswith("Ask the person first, and go on only when they say yes in this session. "), step
     assert "costs money" in server.NEXT_FIRST_BUILD
     assert tool_payload(searched)["next"] == server.NEXT_SEARCH_INDEX
-    assert index.MISSING == (
-        "no index yet: run `conv-map index` in a terminal, or ask the person before an agent calls the index tool "
-        "(it uploads the code to OpenRouter and costs money)"
-    )
+    assert index.MISSING == "no index yet: run `conv-map index` (it uploads the code to OpenRouter and costs money)"
+    assert server.NEXT_FIRST_BUILD.startswith("Ask the person first")
     assert "Ask the person before you call the index tool" in index.ESTIMATE_NOTE
 
 

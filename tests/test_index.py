@@ -230,8 +230,7 @@ def test_status_text_leads_with_the_state_and_the_reason(capsys, sample_repo):
     code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
     assert code == 0
     assert out.startswith(
-        "state: missing\nreason: no index yet: run `conv-map index` in a terminal, or ask the person before "
-        "an agent calls the index tool (it uploads the code to OpenRouter and costs money)\n"
+        "state: missing\nreason: no index yet: run `conv-map index` (it uploads the code to OpenRouter and costs money)\n"
     )
     assert "\nlens keyword: unavailable\nlens vector: unavailable\nlens exact: " in out  # the reason above, not three times
 
