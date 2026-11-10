@@ -1,0 +1,47 @@
+docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md
+  s_94fbd16fe63aa6::t_c91aa4f9cb06fc 438
+docs/plans/2026-09-28-006-feat-f-21-augment-comparison-plan.md
+  s_94fbd16fe63aa6::t_c91aa4f9cb06fc 331
+README.md
+  s_94fbd16fe63aa6::t_9788b02929868c 271,281
+  s_94fbd16fe63aa6::t_d37f76337b891f 282
+docs/plans/2026-11-10-004-feat-f-25-project-site-plan.md
+  s_94fbd16fe63aa6::t_c91aa4f9cb06fc 136,860,862,865
+  s_94fbd16fe63aa6::t_89add4c7f11f3d 243
+  s_94fbd16fe63aa6::t_9788b02929868c 139
+docs/ROADMAP.md
+  s_94fbd16fe63aa6::t_c91aa4f9cb06fc 61
+STATUS.md
+  s_94fbd16fe63aa6::t_c91aa4f9cb06fc 48
+docs/plans/2026-11-10-003-feat-f-24-public-comparison-plan.md
+  s_94fbd16fe63aa6::t_9788b02929868c 474,584,593
+  s_94fbd16fe63aa6::t_1602e65ce35d2f 543,716
+  s_94fbd16fe63aa6::t_c91aa4f9cb06fc 17,103,216,325,517
+docs/plans/2026-11-10-001-feat-f-23-install-in-one-step-plan.md
+  s_94fbd16fe63aa6::t_9788b02929868c 661
+  s_94fbd16fe63aa6::t_c91aa4f9cb06fc 819
+docs/plans/INDEX-release.md
+  s_94fbd16fe63aa6::t_9788b02929868c 39,70
+  s_94fbd16fe63aa6::t_c91aa4f9cb06fc 7,9,28,30,36,99,111,113,115-129
+docs/plans/INDEX-phase-1.md
+  s_94fbd16fe63aa6::t_9788b02929868c 9,24,26
+  s_94fbd16fe63aa6::t_c91aa4f9cb06fc 20
+docs/EPICS.md
+  s_94fbd16fe63aa6::t_c91aa4f9cb06fc 248,250
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "565d002292bdbeec4afac20fac3cf330cf9425bd",
+  "prompts": {},
+  "sessions": {
+    "s_94fbd16fe63aa6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4fc166c9-015a-4e0c-a4f1-c3e86990aa27",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
