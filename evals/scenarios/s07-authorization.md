@@ -9,7 +9,7 @@
 Run once. Try these in order. Use the first that prints a line. If all three are empty, skip.
 
 ```sh
-git -C "{{TARGET_REPO}}" grep -n -E 'authorize!|authorize\b|verify_authorized' -- 'app/controllers' ':!*_spec.rb' ':!*_test.rb' | sort -t: -k1,1 -k2,2n | head -n 1
+git -C "{{TARGET_REPO}}" grep -n -P 'authorize!|authorize\b|verify_authorized' -- 'app/controllers' ':!*_spec.rb' ':!*_test.rb' | sort -t: -k1,1 -k2,2n | head -n 1
 ```
 
 ```sh

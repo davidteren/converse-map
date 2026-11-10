@@ -11,7 +11,7 @@ This is the hole the PRD already names. Risk R2: syntax chunks miss Rails callba
 Run once. No lines means skip.
 
 ```sh
-git -C "{{TARGET_REPO}}" grep -n -E '^[[:space:]]*(before_|after_|around_)(validation|save|create|update|destroy|commit)\b' -- 'app/models' ':!*_spec.rb' ':!*_test.rb' | sort -t: -k1,1 -k2,2n | head -n 1
+git -C "{{TARGET_REPO}}" grep -n -P '^[[:space:]]*(before_|after_|around_)(validation|save|create|update|destroy|commit)\b' -- 'app/models' ':!*_spec.rb' ':!*_test.rb' | sort -t: -k1,1 -k2,2n | head -n 1
 ```
 
 `PIN_CALLBACK` is the macro (`before_save`, and so on). `PIN_CLASS` is the owner. If the line uses a symbol (`:normalize_name`), `PIN_HANDLER` is that method. Find `def PIN_HANDLER` in the same file, then in a concern the class includes literally. If the line is a block, the handler is the block and there is no method name. If the line is a string or `send`, set `PIN_HANDLER` to what the line says and mark gold `unresolved handler` unless you can open a method by reading without a guess.

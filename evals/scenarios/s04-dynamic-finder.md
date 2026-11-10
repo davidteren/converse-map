@@ -17,7 +17,7 @@ git -C "{{TARGET_REPO}}" grep -n -E 'find_by_[a-z0-9_]+' -- 'app' ':!*_spec.rb' 
 Check for an override. Substitute the finder name for `PIN_FINDER`.
 
 ```sh
-git -C "{{TARGET_REPO}}" grep -n -E '^[[:space:]]*def[[:space:]]+PIN_FINDER\b' -- 'app' ':!*_spec.rb' ':!*_test.rb'
+git -C "{{TARGET_REPO}}" grep -n -P '^[[:space:]]*def[[:space:]]+PIN_FINDER\b' -- 'app' ':!*_spec.rb' ':!*_test.rb'
 ```
 
 ## Gold
