@@ -838,7 +838,7 @@ The scratch folder of a run is not in this tree. It is outside the repo.
 
 - **Goal.** Commit thirty questions with their expected files on the branch `eval/f24-questions`. The set is pinned to one commit of the public repo. David approves it before any tool answers it.
 - **Requirements.** The benchmark requirements. The guard against tuning.
-- **Dependencies.** None in code. The loader checks the file's shape later.
+- **Dependencies.** David's choice of the public repo and its commit (see "Decisions for David"). None in code. The loader checks the file's shape later.
 - **Files.** `benchmark/public/questions.toml`, on the branch `eval/f24-questions`. `STATUS.md`.
 - **Approach.**
   - Draft in a session with no MCP servers connected, as the F-21 plan describes. Use git, the GitHub CLI, and file reads only. Ask no tool on the run list about the repo.
