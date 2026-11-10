@@ -1,6 +1,6 @@
 # Converse Insights Map: Product Requirements
 
-**Status:** Draft v1.9. 2026-11-10
+**Status:** Draft v1.10. 2026-11-10
 **Owner:** David Teren
 **Repo:** private `github.com/davidteren/converse-map`
 **Command name:** `conv-map`
@@ -297,7 +297,7 @@ Agent skills install Map, connect it, and teach an agent when to use each lens.
 
 **Story.** As a developer, I ask my agent to set up Map, and it does the steps and checks them. Later the agent picks meaning search, exact search, or symbol lookup without my help.
 
-**Acceptance.** One skill sets Map up and proves the connection with `status`. One skill tells the agent which lens answers which question, and what to do when the index is missing or needs a rebuild. A person still starts a first index or a rebuild, because each sends code to OpenRouter. The skills are Map's own. They do not edit the skills of a lifecycle. They install in one step in Claude Code, and other agents can read them as plain files.
+**Acceptance.** One skill sets Map up and proves the connection with `status`. One skill tells the agent which lens answers which question, and what to do when the index is missing or needs a rebuild. The setup skill starts a first index through the `index` tool only after the person says yes in that session, and only after it states the cost. A rebuild also needs the confirm word. No skill starts a first index or a rebuild on its own initiative, because each sends code to OpenRouter and costs money. The skills are Map's own. They do not edit the skills of a lifecycle. They install in one step in Claude Code, and other agents can read them as plain files.
 
 ---
 
@@ -349,6 +349,7 @@ The first build needs the key for a real index. The default test suite stubs tha
 
 ## 8. Changelog
 
+- **v1.10, 2026-11-10.** David allowed the MCP `index` tool to start a first index and a rebuild, as pull request #48 built it. An agent starts one only when the person asked for it in that session. A rebuild needs the confirm word `rebuild`. The tool result reports the tokens and the cost. The old rule said that only a person in a terminal starts one. F-26 (Setup and usage skills) follows the new rule.
 - **v1.9, 2026-11-10.** David asked for a release track: install in one step (F-23), the public comparison (F-24), the project site (F-25), and setup and usage skills (F-26). The repo stays private until David says otherwise. Each publish step waits for his word. The GitHub repo was renamed from `code_grasp` to `converse-map` on 2026-11-10.
 - **v1.8, 2026-11-09.** Renamed from CodeGrasp to Converse Insights Map, part of the Converse Insights family. The package is `converse-map`. The command, the MCP server, and the index folder are `conv-map`.
 - **v1.7, 2026-11-09.** Map is code first. Docs in the repo are searched too, and search does not judge whether they agree with the code. F-22 returns code and docs as two groups, so the agent can compare them.

@@ -16,7 +16,7 @@ execution: code
 David reversed three decisions below. Where this plan disagrees with them, the current contract wins: the MCP tools section of `docs/plans/INDEX-phase-1.md`, and the README section "Use from an agent".
 
 - Each of `index`, `search`, and `status` takes an optional `repo` folder. Omit it and the tool uses the repo resolved at startup. One running server can serve any git repo on the machine. The home-folder refusal, the deny list, and the run lock still apply. The key is never stored or printed.
-- The `index` tool may run a first build and may resume a stopped build. A rebuild runs only when `rebuild` is true and `confirm` is the exact string `rebuild`. A wrong confirm does not start. A stopped build resumes without `rebuild`, so chunks already paid for are not deleted.
+- The `index` tool may run a first build and may resume a stopped build. A rebuild runs only when `rebuild` is true and `confirm` is the exact string `rebuild`. A wrong confirm does not start. A stopped build resumes without `rebuild`, so chunks already paid for are not deleted. David confirmed this rule on 2026-11-10 (decision 5 in `docs/plans/INDEX-release.md`). An agent starts a first build or a rebuild only when the person asks for it in that session.
 - A tool result is one compact JSON text block and the same object as `structuredContent`. A failure sets `isError` and includes `message` (the command's message) and `next` (the exact next call). An index result, including a stopped run, includes tokens and cost in USD, or `unknown` when OpenRouter does not report them. During `index`, the server sends progress notifications when the client included a progress token.
 
 ## Goal Capsule

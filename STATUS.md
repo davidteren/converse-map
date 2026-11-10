@@ -49,6 +49,6 @@ This replaces the log file and its link rule in the 2026-09-30 decision on issue
 
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
 - EP-05 The agent connection (merged in pull request #24): the plan asks for a recorded Claude Code and Grok client check in the README. Nobody has run it or recorded it yet.
-- EP-05 The agent connection (merged in pull request #24) also refuses a first build that stopped early, and a server asks for a restart after an upgrade (issue #13). Say if either should change.
+- EP-05 The agent connection: a server asks for a restart after an upgrade (issue #13). Say if that should change. The question about a refused first build is answered: on 2026-11-10 David allowed the `index` tool to start a first index and a rebuild (decision 5 in `docs/plans/INDEX-release.md`).
 - Issue #12 is still a design call.
 - The release track has open decisions in the table "Decisions for David" in `docs/plans/INDEX-release.md`. Two of them block work: the key in Docker (pull request two of F-23, install in one step), and the public repo for the question set (F-24, the public comparison).

@@ -75,7 +75,7 @@ EP-09 (release and adoption) states the cost: a tool that is hard to install is 
 - **When it cannot register, it prints the exact line (PRD acceptance).** This holds for every exit 1 outcome. A person can then run that line.
 - **Exit 0 means registered, or a dry run that would register.** Exit 0 also when the same entry is there from before. Exit 1 when `setup` printed the line and registered nothing (AGENTS.md hard rule 8). Exit 2 for bad use, for an existing entry that differs, and for a client config that does not parse.
 - **A JSON form.** With `--json`, stdout holds one object and nothing else. The object holds the outcome, the client, the scope, the line, the file, the undo line, and the machine report. The outcome words are in the table "The outcomes of `setup`".
-- **It starts no index (shared decision 4).** A person starts a first index or a rebuild.
+- **It starts no index (shared decision 4).** No installer starts a first index or a rebuild on its own initiative. An agent starts one through the `index` tool only when the person asks for it in that session.
 
 **The container**
 
@@ -388,7 +388,7 @@ sqlite: ok, 3.54.1 with FTS5
 git: ok, git version 2.50.1
 ripgrep: ok, /opt/homebrew/bin/rg
 key: ok, OPENROUTER_API_KEY is set
-index: missing, no index yet: a person builds the first index in a terminal with `conv-map index`
+index: missing, no index yet: call the index tool, or run `conv-map index` (it sends this repo's code to OpenRouter)
 command: found, /Users/you/.local/bin/conv-map
 global git excludes: not found
 client claude: found, /Users/you/.local/bin/claude
@@ -662,7 +662,7 @@ Waits on: nothing.
 - **Dependencies.** Every unit above.
 - **Files.** `README.md`, `STATUS.md`, `docs/plans/INDEX-release.md`, `tests/test_install_lines.py`, `tests/test_clients.py`.
 - **Approach.**
-  1. Add "Quickstart" after the first paragraph. Step one is the uv install line. Step two is `conv-map setup --client claude`, with the other client names. Step three is to restart the client and ask it to call `status`. One line below says that meaning search needs a key and one `conv-map index` run. A person starts that run, and it sends code to OpenRouter.
+  1. Add "Quickstart" after the first paragraph. Step one is the uv install line. Step two is `conv-map setup --client claude`, with the other client names. Step three is to restart the client and ask it to call `status`. One line below says that meaning search needs a key and one `conv-map index` run. The person runs it in a terminal, or asks the agent to call the `index` tool. The run sends code to OpenRouter and costs money, and its result reports the tokens and the cost.
   2. Put two short sentences under step one. The first says: "The repo is private. You need access to it, and if git asks for a password, use the SSH line under Install." It goes away when the repo is public. The second keeps today's hint: if the shell cannot find `conv-map`, run `uv tool update-shell` and open a new terminal.
   3. Rewrite "Install" as the reference. It says what Map needs. It holds the uv and pipx lines, the uninstall lines, and the checkout line for a contributor. It says how to upgrade: run the uv install line again, or run the pipx uninstall line and then the pipx install line. It names the access that a second user needs while the repo is private.
   4. In "Use from an agent", make `setup` the main way. Keep each manual line as the reference. Add Codex, Cursor, and VS Code. Add `--scope user` to the Grok lines. Add the Codex time-limit settings to the timeout notes. Their two default values are quoted from the Codex docs, so the README shows them only on David's yes (see Decisions for David). Add the recorded client check.
