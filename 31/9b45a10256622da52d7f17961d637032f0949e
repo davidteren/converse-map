@@ -1,0 +1,31 @@
+src/converse_map/server.py
+  s_94fbd16fe63aa6::t_2b5bdb80573816 44,313-314
+README.md
+  s_94fbd16fe63aa6::t_2b5bdb80573816 236
+src/converse_map/index.py
+  s_94fbd16fe63aa6::t_2b5bdb80573816 21,24-25,175-176
+tests/test_index_embed.py
+  s_94fbd16fe63aa6::t_2b5bdb80573816 274-277
+tests/test_server.py
+  s_94fbd16fe63aa6::t_2b5bdb80573816 118-119,324-325
+docs/plans/INDEX-phase-1.md
+  s_94fbd16fe63aa6::t_97718af0e4e30c 161
+tests/test_index.py
+  s_94fbd16fe63aa6::t_2393a3caf3401e 233
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "319b45a10256622da52d7f17961d637032f0949e",
+  "prompts": {},
+  "sessions": {
+    "s_94fbd16fe63aa6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4fc166c9-015a-4e0c-a4f1-c3e86990aa27",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
