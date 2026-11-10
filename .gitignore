@@ -9,3 +9,4 @@ __pycache__/
 .codegrasp/
 .DS_Store
 evals/results/artifacts/
+.expectation-fit/
