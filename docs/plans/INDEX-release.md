@@ -67,7 +67,7 @@ Written on 2026-11-10, when David asked for the release track. Every plan follow
 Making the repo public is David's act. It is the first of the four targets, and no plan does it. Each line must be true first, or David says that it can stay.
 
 1. The repo name is decided: `davidteren/converse-map`, since 2026-11-10 (shared decision 2).
-2. David decided what happens to private names. On 2026-11-10, 19 tracked files name Miela, among them README.md, AGENTS.md, docs/PRD.md, and one file under `src/converse_map/`. That count includes this index and the plans of F-23, F-24, and F-25. README.md, docs/PRD.md, this index, and the plans of F-24 and F-25 name Ablefy.
+2. David decided what happens to private names. Before that day, a search of the tracked files lists every private name, and `PRIVATE_NAMES` in the harness file of F-24 holds each one. The three names in "Decisions for David" are the working list, not the full list. On 2026-11-10, 19 tracked files name Miela, among them README.md, AGENTS.md, docs/PRD.md, and one file under `src/converse_map/`. That count includes this index and the plans of F-23, F-24, and F-25. README.md, docs/PRD.md, this index, and the plans of F-24 and F-25 name Ablefy.
 3. David decided what happens to git history. A commit that removes a file keeps it in history. This covers the Miela build figures in the README, which F-24 removes, and the F-21 data that its plan commits.
 4. The README no longer says that the repo is private (F-23).
 5. A release tag exists, and the install line works on a machine with no GitHub login (F-23, and step 3 of the F-25 go-live runbook).

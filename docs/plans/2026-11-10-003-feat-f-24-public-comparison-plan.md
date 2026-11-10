@@ -201,7 +201,7 @@ External sources, each checked on 2026-11-10. The clause numbers and the word se
 
 ### Key Technical Decisions
 
-- **One harness, at `benchmark/compare.py`, and this plan owns it.** The harness is built for F-24, and it stays when the repo is public. David decided on 2026-11-10 that part two of F-21 (the Augment comparison) also uses it.
+- **One harness, at `benchmark/compare.py`, and this plan owns it.** The harness is built for F-24, and it stays when the repo is public. David decided on 2026-11-10 that part two of F-21 (the Augment comparison) also uses it. The boundary is fixed. The file holds only what both comparisons share. What only F-21 needs (its bar rules, its seen-set check, and its verdict) stays in `benchmark/augment/`. Other plans can call only what the data contract below names: the three read functions, `PRIVATE_NAMES`, and the schema number. Everything else in the file is internal and can change.
   - So the first unit amends the F-21 plan and both indexes before any harness code exists. F-21 then keeps only its private set, its results, its bar rules, and its verdict in `benchmark/augment/`.
   - Until that unit lands, the F-21 plan still describes its own harness and the folder `eval/augment/`. Do not build from that text.
   - Two reasons support that answer. The F-21 plan removes `benchmark/augment/` before the repo is public, and a public benchmark needs a harness that stays. One loader, one loop, and one set of adapters are also less code than two.
