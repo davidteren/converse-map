@@ -155,7 +155,7 @@ Codex:
 codex mcp add conv-map -- conv-map serve
 ```
 
-That command registers the server only. It does not forward `OPENROUTER_API_KEY`. The Codex subsection below does.
+That command registers the server only. It does not forward `OPENROUTER_API_KEY` and keeps the short default timeout. The Codex notes below fix both.
 
 Do not pass the key with `--env` or `-e`. The client would store it in plain text. Do not use project scope. Project scope writes a file into the repo.
 
@@ -171,9 +171,7 @@ For Grok, add one user-scope entry for that repo. Grok keeps one entry per name.
 grok mcp add conv-map conv-map -- serve --repo "$PWD"
 ```
 
-### Codex
-
-Codex keeps MCP servers in `~/.codex/config.toml`, at user level, outside the repo. Do not add a `.codex/config.toml` in the repo.
+For Codex, finish the entry by hand. Codex keeps MCP servers in `~/.codex/config.toml`, at user level, outside the repo. Do not add a `.codex/config.toml` in the repo.
 
 When Codex starts inside the repo, use the `codex mcp add` command above, with no `--repo`. When Codex starts outside the repo, register that repo on its own. Codex keeps one entry per name. A second repo needs its own name, or the command that passes no `--repo`, while Codex is inside that repo. Run the command before you edit the file. A later `codex mcp add` for the same name replaces the whole entry.
 
@@ -185,15 +183,15 @@ codex mcp add conv-map -- conv-map serve --repo "$PWD"
 
 ```toml
 [mcp_servers.conv-map]
-command = "conv-map"   # or the full path, for example /home/you/.local/bin/conv-map, if Codex's PATH lacks it
-args = ["serve", "--repo", "/path/to/repo"]
+command = "conv-map"   # or the full path, for example ~/.local/bin/conv-map written out in full, if Codex's PATH lacks it
+args = ["serve", "--repo", "/path/to/repo"]   # inside the repo, use ["serve"]
 env_vars = ["OPENROUTER_API_KEY"]
 tool_timeout_sec = 6000
 ```
 
 `env_vars` forwards `OPENROUTER_API_KEY` from the environment that launches Codex. The key stays in that environment. Do not pass the key with `codex mcp add --env`. Do not put the key in an `env = { ... }` table. Codex would store the value in plain text.
 
-In Codex, run `/mcp` to confirm the server connected. Then ask it to call `status`.
+In Codex, run `/mcp` to confirm the server connected.
 
 5. Ask the agent to call `status`. Check the served repo, the model name, and the `keyword`, `vector`, and `exact` entries before you rely on the connection. The `exact` tool needs ripgrep on the PATH of the process that starts the server, and its `status` entry names the ripgrep it found.
 
