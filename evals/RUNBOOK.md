@@ -6,13 +6,13 @@ One comparison session is one scenario across the seven configs in [matrix.md](m
 
 1. David names the target. Substitute that checkout's absolute path for every `{{TARGET_REPO}}`. Until he does, stop. Do not pick a repo yourself.
 2. The checkout is clean, or you can name the dirty files in the result. Do not index a tree you do not mean to score.
-3. Install CodeGrasp from this repo if the `codegrasp` command is missing. The install is in the [README](../README.md). The key stays in the environment. Do not put `OPENROUTER_API_KEY` in a Claude config, a prompt, or a result file.
-4. Build the index in a terminal, from the target, before any CodeGrasp config:
+3. Install Map from this repo if the `conv-map` command is missing. The install is in the [README](../README.md). The key stays in the environment. Do not put `OPENROUTER_API_KEY` in a Claude config, a prompt, or a result file.
+4. Build the index in a terminal, from the target, before any Map config:
 
 ```sh
 cd "{{TARGET_REPO}}"
-codegrasp index
-codegrasp status
+conv-map index
+conv-map status
 ```
 
 `status` must name this repo and the model `voyageai/voyage-code-4`. If it names another repo, register again with `--repo` as below. The index build is not part of latency.
@@ -26,7 +26,7 @@ codegrasp status
 
 Start Claude Code inside `{{TARGET_REPO}}`. One fresh session per config. In `/mcp`, the connected intel servers must match the row and nothing else.
 
-Turn off, for the session, every server that is not in the row: CodeGrasp, the RubyMine MCP entry, Serena, and other product servers (GitHub and the rest). A toggle in `/mcp` is enough. Claude Code stores that per project. Confirm the list, and copy it into the result.
+Turn off, for the session, every server that is not in the row: Map, the RubyMine MCP entry, Serena, and other product servers (GitHub and the rest). A toggle in `/mcp` is enough. Claude Code stores that per project. Confirm the list, and copy it into the result.
 
 Also turn off the official `ruby-lsp` plugin when the row does not include Ruby LSP.
 
@@ -76,28 +76,28 @@ Disable Serena in `/mcp` when the row does not include Ruby LSP. Do not leave a 
 
 The plugin and Serena spell their tools differently. Score the answer, not the spelling. Record the tool names the session actually called.
 
-## 5. CodeGrasp
+## 5. Map
 
 Register at user or local scope, never project scope. Project scope writes a file into the repo.
 
 The client starts inside the target, so this is enough:
 
 ```sh
-claude mcp add --scope user codegrasp -- codegrasp serve
+claude mcp add --scope user conv-map -- conv-map serve
 ```
 
 If a session must start outside the target, register local scope from inside the repo:
 
 ```sh
 cd "{{TARGET_REPO}}"
-claude mcp add --scope local codegrasp -- codegrasp serve --repo "$PWD"
+claude mcp add --scope local conv-map -- conv-map serve --repo "$PWD"
 ```
 
 Do not pass the key with `--env`. Export it in the shell that starts Claude Code, then restart the client.
 
-Before a CodeGrasp row, call nothing yourself. The first prompt may be the scenario. If you check the connection, ask for `status` only, and do not count that turn as the scenario.
+Before a Map row, call nothing yourself. The first prompt may be the scenario. If you check the connection, ask for `status` only, and do not count that turn as the scenario.
 
-Rows without CodeGrasp: disable `codegrasp` in `/mcp`. Do not uninstall it.
+Rows without Map: disable `conv-map` in `/mcp`. Do not uninstall it.
 
 During a scenario the model must not call `index`. A call to `index` refreshes the tree and invalidates the run, and it invalidates `s11-failure-stale` for every later config that day.
 

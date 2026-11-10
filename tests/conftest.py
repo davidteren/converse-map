@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from codegrasp import embed
+from converse_map import embed
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FAKE_SECRET = "cg-fake-secret-7f3a"
@@ -63,6 +63,22 @@ def make_repo(tmp_path: Path) -> Path:
 @pytest.fixture
 def sample_repo(tmp_path) -> Path:
     return make_repo(tmp_path)
+
+
+@pytest.fixture
+def anyio_backend():
+    """The MCP tests run on asyncio."""
+    return "asyncio"
+
+
+@pytest.fixture(autouse=True)
+def own_git_config(monkeypatch, tmp_path_factory):
+    """Every test gets an empty home folder and no system git config, so this machine's global
+    ignore file or settings cannot change what git or ripgrep sees."""
+    monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.delenv("GIT_CONFIG_GLOBAL", raising=False)
 
 
 @pytest.fixture(autouse=True)

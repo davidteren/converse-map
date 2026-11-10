@@ -48,7 +48,7 @@ The reference set matches, under the rubric's set column. An answer that would r
 
 RubyMine should win. Call hierarchy is the fact. The rename tool stays off, so the expected tools are `search_symbol` and `analyze_calls`, not `rename_refactoring`.
 
-A language server that can list references should come close on ordinary calls and miss a callback symbol it does not connect. CodeGrasp keyword search returns the string. Risk R2: chunks are not a call list. Score a name dump as relevance unless each line is claimed as a must-change site, and then score that claim as the set.
+A language server that can list references should come close on ordinary calls and miss a callback symbol it does not connect. Map keyword search returns the string. Risk R2: chunks are not a call list. Score a name dump as relevance unless each line is claimed as a must-change site, and then score that claim as the set.
 
 ## Record
 
@@ -59,7 +59,7 @@ Copy into `evals/results/YYYY-MM-DD-s09-rename-blast-<config>.md`. Fill the gold
 - model:
 - ruby-lsp path: plugin | serena | n/a
 - RubyMine version:
-- CodeGrasp index state:
+- Map index state:
 - connected servers:
 - tools actually called:
 - answer quality notes:

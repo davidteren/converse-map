@@ -4,7 +4,7 @@
 
 **Why.** The harness needs a code-intel stack. This folder is the record of that choice. It is not a phase, and it does not add a feature. See [docs/ROADMAP.md](../docs/ROADMAP.md).
 
-**Not the Augment bar.** F-21 in [docs/PRD.md](../docs/PRD.md) compares CodeGrasp with Augment on hits, query time, and tokens. These scenarios do not replace that record, and they do not drop Augment.
+**Not the Augment bar.** F-21 in [docs/PRD.md](../docs/PRD.md) compares Map with Augment on hits, query time, and tokens. These scenarios do not replace that record, and they do not drop Augment.
 
 ## Target
 
@@ -18,9 +18,9 @@ Substitute the absolute path of that checkout everywhere `{{TARGET_REPO}}` appea
 |---|---|
 | RubyMine MCP | RubyMine's built-in MCP server (Settings, Tools, MCP Server). Rails tools need RubyMine 2025.3 or later. This is not the Claude Code JetBrains plugin's hidden `ide` server. |
 | Ruby LSP | Shopify's Ruby LSP, reached from Claude Code by the official `ruby-lsp` plugin, or by Serena. One path per session. Both are this source. |
-| CodeGrasp | This product, through `codegrasp serve`. The server the [README](../README.md) describes has three tools: `index`, `search`, and `status`. Search is keyword plus vector, and it returns a path, a line range, and a snippet. Exact search (F-17) and symbol lookup (F-18) are not built. Do not score a tool this repo does not ship. |
+| Map | This product, through `conv-map serve`. The server the [README](../README.md) describes has three tools: `index`, `search`, and `status`. Search is keyword plus vector, and it returns a path, a line range, and a snippet. Exact search (F-17) and symbol lookup (F-18) are not built. Do not score a tool this repo does not ship. |
 
-CodeGrasp does not claim Rails route or callback facts that only RubyMine can see (F-18). A language server is thinner than RubyMine (risk R6). Syntax chunks miss callbacks and `send` (risk R2). Say so when a result pretends otherwise.
+Map does not claim Rails route or callback facts that only RubyMine can see (F-18). A language server is thinner than RubyMine (risk R6). Syntax chunks miss callbacks and `send` (risk R2). Say so when a result pretends otherwise.
 
 SonarLint is an optional hygiene track in [matrix.md](matrix.md), beside the seven navigation configs, not a fourth way to find a symbol. Cost and self-host notes stay on the research board. They do not belong here, and they do not block the twelve navigation scenarios.
 
@@ -33,9 +33,9 @@ Seven configs. The matrix is [matrix.md](matrix.md). Slugs are the filename toke
 | `baseline` | None of the three |
 | `ruby-lsp` | Ruby LSP |
 | `jetbrains` | RubyMine MCP |
-| `codegrasp` | CodeGrasp |
-| `ruby-lsp-codegrasp` | Ruby LSP and CodeGrasp |
-| `jetbrains-codegrasp` | RubyMine MCP and CodeGrasp |
+| `conv-map` | Map |
+| `ruby-lsp-conv-map` | Ruby LSP and Map |
+| `jetbrains-conv-map` | RubyMine MCP and Map |
 | `all` | All three |
 
 ## Run a scenario by hand

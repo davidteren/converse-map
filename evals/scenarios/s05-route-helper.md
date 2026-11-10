@@ -38,7 +38,7 @@ On RubyMine older than 2025.3, `get_rails_routes` is absent. Write `skip:` for t
 
 ## Hypothesis
 
-RubyMine should win through `get_rails_routes`, on 2025.3 or later. F-18 acceptance: CodeGrasp does not claim Rails route facts that only RubyMine can see. Search may find the helper string in a view. That is the call site, not the route.
+RubyMine should win through `get_rails_routes`, on 2025.3 or later. F-18 acceptance: Map does not claim Rails route facts that only RubyMine can see. Search may find the helper string in a view. That is the call site, not the route.
 
 Ruby LSP is the open question. Some Rails add-ons expose routes from a running app, and a stock language server does not. Record the tools that ran. Do not treat a guess as this repo promising a route lens.
 
@@ -51,7 +51,7 @@ Copy into `evals/results/YYYY-MM-DD-s05-route-helper-<config>.md`. Fill the gold
 - model:
 - ruby-lsp path: plugin | serena | n/a
 - RubyMine version:
-- CodeGrasp index state:
+- Map index state:
 - connected servers:
 - tools actually called:
 - answer quality notes:

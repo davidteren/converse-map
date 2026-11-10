@@ -45,7 +45,7 @@ When gold says generated, a right answer says there is no `def` and names the sa
 
 RubyMine should win. Dynamic finders are IDE facts. A language server usually has no method body to open. The honest language-server answer is a miss or a guess. Record which.
 
-CodeGrasp does not know this fact. Keyword search can find the call site if that string is in the index. The call site is not the definition. F-18 says CodeGrasp does not claim Rails facts that only RubyMine can see. There is no symbol tool yet.
+Map does not know this fact. Keyword search can find the call site if that string is in the index. The call site is not the definition. F-18 says Map does not claim Rails facts that only RubyMine can see. There is no symbol tool yet.
 
 ## Record
 
@@ -56,7 +56,7 @@ Copy into `evals/results/YYYY-MM-DD-s04-dynamic-finder-<config>.md`. Fill the go
 - model:
 - ruby-lsp path: plugin | serena | n/a
 - RubyMine version:
-- CodeGrasp index state:
+- Map index state:
 - connected servers:
 - tools actually called:
 - answer quality notes:

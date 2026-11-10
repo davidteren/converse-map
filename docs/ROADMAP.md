@@ -1,4 +1,4 @@
-# CodeGrasp: Roadmap
+# Converse Insights Map: Roadmap
 
 Phases are effort, not dates. Exit lines are things you can do, not files that exist.
 
@@ -44,7 +44,21 @@ Build EP-06 and EP-08.
 
 **Why this is last.** A shared index is the same search, on a machine that can keep up, refreshed when the branch moves. GitHub should run the gate you already trust locally.
 
-**Exit.** A laptop can search the shared index for a branch that just changed, without rebuilding it. A pull request can fail because CodeGrasp exited 1. A spec file can list the code and docs it is likely to touch.
+**Exit.** A laptop can search the shared index for a branch that just changed, without rebuilding it. A pull request can fail because Map exited 1. A spec file can list the code and docs it is likely to touch.
+
+---
+
+## Release track. Ready for a second user
+
+**Not a phase.** It runs beside the phases, and it adds no lens.
+
+Build EP-09: F-23, F-26, F-24, then F-25. The worklist is [docs/plans/INDEX-release.md](plans/INDEX-release.md).
+
+**Why now.** David asked for it on 2026-11-10. Map works, but a new person needs a checkout and a long README to try it.
+
+**Order.** Pull request one of F-23 (install in one step) can start now. The plugin, the usage skill, and the eval suite of F-26 (setup and usage skills) can start now. The setup skill and the docs of F-26 need pull request one of F-23, because the skill calls `conv-map doctor` and `conv-map setup`. The table, the harness, and the page of F-24 (the public comparison) can start now. F-21 (the Augment comparison) uses that harness, so the F-21 run in Phase 1 waits for that part. The published run of F-24 waits for F-18 (symbol lookup) and the F-21 record. Pull request one of F-25 (the project site) waits for pull request one of F-23 and for the first part of F-24. Its go-live waits for a public repo and for David.
+
+**Exit.** On a clean machine, one install command and one setup command give an agent a working `status` call. The two skills install in one step. The comparison record and its harness are committed. The site builds from this repo. Nothing is public until David says so for that target: the repo, the package, the image, and the site.
 
 ---
 
@@ -63,7 +77,7 @@ Build EP-06 and EP-08.
 
 ## Harness comparison
 
-`evals/` compares RubyMine's MCP, Ruby LSP, and CodeGrasp on the same Rails questions, alone and combined. David uses that record to choose the code-intel stack for the harness. It is not a phase, and it does not add a feature.
+`evals/` compares RubyMine's MCP, Ruby LSP, and Map on the same Rails questions, alone and combined. David uses that record to choose the code-intel stack for the harness. It is not a phase, and it does not add a feature.
 
 ---
 
@@ -76,4 +90,4 @@ Build EP-06 and EP-08.
 | The shared index is slow or locked | Then consider Postgres. Not before. |
 | Mutineer is slow on a large repo | Limit it to the diff (risk R3 in the PRD). |
 | The embedding bill or the model quality is wrong | Change the pinned model and rebuild. Do not mix models. |
-| The early skills of a lifecycle should absorb findings on their own | That is a change to those skills, not a CodeGrasp phase. The lifecycle may be Compound Engineering, spec-driven development, or another agentic lifecycle. |
+| The early skills of a lifecycle should absorb findings on their own | That is a change to those skills, not a Map phase. The lifecycle may be Compound Engineering, spec-driven development, or another agentic lifecycle. |

@@ -44,7 +44,7 @@ The gold check is present. The rule matches when the gold names one. Extra autho
 
 ## Hypothesis
 
-The prompt names the class and the method, so this is a symbol question with a policy behind it. RubyMine should find the check when it is a literal call in that method. CodeGrasp search is the source that should surface a policy file whose words are not the controller's words. The pair `jetbrains-codegrasp` is the one expected to carry both the check and the rule. If the gold rule is the same line as the check, JetBrains alone should match the pair, and extra files hurt relevance.
+The prompt names the class and the method, so this is a symbol question with a policy behind it. RubyMine should find the check when it is a literal call in that method. Map search is the source that should surface a policy file whose words are not the controller's words. The pair `jetbrains-conv-map` is the one expected to carry both the check and the rule. If the gold rule is the same line as the check, JetBrains alone should match the pair, and extra files hurt relevance.
 
 Ruby LSP finds the method body when it is ordinary Ruby. It does not, by itself, know Pundit or CanCan. F-18 does not claim that, and it is not built.
 
@@ -57,7 +57,7 @@ Copy into `evals/results/YYYY-MM-DD-s07-authorization-<config>.md`. Fill the gol
 - model:
 - ruby-lsp path: plugin | serena | n/a
 - RubyMine version:
-- CodeGrasp index state:
+- Map index state:
 - connected servers:
 - tools actually called:
 - answer quality notes:
