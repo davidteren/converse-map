@@ -230,8 +230,7 @@ def test_status_text_leads_with_the_state_and_the_reason(capsys, sample_repo):
     code, out, err = run_cli(capsys, "status", "--repo", str(sample_repo))
     assert code == 0
     assert out.startswith(
-        "state: missing\nreason: no index yet: a person builds the first index in a terminal with `conv-map index` "
-        "(it sends this repo's code to OpenRouter)\n"
+        "state: missing\nreason: no index yet: run `conv-map index` (it uploads the code to OpenRouter and costs money)\n"
     )
     assert "\nlens keyword: unavailable\nlens vector: unavailable\nlens exact: " in out  # the reason above, not three times
 
@@ -728,6 +727,19 @@ def test_with_no_index_the_model_fields_are_null_and_no_lens_can_be_asked(capsys
     assert report["state"] == "missing" and report["model"] is None and report["dimensions"] is None
     assert [lens["available"] for lens in index_lenses(report)] == [False, False]
     assert all(lens["reason"] == index.MISSING for lens in index_lenses(report))
+
+
+def test_rough_size_does_not_follow_a_symlink(sample_repo, tmp_path):
+    before = index.rough_size(str(sample_repo))
+    outside = tmp_path / "outside.txt"
+    outside.write_bytes(b"x" * 5000)
+    link = sample_repo / "docs" / "linked.md"
+    link.symlink_to(outside)
+    git(sample_repo, "add", "docs/linked.md")
+    after = index.rough_size(str(sample_repo))
+    assert after["files"] == before["files"] + 1
+    assert after["bytes"] == before["bytes"]
+    assert after["unreadable"] == before["unreadable"] + 1
 
 
 def test_the_key_appears_in_no_status_output(capsys, sample_repo, monkeypatch):

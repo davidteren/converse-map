@@ -119,7 +119,7 @@ The JSON lines that matter have `"type": "match"`. Each has `data.path.text`, `d
 - EP-03's walk module gives its deny list as gitignore-style patterns that ripgrep can take as globs, and a repo resolver that needs no index.
 - EP-03's fixture helper copies `tests/fixtures/sample_repo/` to a temporary folder, makes it a git repo, and writes its run-time files, as the EP-03 plan lists them: the secret-shaped files with a fake secret, the binary file, the Latin-1 file, the symlink, a `.gitignore` that ignores `ignored_dir/`, and a file inside `ignored_dir/`. The committed fixture has a `vendor/` file and `Gemfile.lock`. The gitignored-file test below uses that `.gitignore` instead of writing its own.
 - The shared text printer for hits, lens lines, and notes lives in `cli.py` (EP-04). `exact` reuses it.
-- EP-05's server starts without an index. Its explicit-result helper returns one compact JSON text block, with no structured content, and marks a result as an error on request. It turns the bad-use error into a tool error.
+- EP-05's server starts without an index. Its result helper returns one compact JSON text block and the same object as `structuredContent`. A failure the model can correct is that JSON with `isError`, `message`, and `next`. The MCP tools section of the INDEX is the contract. It superseded the earlier "no structured content" wording on 2026-10-23.
 - EP-04's fake OpenRouter transport fixture builds an index offline for the one-session test.
 - EP-04 starts the `lenses` list in the status report, in the INDEX status shape. This plan adds the `exact` entry.
 - CI's ripgrep (the Ubuntu package, 14.x) prints the same JSON and the same stderr shapes as ripgrep 15.1.0. The JSON output has been stable since ripgrep 0.10.
@@ -204,14 +204,14 @@ The JSON lines that matter have `"type": "match"`. Each has `data.path.text`, `d
 - **Dependencies.** The ripgrep lens (F-17). EP-05's server, its tool registration, its explicit-result helper, and its bad-use to tool-error mapping.
 - **Files.** Modify `src/converse_map/server.py`. Modify `README.md` (the tool list under "Use from an agent"). Extend `tests/test_exact.py`. Move the shared `anyio_backend` fixture to `tests/conftest.py`.
 - **Approach.**
-  - Register `exact` the same way EP-05 registers `search`. The tool calls the lens function with the server's repo and returns the result through the explicit-result helper: one compact JSON text block, with no structured content.
+  - Register `exact` the same way EP-05 registers `search`, including the optional `repo` argument. The tool calls the lens function with the repo for that call and returns the result through the result helper: one compact JSON text block and the same object as `structuredContent`.
   - A `failed` or `timeout` lens (exit 1 on the command) returns the full result with `isError` true, so the hits and the reason stay visible.
   - Bad input and a missing ripgrep raise the bad-use error, which EP-05 turns into a tool error. Its text contains the command's message word for word.
   - Annotations: read-only, not destructive, idempotent, and not open-world. The description says the tool finds a literal, case-sensitive string with ripgrep, states the default limit 20 and the range 1 to 200, and names what it never searches.
 - **Patterns to follow.** EP-05's `search` tool and its parity test.
 - **Test scenarios** (`tests/test_exact.py`, using the in-memory MCP client).
-  - Parity: calling `exact` with `a.b*(c)` returns a text block whose parsed JSON equals the `conv-map exact --json` output for the same repo and arguments. The text block has no indentation, and the result has no structured content.
-  - Missing ripgrep: the call returns a tool error. After stripping "Error executing tool exact: " from the tool text and "conv-map: " from the command's stderr line, the two messages are equal and name ripgrep. A `status` call on the same session still works afterward.
+  - Parity: calling `exact` with `a.b*(c)` returns a text block whose parsed JSON equals the `conv-map exact --json` output for the same repo and arguments. The text block has no indentation, and `structuredContent` is that same object.
+  - Missing ripgrep: the call returns an error result. Its `message` equals the command's stderr line without the `conv-map: ` prefix, and it names ripgrep. `next` says what to do. A `status` call on the same session still works afterward.
   - Fake ripgrep glob error: the call returns the full result with `isError` true, and the parsed JSON holds the `failed` lens and its reason.
   - Partial coverage: the call returns a normal result (`isError` false) with the hit and the note.
   - No index: on a server started for a repo with no index, `exact` answers with the hit.

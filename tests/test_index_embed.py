@@ -15,6 +15,7 @@ import pytest
 from converse_map import chunk, embed, index, store, walk
 from conftest import failing, git, http_error, make_repo
 from test_index import db, ids_by_path, index_json, index_lenses, log_note, run_cli, status_json
+from test_search import small_repo
 
 
 def test_with_no_key_index_creates_nothing(capsys, sample_repo):
@@ -248,6 +249,34 @@ def test_a_stopped_rebuild_resumes_with_a_plain_index_run(capsys, sample_repo, f
     sent = sent_paths(fake_openrouter.requests)
     assert sent and not sent & finished  # the finished files were kept, not sent again
     assert status_json(capsys, sample_repo)["state"] == "ready"
+
+
+def stop_with_paid_chunks(capsys, tmp_path, fake_openrouter, monkeypatch):
+    """A first `conv-map index` that stores one file, then stops: chunks are paid for, and no run finished."""
+    repo = small_repo(tmp_path, {"lib/a.rb": "def alpha\n  1\nend\n", "lib/b.rb": "def beta\n  2\nend\n"})
+    monkeypatch.setattr(embed, "BATCH", 1)
+    fake_openrouter.on[1] = lambda reply: reply
+    fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
+    assert run_cli(capsys, "index", "--repo", str(repo))[0] == 1
+    fake_openrouter.every = None
+    fake_openrouter.requests.clear()
+    with db(repo) as conn:
+        assert store.chunk_count(conn) > 0
+    assert status_json(capsys, repo)["last_indexed_at"] is None
+    return repo
+
+
+def test_a_rebuild_of_a_stopped_first_build_says_to_resume_it(capsys, tmp_path, fake_openrouter, monkeypatch):
+    repo = stop_with_paid_chunks(capsys, tmp_path, fake_openrouter, monkeypatch)
+    code, out, err = run_cli(capsys, "index", "--repo", str(repo), "--rebuild")
+    assert code == 2 and out == ""
+    assert err.splitlines()[-1] == f"conv-map: {index.PAID_INCOMPLETE}"
+    assert err.splitlines()[-1].endswith("run `conv-map index`, or call the index tool without rebuild")
+    asked = len(fake_openrouter.requests)
+    run_cli(capsys, "index", "--repo", str(repo), "--rebuild")
+    assert len(fake_openrouter.requests) == asked  # refused before the paid key check
+    with db(repo) as conn:
+        assert store.chunk_count(conn) > 0  # nothing paid for was deleted
 
 
 def test_a_stop_before_embedding_says_that_no_changed_file_was_stored(capsys, sample_repo, fake_openrouter, monkeypatch):

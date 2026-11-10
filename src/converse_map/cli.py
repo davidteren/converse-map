@@ -38,7 +38,7 @@ def format_index(report: dict) -> str:
             f"chunks: total: {chunks['total']}, written: {chunks['written']}",
             f"embedded: {report['chunks_embedded']}",
             f"tokens: {_unknown(report['tokens'])}",
-            f"cost: {_unknown(report['cost_usd'], '${:.6f}')}",
+            f"cost: {index.summary_cost(report['cost_usd'])}",
             f"time: {report['seconds']} s",
         ]
     )
@@ -133,7 +133,10 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
-    """Start the MCP server. A bad `--repo` exits 2. No `--repo` keeps a failed resolution and still starts."""
+    """Start the MCP server. A bad `--repo` exits 2. No `--repo` keeps a failed resolution and still starts.
+
+    Each tool can name another repo. The startup folder is only the default.
+    """
     from converse_map import server  # the MCP SDK loads only for serve
 
     if args.repo is not None:
@@ -227,11 +230,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     serve_cmd = commands.add_parser(
         "serve",
-        help="run the local MCP server for one repo",
+        help="run the local MCP server",
         description="Run a local MCP server over standard input and output. "
-        "Its index, search, exact, and status tools return the same JSON as the commands. "
+        "Its index, search, exact, and status tools each take an optional repo folder. "
+        "With no repo argument, a tool uses the repo resolved at startup. "
         "With --repo, a bad folder exits 2. Without --repo, the server still starts. "
-        "A folder that is not a git repo makes every tool name that folder. "
+        "A folder that is not a git repo makes a tool that omits repo name that folder. "
         "Any other failure to resolve the current folder is returned as its own message.",
         epilog="Stdout carries only the protocol. The process exits 0 when the client closes the input, "
         "and 2 when --repo is bad use.",
@@ -239,7 +243,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve_cmd.add_argument(
         "--repo",
         default=None,
-        help="a folder inside the git repo (default: the current folder; outside a repo the server still starts)",
+        help="the default repo when a tool omits repo (default: the current folder; outside a repo the server still starts)",
     )
     serve_cmd.set_defaults(handler=cmd_serve)
     return parser

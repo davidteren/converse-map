@@ -23,7 +23,7 @@ execution: code
   - a source file that another release plan owns must change before the site can read it;
   - a design choice looks like the Converse shoe brand;
   - a check needs a real API key;
-  - the example result needs its index, because a person starts a first index (shared decision 4).
+  - the example result needs its index, and a first index costs money, so it starts only when David asks for it (shared decision 4).
 - **Tail.** The review gate in AGENTS.md runs on each pull request head. David merges. Only David starts a deploy, at go-live and after it.
 
 ---
@@ -546,13 +546,13 @@ It does not wait for these:
 ### The example result, recorded by David (F-25)
 
 - **Goal.** The first screen shows one real answer of Map, and a person started the index behind it.
-- **Requirements.** One screen. Honesty. Shared decision 4: a person starts a first index.
+- **Requirements.** One screen. Honesty. Shared decision 4: a first index starts only when the person asks for it.
 - **Dependencies.** The site builder and the plain page. David's answer under Decisions for David.
 - **Files.** `site/data/example-result.json` (new), `tests/test_site.py`.
 - **Approach.**
   1. An agent copies `tests/fixtures/sample_repo` to a folder outside this repo, and it runs `git init` there. It adds none of the secret-shaped test files.
   2. The agent proposes one question in plain words. Then it stops and asks David.
-  3. David runs `conv-map index` in that folder, with his key in his own shell. This is a first index, so only a person starts it. It sends the fixture code to OpenRouter, and it costs money.
+  3. David runs `conv-map index` in that folder, with his key in his own shell. This is a first index, so it starts only on David's word. It sends the fixture code to OpenRouter, and it costs money. David runs the command himself here, so the key stays in his own shell.
   4. David runs `conv-map search "<question>" --json --limit 1` in that folder, and he gives the output to the agent.
   5. The agent writes the file: the question, the command, the Map version, the date, and the hit as it came. It writes no local path.
   6. The page labels the result as recorded on a sample repo, with the version and the date.

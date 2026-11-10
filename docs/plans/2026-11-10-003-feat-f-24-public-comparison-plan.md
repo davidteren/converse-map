@@ -97,7 +97,7 @@ The comparison is only worth reading if it cannot drift toward Map. So the quest
 
 - Nothing becomes public without David's typed confirm for that target (shared decision 1; hard rule 10).
 - `OPENROUTER_API_KEY`, and any other key, comes from the environment and never appears in a file or in output (shared decision 3; hard rule 5). This covers the record, the build samples, each printed line, and each child's error output.
-- A person starts each first index, in a terminal. `build` is that person's command. No agent starts `build`, also not on request (shared decision 4). `run` never starts a first index, and it refuses a tool that has no build sample.
+- A person starts each first index of the benchmark, in a terminal. `build` is that person's command. It builds an index for each tool in the run, so it is not the Map `index` tool. An agent may start a Map index through that tool when the person asks, but that rule does not cover `build`. No agent starts `build`, also not on request (shared decision 4). `run` never starts a first index, and it refuses a tool that has no build sample.
 - `build` deletes nothing. It never clears an index, and it never touches a tool's data for another repo (hard rules 9 and 10).
 - The default suite passes with no key and no network (shared decision 8).
 - F-21 keeps its private set, its bar rules, and its verdict. Its plan changes only in the first unit below, as David decided on 2026-11-10. The public run happens after the F-21 record is committed.
@@ -250,7 +250,7 @@ External sources, each checked on 2026-11-10. The clause numbers and the word se
   - Characters are recorded in every case. Characters divided by four is never shown.
   - F-21 keeps its own calibrated ratio, because Miela's code should not go to another party.
 - **Index build is one sample for each tool, and a person starts it.** The harness has three commands: `build`, `run`, and `render`.
-  - A person runs `build` on the clean clone, in a terminal. No agent starts it, also not on request (shared decision 4). It runs each named tool's first-index step once and times it. The table "The adapter contract" names each step.
+  - A person runs `build` on the clean clone, in a terminal. `build` is not the Map `index` tool: it builds indexes for many tools. No agent starts it, also not on request (shared decision 4). It runs each named tool's first-index step once and times it. The table "The adapter contract" names each step.
   - `build` deletes nothing. When an index for the clone already exists, it refuses that tool, names the index, and says how the person clears it.
   - Semble never touches the person's own cache. Its child gets `SEMBLE_CACHE_LOCATION`, set to a folder inside the scratch folder.
   - `run` never builds an index. It refuses a tool that has no build sample (shared decision 4).

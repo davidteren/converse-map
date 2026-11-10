@@ -39,10 +39,16 @@ This replaces the log file and its link rule in the 2026-09-30 decision on issue
 
 - Issue #22: each `conv-map index` run that takes the run lock writes its own log. This includes a run refused after the lock. The path is `.conv-map/logs/<UTC start time>.log`. When that name is not later than the newest log's name, the log takes one second after it. So names sort in run order. A new log removes the oldest, so the newest 10 stay. A stop message names that run's own log. A retry cannot remove it: it goes only when 10 newer logs exist. A stopped log describes only its own run. When the index is `incomplete`, `status` names the latest log, the newest one that is a file. A run refused before the lock still writes no log: no key, a failed `--rebuild` key check, or another run going. Issue #25 (tokens, cost, and commit for each run and search) is separate.
 
+## Decisions on 2026-10-23
+
+- The MCP tools `index`, `search`, and `status` take an optional repo path, so one server can serve any git repo. The home-folder refusal, the deny list, and the run lock stay. The key is never stored or printed.
+- The index tool may run a first build and may resume a stopped build. A rebuild runs only when `rebuild` is true and `confirm` is the exact string `rebuild`.
+- A tool result is one compact JSON text block and the same object as `structuredContent`. An error has `message` and `next`. An index result includes tokens and cost, or `unknown`.
+
 ## Open questions for David
 
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
 - EP-05 The agent connection (merged in pull request #24): the plan asks for a recorded Claude Code and Grok client check in the README. Nobody has run it or recorded it yet.
-- EP-05 The agent connection (merged in pull request #24) also refuses a first build that stopped early, and a server asks for a restart after an upgrade (issue #13). Say if either should change.
+- EP-05 The agent connection: a server asks for a restart after an upgrade (issue #13). Say if that should change. The question about a refused first build is answered: on 2026-11-10 David allowed the `index` tool to start a first index and a rebuild (decision 5 in `docs/plans/INDEX-release.md`).
 - Issue #12 is still a design call.
 - The release track has open decisions in the table "Decisions for David" in `docs/plans/INDEX-release.md`. Two of them block work: the key in Docker (pull request two of F-23, install in one step), and the public repo for the question set (F-24, the public comparison).

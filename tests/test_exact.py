@@ -12,11 +12,11 @@ from pathlib import Path
 import pytest
 from mcp import Client
 
-from converse_map import MapError, exact, walk
+from converse_map import MapError, exact, server, walk
 from converse_map.server import build_server
 from conftest import FAKE_SECRET, OUTSIDE_MARKER, git
 from test_index import index_json, run_cli, status_json
-from test_search import lens
+from test_search import lens, small_repo
 from test_server import command_message, tool_message, tool_text
 
 needs_rg = pytest.mark.skipif(shutil.which("rg") is None, reason="ripgrep (rg) not installed")
@@ -770,7 +770,7 @@ async def test_the_tool_matches_the_command_with_no_index(capsys, sample_repo):
     async with Client(build_server(str(sample_repo))) as client:
         result = await client.call_tool("exact", {"text": "a.b*(c)"})
     assert result.is_error is False
-    text = tool_text(result)  # also checks there is no structured content
+    text = tool_text(result)  # also checks structured content is the same object
     command = json.loads(run_cli(capsys, "exact", "a.b*(c)", "--repo", str(sample_repo), "--json")[1])
     assert json.loads(text) == command and command["hits"] == [RATES_HIT]
     assert "\n" not in text
@@ -795,7 +795,9 @@ async def test_a_failed_lens_is_an_error_that_keeps_the_result(monkeypatch, tmp_
     async with Client(build_server(str(sample_repo))) as client:
         result = await client.call_tool("exact", {"text": "x"})
     assert result.is_error is True
-    assert json.loads(tool_text(result))["lenses"] == [{"name": "exact", "status": "failed", "reason": GLOB_ERROR.strip()}]
+    parsed = json.loads(tool_text(result))
+    assert parsed["lenses"] == [{"name": "exact", "status": "failed", "reason": GLOB_ERROR.strip()}]
+    assert parsed["message"] == "no lens answered" and parsed["next"] == server.NEXT_NO_LENS
 
 
 @pytest.mark.anyio
@@ -826,6 +828,19 @@ async def test_a_limit_outside_the_range_matches_the_command(capsys, sample_repo
         result = await client.call_tool("exact", {"text": "x", "limit": 0})
     assert result.is_error is True
     assert tool_message(result, "exact") == command_message(capsys, "exact", "x", "--repo", str(sample_repo), "--limit", "0")
+    assert json.loads(tool_text(result))["next"] == server.NEXT_EXACT_LIMIT
+
+
+@pytest.mark.anyio
+@needs_rg
+async def test_the_tool_searches_the_repo_a_call_names(sample_repo, tmp_path):
+    other = small_repo(tmp_path, {"lib/rates.rb": RATES})
+    async with Client(build_server(str(sample_repo))) as client:
+        result = await client.call_tool("exact", {"text": "a.b*(c)", "repo": str(other)})
+        empty = await client.call_tool("exact", {"text": ""})
+    assert result.is_error is False
+    assert json.loads(tool_text(result))["hits"] == [RATES_HIT]
+    assert json.loads(tool_text(empty))["next"] == server.NEXT_TEXT
 
 
 @pytest.mark.anyio
@@ -834,7 +849,7 @@ async def test_the_tool_list_states_what_exact_does(sample_repo):
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
     tool = tools["exact"]
     assert tool.output_schema is None
-    assert set(tool.input_schema["properties"]) == {"text", "limit"}
+    assert set(tool.input_schema["properties"]) == {"text", "limit", "repo"}
     assert tool.annotations.read_only_hint is True
     assert tool.annotations.destructive_hint is False
     assert tool.annotations.idempotent_hint is True

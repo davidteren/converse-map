@@ -1,7 +1,7 @@
 """The index run and the status report.
 
-Both return plain dictionaries. The commands print them, and the MCP tools in
-`server.py` return them as they are.
+Both return plain dictionaries. The commands print them. The MCP index tool
+passes a finished or stopped report through `present_report` before it returns it.
 """
 
 import contextlib
@@ -9,6 +9,7 @@ import json
 import os
 import shlex
 import sqlite3
+import stat
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -17,15 +18,18 @@ from pathlib import Path
 
 from converse_map import MapError, chunk, embed, exact, store, walk
 
-MISSING = (
-    "no index yet: a person builds the first index in a terminal with `conv-map index` "
-    "(it sends this repo's code to OpenRouter)"
-)
-UNFINISHED = (
-    "no index run has finished yet: a person finishes the build in a terminal with `conv-map index` "
-    "(it sends this repo's code to OpenRouter)"
-)
+MISSING = "no index yet: run `conv-map index` (it uploads the code to OpenRouter and costs money)"
 INDEXING = "an index run is in progress; wait for it to finish"
+PAID_INCOMPLETE = (
+    "an index run stopped before any run finished; a rebuild would delete chunks already paid for; "
+    "resume it instead: run `conv-map index`, or call the index tool without rebuild"
+)
+# Status adds this when there is no index. It is a size, not a bill: OpenRouter's price is not pinned here.
+ESTIMATE_NOTE = (
+    "files and bytes come from git's listing, before the deny list and the skip rules. "
+    "tokens and cost stay unknown until an index run, because conv-map does not guess a price. "
+    "Ask the person before you call the index tool to build. Its result reports tokens and cost in USD, or unknown when OpenRouter does not."
+)
 
 
 def incomplete(cause: str | None, log: Path | None) -> str:
@@ -73,14 +77,87 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def summary_cost(value: float | None) -> str:
+    """The cost figure in the CLI summary, in USD. "unknown" when the API omitted it, never zero."""
+    return "unknown" if value is None else f"${value:.6f}"
+
+
+def present_report(report: dict) -> dict:
+    """The index report an agent reads. The numbers match the CLI summary.
+
+    `tokens` and `cost_usd` keep their numbers when OpenRouter reported them, and are the string
+    "unknown" when it did not. `cost` is the summary's cost figure, such as "$0.000001".
+    """
+    shown = dict(report)
+    tokens, cost = report["tokens"], report["cost_usd"]
+    shown["tokens"] = "unknown" if tokens is None else tokens
+    shown["cost_usd"] = "unknown" if cost is None else cost
+    shown["cost"] = summary_cost(cost)
+    return shown
+
+
+def rough_size(repo: str) -> dict:
+    """How big a first build looks, from git's file list and each file's size. No file is read.
+
+    Cheap enough to put on `status` when the index is missing. It is not a price.
+    """
+    root = walk.repo_root(repo)
+    paths = walk.list_files(root)
+    total = 0
+    unreadable = 0
+    for path in paths:
+        parts = path.split("/")
+        # The same boundary as walk.read_file: a link, or a path that leaves the repo, is not sized.
+        if ".." in parts or "" in parts or path.startswith("/"):
+            unreadable += 1
+            continue
+        try:
+            info = (root / path).lstat()
+        except OSError:
+            unreadable += 1
+            continue
+        if not stat.S_ISREG(info.st_mode):
+            unreadable += 1
+            continue
+        total += info.st_size
+    return {
+        "files": len(paths),
+        "bytes": total,
+        "unreadable": unreadable,
+        "tokens": "unknown",
+        "cost": "unknown",
+        "note": ESTIMATE_NOTE,
+    }
+
+
+def unfinished_paid_run(root: Path) -> bool:
+    """True when a rebuild would delete chunks from a run that never finished.
+
+    Checked again under the run lock. A status read from before that lock can be stale.
+    """
+    try:
+        conn = store.open_readonly(root)
+    except store.NeedsRebuild:
+        return False  # the file cannot be used; a rebuild is allowed to delete it
+    if conn is None:
+        return False
+    try:
+        if store.get_meta(conn, "last_indexed_at"):
+            return False
+        if rebuild_reason(conn):
+            return False
+        return store.chunk_count(conn) > 0
+    finally:
+        conn.close()
+
+
 def run(
-    repo: str, rebuild: bool = False, progress: Callable[[str], None] | None = None, refresh_only: bool = False
+    repo: str, rebuild: bool = False, progress: Callable[[str], None] | None = None
 ) -> dict:
     """Walk the repo, chunk and embed new and changed files, and store them. Returns the report.
 
-    `refresh_only` refuses to start when no run has ever finished: no index, or a first build or a
-    rebuild that stopped early. It checks under the run lock, so an index deleted after an earlier
-    check still cannot start a paid first build.
+    A first build and a resume both start here. `rebuild` deletes the index after one small key
+    check, then builds it again.
 
     `progress` gets one line before the first embedding request and one after each request.
     """
@@ -95,6 +172,8 @@ def run(
         raise MapError(committed(name))
     # The key check, before `.conv-map/` exists, so a run with no usable key leaves nothing behind.
     client = embed.Client()
+    if rebuild and unfinished_paid_run(root):  # before the paid key check; the check under the lock stays as the race guard
+        raise MapError(PAID_INCOMPLETE)
     if rebuild:  # one tiny paid request, so a bad key, no credits, or no network deletes nothing
         progress("checking the key with one small request before the rebuild")
         try:
@@ -116,14 +195,12 @@ def run(
         try:
             # List again under the lock: a run that held it first may have indexed new files.
             paths = walk.list_files(root)
-            if refresh_only and not store.db_path(root).exists():
-                raise MapError(MISSING)
+            if rebuild and unfinished_paid_run(root):
+                raise MapError(PAID_INCOMPLETE)
             if rebuild:
                 store.delete_index(root)
             conn = store.connect(root)
             try:
-                if refresh_only and store.get_meta(conn, "last_indexed_at") is None:  # set when a run finishes
-                    raise MapError(UNFINISHED)
                 report = _Run(conn, root, client, logged, started).run(paths)
             finally:
                 conn.close()
@@ -265,7 +342,7 @@ class _Run:
     def partway(self, changed_count: int, detail: str) -> str:
         """What a run spent before an exit-2 stop, then the cause."""
         tokens = "unknown" if self.tokens is None else format(self.tokens, "g")
-        cost = "unknown" if self.cost is None else f"${self.cost:.6f}"
+        cost = summary_cost(self.cost)
         return (
             f"the run stopped partway, after {self.committed} of {changed_count} changed files, "
             f"with {self.embedded} chunks embedded, {tokens} tokens, and a cost of {cost}: {detail}"
