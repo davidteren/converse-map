@@ -1,0 +1,165 @@
+src/converse_map/embed.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-268
+docs/plans/INDEX-phase-1.md
+  s_94fbd16fe63aa6::t_9b9f985bec9ddb 97,137
+  s_94fbd16fe63aa6::t_da256be303a2ff 160-162
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 9,18,20-24,26,54,75-76,85-90,118,133,144,147,157,169-170,172-173,189,195,205,244
+tests/conftest.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 15,68-81
+  s_94fbd16fe63aa6::t_4262ed5ed30064 82-83
+evals/scenarios/s06-zeitwerk.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 51,64
+tests/test_chunk_ruby.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 7
+docs/plans/2026-09-28-005-feat-f-18-symbol-lookup-plan.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 16,18-19,28,52,61,70,85,108,119,143,145,147-148,152,162-164,170-171,179,257,267,269,281,312,327,348,350-351,358,384,387,395,398,401,412,420,435,437-438,446,449
+docs/plans/2026-11-10-003-feat-f-24-public-comparison-plan.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-988
+evals/scenarios/s07-authorization.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 47,60
+evals/scenarios/s01-association.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 47,49,60
+src/converse_map/__main__.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-5
+.github/workflows/test.yml
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 20-21,23
+docs/plans/2026-11-10-001-feat-f-23-install-in-one-step-plan.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-864
+src/converse_map/index.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-21,23-31,33-198,200-485
+  s_94fbd16fe63aa6::t_612df5ac666c67 22,32,199
+src/converse_map/__init__.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-17
+tests/test_exact.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-14,16-18,20-772,774-797,801-851,853-858
+  s_94fbd16fe63aa6::t_c31980b4c2fb01 15,19,773,798-800,852
+evals/results/README.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 7
+tests/test_walk.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 8,68,72-74,128,135,146,236,238,280,291,321,327,340,346-347,394,411,417,424,434,436,469,471-522
+docs/EPICS.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1,9,22,52,57,65,77,80,93,110,153,159,162,179,188,226-255,283-287
+tests/test_index_embed.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 15,17,23-24,29,106,145,157,159,176,185,206,215,230,268-269,276-277,308,328,333,347,441,444,449,778
+src/converse_map/search.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-225
+evals/scenarios/s09-rename-blast.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 51,62
+evals/README.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 7,21,23,36-38
+docs/plans/2026-09-28-001-feat-ep-03-local-index-plan.md
+  s_94fbd16fe63aa6::t_da256be303a2ff 212,488
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 16,29,33,40,46,60,62,64,68,77-80,116,122,126,134,145,148,154,213-214,239,259,271-277,307,310,312-314,321,323-325,334,345,347,354,359,378,405,434,437,439-442,449,453,457-458,462,465,467,469,480,483-485,489,491,502-503,515-516
+STATUS.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 3-5,13-14,16,34,40,51-52,54
+docs/PRD.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1,3,5-6,12,14,18,22,24,28,40,48,84-85,92,96,120,122,124,128,130,132,152,156,184,204,210,224,232,236,252,256,258,262-301,308,314,326,352-354,358-360
+evals/scenarios/s10-semantic-file.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 50,54,65
+evals/scenarios/s03-delegate.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 41,52
+tests/fixtures/serve_with_print.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 5-6
+src/converse_map/exact.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-250
+src/converse_map/store.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-557
+docs/plans/2026-09-28-002-feat-ep-04-search-plan.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 16,32,50,95,121-123,128,137,195,199,226,288-289,332,393,449,455-456,479,488,496-497,504,508,511,516-517,524,532,540-541,567,587,595,619,629
+  s_94fbd16fe63aa6::t_da256be303a2ff 547
+tests/test_index.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 10,44-49,127,157,171-172,182,189,195,204,208,226,236,243,267,277,279,287,292,301,324,337,344,352,362,364-365,401-402,422,429,447,454,471,499,507,509,511,534,551,556,568,571,579,584,595-596,598,602,607,609,646,665,670-672,674,679-680,682,687,694-698,700,710,722-723,729-730
+  s_94fbd16fe63aa6::t_78878da9cec8e3 233
+src/converse_map/chunk.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-472
+evals/scenarios/s04-dynamic-finder.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 48,59
+evals/rubric.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 68,94
+docs/CONTEXT.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 17,126
+tests/test_server.py
+  s_94fbd16fe63aa6::t_8a16235a56fc50 101,379,657-658
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 18-19,61-62,77,122,179,182-183,190,216,225,253,409,416,420,520,543,645,680
+  s_94fbd16fe63aa6::t_a24b900719e629 691,715,756
+docs/ROADMAP.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1,47-61,80,93
+docs/plans/2026-11-10-004-feat-f-25-project-site-plan.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-869
+evals/scenarios/s11-failure-stale.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 11,27,45,55-58,85,96
+src/converse_map/cli.py
+  s_94fbd16fe63aa6::t_c0f33f240fcaea 235
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-234,236-270
+.gitignore
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 8,12
+evals/matrix.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 5,14-16,23
+pyproject.toml
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 2,18
+src/converse_map/server.py
+  s_94fbd16fe63aa6::t_d862398ea02d50 22,39-40,93-94,174,195,198-199,208,220-223,226-227,236,280-281,285,290-291,308,332,340,344,349-355,358-366,421
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-21,23-38,41-92,95-173,175-194,196-197,200-207,209-219,224-225,228-235,237-279,282-284,286-289,292-307,309-331,333-339,341-343,345-348,356-357,367-420,422-445
+tests/test_cli.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 10,13,24,35,38,46,51,59,88
+evals/RUNBOOK.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 9-10,14-15,27,77,84,91,96,98
+docs/plans/INDEX-release.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-129
+src/converse_map/walk.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-394
+AGENTS.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 7,12-14,16,23,26,48,53
+  s_94fbd16fe63aa6::t_83fe1c47df2d60 54
+docs/plans/2026-09-28-006-feat-f-21-augment-comparison-plan.md
+  s_94fbd16fe63aa6::t_da256be303a2ff 110
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 16,19,28,34,36,48,51,55,62-63,65,68,73,76-77,81,105,108,112-113,117,129,133,144-146,153-156,160-161,163,169,184,186,188,215,254,256,265,267-268,270-271,280,284-286,289-290,296-298,314-316,319,331,344
+tests/test_search.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 10,87,108-109,116,203,254,256,261,404
+README.md
+  s_94fbd16fe63aa6::t_8b4f27327613a6 133,137-138,184,204
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1,3,5,7-9,15,23,29,36,38-39,42,44,46,48,50,55-56,66-77,93-130,143,149,157,163,166,172,180-183,186,195,198,203,206,208,218,231-232,238-239,241,243,254,269,279-280,283
+tests/test_chunk.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 5
+evals/scenarios/s02-scope-concern.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 53,64
+tests/test_embed.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 12,174,181
+evals/scenarios/s05-route-helper.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 41,54
+evals/scenarios/s12-callback.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 7,45,56
+scripts/openrouter_live_check.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 11,22
+docs/plans/2026-11-10-002-feat-f-26-setup-and-usage-skills-plan.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 1-740
+docs/plans/2026-09-28-003-feat-ep-05-mcp-server-plan.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 24,36,46,103-104,107,109-111,126-127,131,152,169,194,202,205,210-212,215,218,225,227-228,234,238,240,246,252,254,256,279
+tests/test_store.py
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 7-8,50-53,108,110,113-114,124,126,129,136,148,153,167,177,184,186,188,202,207-208,215-217,224-225,227,231-232,235,290,295,297,304,312
+evals/scenarios/s08-callers.md
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 49,60
+docs/plans/2026-09-28-004-feat-f-17-exact-search-plan.md
+  s_94fbd16fe63aa6::t_da256be303a2ff 213-214
+  s_94fbd16fe63aa6::t_edc64e2e1d01ce 16,28,38,53,55,86,88,93-95,110-111,136,156,163,169,173,176,180,183,186,191-192,196-197,202,205,232,242,271,278-280
+tests/fixtures/sample_repo/vendor/bundle/ruby/gem.rb
+  s_94fbd16fe63aa6::t_ae0c1f793c245f 1
+uv.lock
+  s_94fbd16fe63aa6::t_08f96cc4a172d3 135-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0b34b835e422fe1b30532c4a5409e6fe943df2b4",
+  "prompts": {},
+  "sessions": {
+    "s_94fbd16fe63aa6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4fc166c9-015a-4e0c-a4f1-c3e86990aa27",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
