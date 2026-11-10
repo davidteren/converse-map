@@ -2,7 +2,7 @@
 
 **What.** Converse Insights Map (Map for short, command `conv-map`) gives a coding agent one call for the context of a repo. The call should return the place in the code, who uses it, what else moves, and the requirement when one was provided. The first build answers by meaning, by exact text, and, when a language server is installed, by symbol. The full picture is [docs/CONTEXT.md](docs/CONTEXT.md).
 
-**Name.** Map is part of the Converse Insights family. It was called CodeGrasp until November 2026. The package is `converse-map`, the command and the MCP server are `conv-map`, and the index folder is `.conv-map/`. An index under the old `.codegrasp/` folder is not read. To keep it, rename the folder with `mv .codegrasp .conv-map` before you run any `conv-map` command. If `.conv-map/` already exists, it holds a newer index: keep it and skip the move, or move it aside first, because `mv` puts the old folder inside an existing one. If `conv-map status` then says the index needs a rebuild, run `conv-map index --rebuild`. If you installed or registered the old tool, run `uv tool uninstall codegrasp`, `claude mcp remove codegrasp`, and `grok mcp remove codegrasp`, then install and register `conv-map` as [Use from an agent](#use-from-an-agent) shows. Agents then see the tools as `mcp__conv-map__status`, `mcp__conv-map__search`, `mcp__conv-map__exact`, and `mcp__conv-map__index`.
+**Name.** Map is part of the Converse Insights family. It was called CodeGrasp until November 2026. The package is `converse-map`, the command and the MCP server are `conv-map`, and the index folder is `.conv-map/`. An index under the old `.codegrasp/` folder is not read. To keep it, rename the folder with `mv .codegrasp .conv-map` before you run any `conv-map` command. If `.conv-map/` already exists, it holds a newer index: keep it and skip the move, or move it aside first, because `mv` puts the old folder inside an existing one. If `conv-map status` then says the index needs a rebuild, run `conv-map index --rebuild`. If you installed or registered the old tool, run `uv tool uninstall codegrasp`, `claude mcp remove codegrasp`, `grok mcp remove codegrasp`, and `codex mcp remove codegrasp`, then install and register `conv-map` as [Use from an agent](#use-from-an-agent) shows. Agents then see the tools as `mcp__conv-map__status`, `mcp__conv-map__search`, `mcp__conv-map__exact`, and `mcp__conv-map__index`.
 
 **Why.** The miss is cheaper to catch in an early stage than on the pull request. The lifecycle may be Compound Engineering, spec-driven development, or another agentic lifecycle. Map is the piece that should replace Augment for "where is this handled," but only after the same questions show it is equal or better on hits, speed, and tokens. The skills of that lifecycle stay outside this repo.
 
@@ -149,6 +149,14 @@ Grok:
 grok mcp add conv-map conv-map -- serve
 ```
 
+Codex:
+
+```sh
+codex mcp add conv-map -- conv-map serve
+```
+
+That command registers the server only. It does not forward `OPENROUTER_API_KEY` and keeps the short default timeout. The Codex notes below fix both.
+
 Do not pass the key with `--env` or `-e`. The client would store it in plain text. Do not use project scope. Project scope writes a file into the repo.
 
 To make one repo the default, register it on its own. For Claude Code, run this inside the repo. Local scope lives in `~/.claude.json`, not in the repo. Passing `repo` on a tool call does not need this.
@@ -163,11 +171,35 @@ For Grok, add one user-scope entry for that repo. Grok keeps one entry per name.
 grok mcp add conv-map conv-map -- serve --repo "$PWD"
 ```
 
+For Codex, finish the entry by hand. Codex keeps MCP servers in `~/.codex/config.toml`, at user level, outside the repo. Do not add a `.codex/config.toml` in the repo.
+
+When Codex starts inside the repo, use the `codex mcp add` command above, with no `--repo`. When Codex starts outside the repo, register that repo on its own. Codex keeps one entry per name. A second repo needs its own name, or the command that passes no `--repo`, while Codex is inside that repo. Run the command before you edit the file. A later `codex mcp add` for the same name replaces the whole entry.
+
+```sh
+codex mcp add conv-map -- conv-map serve --repo "$PWD"
+```
+
+`codex mcp add` writes the command only. Codex starts the server with a few variables, such as `PATH` and `HOME`, and it does not copy the rest of the environment. Add the key's name on that server's entry, and set the tool timeout in the note below. You can write the whole entry and skip the command. When Codex starts inside the repo, `args` is `["serve"]`. Codex does not expand `~` in `command`. If `conv-map` is not on the `PATH` Codex forwards, use the full path.
+
+```toml
+[mcp_servers.conv-map]
+command = "conv-map"   # or the full path, for example ~/.local/bin/conv-map written out in full, if Codex's PATH lacks it
+args = ["serve", "--repo", "/path/to/repo"]   # inside the repo, use ["serve"]
+env_vars = ["OPENROUTER_API_KEY"]
+tool_timeout_sec = 6000
+```
+
+`env_vars` forwards `OPENROUTER_API_KEY` from the environment that launches Codex. The key stays in that environment. Do not pass the key with `codex mcp add --env`. Do not put the key in an `env = { ... }` table. Codex would store the value in plain text.
+
+In Codex, run `/mcp` to confirm the server connected.
+
 5. Ask the agent to call `status`. Check the served repo, the model name, and the `keyword`, `vector`, and `exact` entries before you rely on the connection. The `exact` tool needs ripgrep on the PATH of the process that starts the server, and its `status` entry names the ripgrep it found.
 
 A long index sends a progress notification for each step while it embeds, when the client included a progress token on the call. Those notifications are protocol messages on stdout. The MCP spec says a server sends them only when the client asked. Claude Code aborts a stdio tool that sends nothing for 30 minutes. That window is `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`, in milliseconds. Set it to `0` to turn the check off. `MCP_TOOL_TIMEOUT` is a separate limit. Its default is about 28 hours, so raising it does not change the idle window. A per-server `timeout`, in milliseconds, is a hard cap on one call. On Claude Code 2.1.203 or later, a value of at least 1000 also keeps the idle check from ending the call sooner than that cap. If the client did not send a progress token, this server stays quiet during the run, and a long run can still outlast the client's wait. The run keeps the lock until it finishes. Call `status`. State `indexing` means it is still going. If the run stopped, the next `index` resumes.
 
 Grok's `tool_timeout_sec` for that server defaults to 6000 seconds. Set it on the server entry in `~/.grok/config.toml`.
+
+The Codex docs set `tool_timeout_sec` for that server to 60 seconds by default. `codex mcp add` leaves the default. Set it to 6000 on the server entry in `~/.codex/config.toml`. A long index call needs the longer window.
 
 After you upgrade Map, or change the checkout you installed it from (a pull, a branch switch, or an edit under `src/converse_map/`), restart the client. Until then, every tool returns an error that asks for the restart, because the running server still holds the old code.
 

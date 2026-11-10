@@ -17,7 +17,9 @@ conv-map status
 
 `status` must name this repo and the model `voyageai/voyage-code-4`. If it names another repo, register again with `--repo` as below. The index build is not part of latency.
 
-5. Open the scenario. Run its pin. When a later command in that pin contains a `PIN_` token, substitute the value you wrote down. Do not run the token as text. If the command prints nothing, or the pin text says to skip, write a result file with `skip:` and stop that scenario. A skip is not a pass.
+5. Open the scenario. Run its pin. When a later command in that pin contains a `PIN_` token, substitute the value you wrote down. Do not run the token as text. If the command prints nothing and no error line, or the pin text says to skip, write a result file with `skip:` and stop that scenario. A skip is not a pass. If any pin, also a fallback pin, prints an error, stop the scenario as a tool failure. Do not fall through to the next pin.
+
+   A pin that needs a word boundary (`\b`) uses `git grep -P` (Perl-compatible regex, PCRE). Do not change it to `-E`. Apple Git (2.50.1 on macOS) has no `\b` in `-E`, so that pin prints nothing and the scenario skips with no error. Apple Git supports `-P`. If `-P` stops with "cannot use Perl-compatible regexes", that git has no PCRE. That is a tool failure, not a skip. Install a git with PCRE and run the pin again.
 6. From the pin, write the gold by reading the files. Reading and `git grep` are the scorer's tools. They are not a config. Write the gold into the first result file now, before Claude Code. Copy that same gold into the other six result files. Do not change gold after you see an answer.
 
 ## 2. Isolate the session
