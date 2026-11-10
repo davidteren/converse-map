@@ -435,7 +435,7 @@ flowchart TB
 | Live Solargraph (opt-in) | `CONV_MAP_LIVE_LSP=1 uv run pytest tests/test_lsp.py`, with `solargraph` on the PATH | Once before the pull request. The pull request notes the result, including whether the private method was found and the spec caller was left out |
 | Live Ruby LSP (optional) | The same command, with `ruby-lsp` also on the PATH | When `ruby-lsp` is installed. The pull request notes the result or the skip |
 | Miela check and start time (manual) | Install `solargraph` for Miela's Ruby 3.4.8 (`gem install solargraph` under that Ruby, then `rbenv rehash`). Confirm Miela's `Gemfile` has no `plugin` lines. Save `git status --porcelain --ignored` in Miela. Run `conv-map symbol` with a class name you know from Miela against the Miela checkout, and time it. Run `git status --porcelain --ignored` again | After the command unit and before the MCP unit. Expect the definition line and the same `git status --porcelain --ignored` output before and after. Record the start time in the pull request. If it is over 10 seconds, or over the MCP client's tool timeout, file a GitHub issue for keeping one server alive and name it in the pull request |
-| Review gate | `/ce-code-review`, then `/ie-review`, then `/cubic-loop` in local mode, per AGENTS.md | On the exact commit that becomes the pull request head |
+| Review gate | `/ce-code-review`, then `/fit-review`, then `/cubic-loop` in local mode, per AGENTS.md | On the exact commit that becomes the pull request head |
 
 ---
 

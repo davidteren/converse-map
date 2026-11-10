@@ -6,7 +6,7 @@
 
 **How.** Work the list from top to bottom. Each plan names its files, its tests, and its done-when checks. The shared decisions below apply to every plan. If a plan and this index disagree, fix one of them in the same commit.
 
-Ids here are the board ids only: F-1 to F-21 ([docs/PRD.md](../PRD.md)), EP-01 to EP-08 ([docs/EPICS.md](../EPICS.md)), and Phase 1 to Phase 3 ([docs/ROADMAP.md](../ROADMAP.md)). The plans add no other ids. A plan names its parts with a board id and a plain title.
+Ids here are the board ids only: F-1 to F-26 ([docs/PRD.md](../PRD.md)), EP-01 to EP-09 ([docs/EPICS.md](../EPICS.md)), and Phase 1 to Phase 3 ([docs/ROADMAP.md](../ROADMAP.md)). The plans add no other ids. A plan names its parts with a board id and a plain title.
 
 ---
 
@@ -15,15 +15,15 @@ Ids here are the board ids only: F-1 to F-21 ([docs/PRD.md](../PRD.md)), EP-01 t
 Gate for every plan, on the exact commit that becomes the pull request head:
 
 1. The local suite passes with no API key and no network: `uv run pytest`.
-2. The review gate in [AGENTS.md](../../AGENTS.md): `/ce-code-review`, then `/ie-review`, then `/cubic-loop` in local mode.
+2. The review gate in [AGENTS.md](../../AGENTS.md): `/ce-code-review`, then `/fit-review`, then `/cubic-loop` in local mode.
 
-- [ ] **F-21 question set.** Draft the Miela questions from merged Miela pull requests, in a session with no MCP servers connected. Commit them on the branch `eval/f21-questions` and open a pull request. David reviews and approves it, but merges it only with the run, so nobody who builds EP-03 to F-18 reads the answer key. No code. It can start now. Plan: [F-21 plan](2026-09-28-006-feat-f-21-augment-comparison-plan.md), first part.
+- [ ] **F-21 question set.** Draft the Miela questions from merged Miela pull requests, in a session with no MCP servers connected. Commit them on the branch `eval/f21-questions` and open a pull request. David reviews and approves it, but merges it only with the run, so nobody who builds EP-03 to F-18 reads the answer key. No code. It can start now. Put the set at `benchmark/augment/questions.toml`, with the header keys `repo` and `commit`, as the first unit of the F-24 plan says. The F-21 plan still names the old folder and the old keys. Plan: [F-21 plan](2026-09-28-006-feat-f-21-augment-comparison-plan.md), first part.
 - [x] **EP-03 The local index (F-6, F-7, F-8).** Owns the Python package, the test run, CI, the walk and its deny list, the chunkers, the SQLite store, the index run, and the `index` and `status` commands. Plan: [EP-03 plan](2026-09-28-001-feat-ep-03-local-index-plan.md). Merged in pull request #15. Review: [deep review](../reviews/deep-review-ep-03-2026-09-28.md) and [test audit](../reviews/test-audit-ep-03-2026-09-28.md).
 - [x] **EP-04 Search (F-9, F-10).** Owns embeddings through OpenRouter, the vectors, keyword search, the merged result, the `search` command, and the refusal to mix models. Needs EP-03. Plan: [EP-04 plan](2026-09-28-002-feat-ep-04-search-plan.md). Merged in pull request #16. Review: [deep review](../reviews/deep-review-ep-04-2026-09-29.md) and [test audit](../reviews/test-audit-ep-04-2026-09-29.md).
 - [x] **EP-05 The agent connection (F-11).** Owns the stdio MCP server with the index, search, and status tools, and the install lines for Claude and Grok. Needs EP-04. Plan: [EP-05 plan](2026-09-28-003-feat-ep-05-mcp-server-plan.md). Merged in pull request #24.
-- [ ] **F-17 Exact search (EP-07).** Owns the ripgrep lens as a command and as a tool on the same server, and adds ripgrep to CI. Built on the branch `feat/f-17-exact-search`, in pull request #26, which is open and not merged yet. Needs EP-05. Plan: [F-17 plan](2026-09-28-004-feat-f-17-exact-search-plan.md).
+- [x] **F-17 Exact search (EP-07).** Owns the ripgrep lens as a command and as a tool on the same server, and adds ripgrep to CI. Merged in pull request #26. Needs EP-05. Plan: [F-17 plan](2026-09-28-004-feat-f-17-exact-search-plan.md).
 - [ ] **F-18 Symbol lookup (EP-07).** Owns the language server lens as a command and as a tool, and the AGENTS.md and PRD change that allows a named server's own folder. Needs F-17, because both change the same command and server files. Plan: [F-18 plan](2026-09-28-005-feat-f-18-symbol-lookup-plan.md).
-- [ ] **F-21 run and record.** Ask Augment and Map the same questions over MCP, and commit the question set, the results, and the verdict against the Augment bar. Needs F-18 merged and the approved question set. Plan: [F-21 plan](2026-09-28-006-feat-f-21-augment-comparison-plan.md), second part.
+- [ ] **F-21 run and record.** Ask Augment and Map the same questions over MCP, and commit the question set, the results, and the verdict against the Augment bar. Needs F-18 merged, the approved question set, and the work item "F-24 table, harness, and page" in [the release index](INDEX-release.md). David decided on 2026-11-10 that this run uses the harness of F-24 (the public comparison). Do not build the harness that the F-21 plan describes: the first unit of the F-24 plan amends that plan. Plan: [F-21 plan](2026-09-28-006-feat-f-21-augment-comparison-plan.md), second part.
 
 **Phase 1 is done when** the exit line in docs/ROADMAP.md holds: from MCP, a plain question returns a file and a line range; an exact string search works; with a language server installed, you can ask where a symbol is defined; a one-line edit does not re-embed the rest of the repo; and the F-21 record is committed. Augment stays in use until that record meets the bar in docs/PRD.md.
 
@@ -191,7 +191,7 @@ Every command prints plain text by default, with no color and no layout that dep
 ### Docs and writing
 
 - Docs change in the same commit as the code that changes them.
-- The README sections, in order: What and why; Status; Install; First index; Search; Exact search; Symbol lookup; Use from an agent; Commands and exit codes; What Map never reads and what the index skips; What leaves the machine; Docs; Roadmap. Each plan adds its section in that place.
+- The README sections, in order: What and why; Status; Install; First index; Search; Exact search; Symbol lookup; Use from an agent; Commands and exit codes; What Map never reads and what the index skips; What leaves the machine; Docs; Roadmap. Each plan adds its section in that place. The release track adds four sections: Quickstart, Run in Docker, How Map compares, and Releases. Shared decision 12 in docs/plans/INDEX-release.md names the place and the owner of each.
 - Plans and docs use plain English, short sentences, and no em-dashes. An id always comes with a plain name.
 - STATUS.md gets the three-line handoff at the end of each session that changes the plan or the code.
 

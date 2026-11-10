@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** Map gives a coding agent one call to find the right place in a repo.
-**What we finished:** Exact search with ripgrep works as a command and as a tool on the same server, in pull request #26 (F-17, EP-07).
-**What you do next:** Review pull request #26, then merge it (F-17, EP-07).
+**What we finished:** Four checked plans for the release track, and the repo is now named `converse-map` (F-23 to F-26, EP-09).
+**What you do next:** Start pull request one of the install plan, after you read open pull requests #47 and #48 (F-23).
 
 ## Board
 
@@ -10,9 +10,10 @@ Use only these ids. They live in `docs/PRD.md`, `docs/EPICS.md`, and `docs/ROADM
 
 | Id | Meaning |
 |---|---|
-| F-1 to F-22 | Features in the product requirements. F-21 is the Augment comparison. F-22 is code and docs side by side. |
-| EP-01 to EP-08 | Epics |
+| F-1 to F-26 | Features in the product requirements. F-21 is the Augment comparison. F-22 is code and docs side by side. F-23 to F-26 are the release track: install in one step, the public comparison, the project site, and setup and usage skills. |
+| EP-01 to EP-09 | Epics. EP-09 is release and adoption. |
 | Phase 1, Phase 2, Phase 3 | Build order in the roadmap |
+| Release track | F-23 to F-26, beside the phases. Its worklist is `docs/plans/INDEX-release.md`. |
 
 The Phase 1 plans use these ids. Their worklist, in build order, is `docs/plans/INDEX-phase-1.md`.
 
@@ -44,3 +45,4 @@ This replaces the log file and its link rule in the 2026-09-30 decision on issue
 - EP-05 The agent connection (merged in pull request #24): the plan asks for a recorded Claude Code and Grok client check in the README. Nobody has run it or recorded it yet.
 - EP-05 The agent connection (merged in pull request #24) also refuses a first build that stopped early, and a server asks for a restart after an upgrade (issue #13). Say if either should change.
 - Issue #12 is still a design call.
+- The release track has open decisions in the table "Decisions for David" in `docs/plans/INDEX-release.md`. Two of them block work: the key in Docker (pull request two of F-23, install in one step), and the public repo for the question set (F-24, the public comparison).

@@ -9,17 +9,18 @@ Map is the context layer for a repo: meaning search, exact search, and symbol lo
 | Doc | Use it for |
 |---|---|
 | `docs/CONTEXT.md` | The one context call. Destination only. Not a phase and not a feature id |
-| `docs/PRD.md` | Features F-1 to F-22, the Augment bar, and the hard constraints |
-| `docs/EPICS.md` | EP-01 to EP-08 |
-| `docs/ROADMAP.md` | Phase 1, then Phase 2, then Phase 3 |
+| `docs/PRD.md` | Features F-1 to F-26, the Augment bar, and the hard constraints |
+| `docs/EPICS.md` | EP-01 to EP-09 |
+| `docs/ROADMAP.md` | Phase 1, then Phase 2, then Phase 3, and the release track beside them |
 | `docs/plans/INDEX-phase-1.md` | The Phase 1 worklist: six plans in build order, and the shared decisions they follow |
+| `docs/plans/INDEX-release.md` | The release track worklist: four plans (F-23 to F-26), and the shared decisions they follow |
 | `STATUS.md` | The three-line handoff |
 
 Ids in chat must be these ids. Do not invent another scheme.
 
 ## Hard rules
 
-1. **Do not build past the current phase.** Phase 1 is the index, exact search, and MCP. Do not start the check runner, the shared server, or skill-file edits in that phase.
+1. **Do not build past the current phase.** Phase 1 is the index, exact search, and MCP. Do not start the check runner, the shared server, or skill-file edits in that phase. The release track (F-23 to F-26 in `docs/ROADMAP.md`) is the one exception: it runs beside the phases and adds no lens.
 2. **Do not revive the 2025 code.** No Torch, FAISS, or the Qodo model. The archive branch is history, not a base.
 3. **Do not copy Mutineer.** Run the gem. Link the repo. Never vendor it.
 4. **Do not write into a target repo's source.** Allowed writes there are `.conv-map/` and a config file only when the task asked for one.
@@ -44,7 +45,7 @@ Ids in chat must be these ids. Do not invent another scheme.
 Before `gh pr create`, on the exact commit that will be the pull request head:
 
 1. `/ce-code-review`
-2. `/ie-review`
+2. `/fit-review`
 3. `/cubic-loop` in local mode
 
 Fix findings between steps. A later commit voids the gate. Run it again.
