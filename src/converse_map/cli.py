@@ -1,4 +1,4 @@
-"""The `codegrasp` command."""
+"""The `conv-map` command."""
 
 import argparse
 import json
@@ -6,7 +6,7 @@ import sqlite3
 import sys
 from importlib.metadata import version
 
-from codegrasp import CodegraspError, index, search, walk
+from converse_map import MapError, exact, index, search, walk
 
 
 def _print_json(data: dict) -> None:
@@ -61,7 +61,7 @@ def format_status(report: dict) -> str:
         ]
     for lens in report["lenses"]:
         if lens["available"]:
-            state = "available"
+            state = f"available, {lens['command']}" if lens.get("command") else "available"
         elif lens["reason"] == report["reason"]:
             state = "unavailable"  # the reason line above says why
         else:
@@ -73,7 +73,7 @@ def format_status(report: dict) -> str:
 def cmd_index(args: argparse.Namespace) -> int:
     try:
         report = index.run(args.repo, rebuild=args.rebuild, progress=lambda line: print(line, file=sys.stderr))
-    except CodegraspError as error:
+    except MapError as error:
         if args.json and error.report is not None:
             _print_json(error.report)
         raise
@@ -99,20 +99,28 @@ def format_result(result: dict) -> str:
         lines.append(f"{hit['path']}:{start}" if start == end else f"{hit['path']}:{start}-{end}")
         lines += [f"  {line}" if line else "" for line in hit["snippet"].split("\n")]
         if hit["truncated"]:
-            lines.append(f"(snippet cut; the hit covers lines {start} to {end})")
+            covers = f"is line {start}" if start == end else f"covers lines {start} to {end}"
+            lines.append(f"(snippet cut; the hit {covers})")
     if not result["hits"]:
         lines.append("no hits")
     return "\n".join(lines)
 
 
-def cmd_search(args: argparse.Namespace) -> int:
-    result = search.search(args.repo, " ".join(args.question), args.limit)
+def _print_result(args: argparse.Namespace, result: dict) -> int:
+    """Print a lens result. Exit 1 when no lens answered, so a failed search never reads as an empty one."""
     if args.json:
         _print_json(result)
     else:
         print(format_result(result))
-    # Exit 1 when no lens answered, so a failed search never reads as an empty one.
     return 0 if any(lens["status"] == "answered" for lens in result["lenses"]) else 1
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    return _print_result(args, search.search(args.repo, " ".join(args.question), args.limit))
+
+
+def cmd_exact(args: argparse.Namespace) -> int:
+    return _print_result(args, exact.search(args.repo, args.text, args.limit))
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -129,15 +137,15 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
     Each tool can name another repo. The startup folder is only the default.
     """
-    from codegrasp import server  # the MCP SDK loads only for serve
+    from converse_map import server  # the MCP SDK loads only for serve
 
     if args.repo is not None:
         repo = str(walk.repo_root(args.repo))
     else:
         try:
             repo = str(walk.repo_root("."))
-        except (CodegraspError, OSError) as error:  # OSError: for example, the current folder was deleted
-            message = error.message if isinstance(error, CodegraspError) else str(error)
+        except (MapError, OSError) as error:  # OSError: for example, the current folder was deleted
+            message = error.message if isinstance(error, MapError) else str(error)
             problem = server.outside(message) if isinstance(error, walk.NotARepo) else message
             server.run_stdio(server.build_server(None, problem), f"{message}; the tools will return an error")
             return 0
@@ -147,10 +155,10 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="codegrasp",
+        prog="conv-map",
         description="Find the right place in a repo: an index of the code and docs in one checkout.",
     )
-    parser.add_argument("--version", action="version", version=f"%(prog)s {version('codegrasp')}")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {version('converse-map')}")
     commands = parser.add_subparsers(dest="command", metavar="COMMAND")
 
     repo = argparse.ArgumentParser(add_help=False)
@@ -200,11 +208,31 @@ def build_parser() -> argparse.ArgumentParser:
     )
     search_cmd.set_defaults(handler=cmd_search)
 
+    exact_cmd = commands.add_parser(
+        "exact",
+        parents=[repo],
+        help="find a literal string with ripgrep; needs no index and no key",
+        description="Find the lines that hold a literal, case-sensitive string, with ripgrep. "
+        "It searches the repo, hidden files too, and never the files on the deny list, "
+        "the .git folder, gitignored files, symlinks, or files that ripgrep finds to be binary. "
+        "It needs no index and no OPENROUTER_API_KEY, "
+        "and it writes nothing.",
+        epilog="Exits 0 when ripgrep ran, even with no hits, 1 when ripgrep failed or timed out, "
+        "and 2 for bad use or bad setup, such as no ripgrep on the PATH.",
+    )
+    exact_cmd.add_argument(
+        "text", help="the exact string, on one line; quote it, and put -- before it when it starts with -"
+    )
+    exact_cmd.add_argument(
+        "--limit", type=int, default=exact.LIMIT, help=f"the most hits to return, 1 to {exact.MAX_LIMIT} (default {exact.LIMIT})"
+    )
+    exact_cmd.set_defaults(handler=cmd_exact)
+
     serve_cmd = commands.add_parser(
         "serve",
         help="run the local MCP server",
         description="Run a local MCP server over standard input and output. "
-        "Its index, search, and status tools each take an optional repo folder. "
+        "Its index, search, exact, and status tools each take an optional repo folder. "
         "With no repo argument, a tool uses the repo resolved at startup. "
         "With --repo, a bad folder exits 2. Without --repo, the server still starts. "
         "A folder that is not a git repo makes a tool that omits repo name that folder. "
@@ -233,10 +261,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         return args.handler(args)
-    except CodegraspError as error:
-        print(f"codegrasp: {error.message}", file=sys.stderr)
+    except MapError as error:
+        print(f"conv-map: {error.message}", file=sys.stderr)
         return error.exit_code
     except (OSError, sqlite3.Error) as error:
         # Bad setup, such as a read-only checkout: nothing ran.
-        print(f"codegrasp: {error}", file=sys.stderr)
+        print(f"conv-map: {error}", file=sys.stderr)
         return 2

@@ -19,9 +19,10 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 
-from codegrasp import CodegraspError, chunk, embed, store, walk
-from codegrasp import index as index_core
-from codegrasp import search as search_core
+from converse_map import MapError, chunk, embed, store, walk
+from converse_map import exact as exact_core
+from converse_map import index as index_core
+from converse_map import search as search_core
 
 _READ_ONLY = ToolAnnotations(
     read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
@@ -35,7 +36,8 @@ _INDEX = ToolAnnotations(
     read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True
 )
 
-RESTART = "CodeGrasp changed on disk after this server started; restart the client to load the new version"
+
+RESTART = "conv-map changed on disk after this server started; restart the client to load the new version"
 CONFIRM = "rebuild"
 
 NEXT_RESTART = "Restart the client, then call the tool again."
@@ -88,6 +90,8 @@ NEXT_RESUME_NOT_REBUILD = (
 NEXT_RESUME = "Call index again for this repo. It resumes. Read report for the tokens and cost of this attempt."
 NEXT_SEARCH_INDEX = "Call index for this repo, then call search again."
 NEXT_LIMIT = f"Call search again with limit set from 1 to {search_core.MAX_LIMIT}."
+NEXT_EXACT_LIMIT = f"Call exact again with limit set from 1 to {exact_core.MAX_LIMIT}."
+NEXT_TEXT = 'Call exact again with one line of literal text, such as "def total".'
 NEXT_QUESTION = 'Call search again with a question, such as "where are invoices totalled".'
 NEXT_NO_LENS = "Read each lens reason and follow it. Do not repeat the same question unchanged."
 NEXT_SETUP = "Read the message and do what it says, then call the tool again."
@@ -109,7 +113,7 @@ _SOURCE = Path(__file__).parent
 
 
 def _code() -> str:
-    """A digest of what a new server would load: the CodeGrasp source and the installed parser.
+    """A digest of what a new server would load: the conv-map source and the installed parser.
 
     A file or a package that an upgrade has not put back yet changes the digest too.
     """
@@ -167,7 +171,7 @@ def _failure(message: str, nxt: str, report: dict | None = None) -> CallToolResu
     return _result(payload, is_error=True)
 
 
-def _classify(error: CodegraspError, tool: str) -> str:
+def _classify(error: MapError, tool: str) -> str:
     """The next call for a core error. The message stays the core's, word for word."""
     message = error.message
     if embed.NO_KEY in message:
@@ -188,9 +192,11 @@ def _classify(error: CodegraspError, tool: str) -> str:
     if message == index_core.MISSING:
         return NEXT_SEARCH_INDEX if tool == "search" else NEXT_SETUP
     if message.startswith("--limit must be"):
-        return NEXT_LIMIT
+        return NEXT_EXACT_LIMIT if tool == "exact" else NEXT_LIMIT
     if message.startswith("the question is empty"):
         return NEXT_QUESTION
+    if tool == "exact" and message.startswith("the text "):
+        return NEXT_TEXT
     if isinstance(error, walk.NotARepo) or "home folder" in message or message.startswith("not a folder"):
         return NEXT_PASS_REPO
     if message.startswith("no such folder") or message.startswith("git cannot use"):
@@ -199,7 +205,7 @@ def _classify(error: CodegraspError, tool: str) -> str:
         return NEXT_RESUME_NOT_REBUILD
     if "git rm" in message:
         return NEXT_UNTRACK
-    if isinstance(error, store.NeedsRebuild) or "codegrasp index --rebuild" in message:
+    if isinstance(error, store.NeedsRebuild) or "conv-map index --rebuild" in message:
         if tool == "search":
             return NEXT_REBUILD_THEN_SEARCH
         if error.report is not None:
@@ -208,6 +214,13 @@ def _classify(error: CodegraspError, tool: str) -> str:
     if error.exit_code == 1 or "again to resume" in message:
         return NEXT_RESUME
     return NEXT_SETUP
+
+
+def _lens_result(result: dict) -> CallToolResult:
+    """A lens result. When no lens answered, it is an error that still holds each lens reason, plus next."""
+    if any(lens["status"] == "answered" for lens in result["lenses"]):
+        return _result(result)
+    return _result({**result, "message": "no lens answered", "next": NEXT_NO_LENS}, is_error=True)
 
 
 def _call(fn, tool: str):
@@ -219,7 +232,7 @@ def _call(fn, tool: str):
         return fn()
     except _ToolFailure:
         raise
-    except CodegraspError as error:
+    except MapError as error:
         raise _ToolFailure(error.message, _classify(error, tool), error.report) from None
     except (OSError, sqlite3.Error) as error:
         raise _ToolFailure(str(error), NEXT_SETUP) from None
@@ -251,7 +264,7 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
     loaded = _code()
 
     def resolve(repo_arg: str | None) -> str:
-        # A newer CodeGrasp may chunk, deny, or embed in another way, and the index it built
+        # A newer conv-map may chunk, deny, or embed in another way, and the index it built
         # would look like one that needs a rebuild. Only a restart loads the new code (issue #13).
         if _code() != loaded:
             raise _ToolFailure(RESTART, NEXT_RESTART)
@@ -264,17 +277,18 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
 
     if repo:
         instructions = (
-            f"CodeGrasp for the git repo at {repo}. "
-            "Pass repo on index, search, or status to use a different git repo on this machine."
+            f"conv-map for the git repo at {repo}. "
+            "Pass repo on index, search, exact, or status to use a different git repo on this machine."
         )
     else:
         instructions = problem or "no repo"
-    server = MCPServer("codegrasp", instructions=instructions)
+    server = MCPServer("conv-map", instructions=instructions)
 
     @server.tool(
         description="Report the index state for one git repo, including the embedding model and the time of the last index. "
         "Pass repo to choose the repo. Omit it to use the repo this server was started for. "
-        "The repo field names the repo this call used. "
+        "The repo field names the repo this call used, and the lenses list says whether keyword, vector, "
+        "and exact search can be asked. "
         "When state is missing, estimate gives the file count and the byte size from git's listing. "
         "That estimate is not a price: tokens and cost stay unknown until index runs. "
         "It never changes the index and calls no network. "
@@ -291,7 +305,7 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
             try:
                 report = dict(report)
                 report["estimate"] = index_core.rough_size(root)
-            except (CodegraspError, OSError):
+            except (MapError, OSError):
                 pass
         return _result(report)
 
@@ -302,6 +316,7 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
         "The vector lens sends the question, and only the question, to OpenRouter, and needs OPENROUTER_API_KEY. "
         "Without the key, or when the vector length does not match the index, keyword hits still come back. "
         "When no lens answers, the result is an error that still holds each lens reason, plus next. "
+        "Without an index, the exact tool still finds a literal string. "
         f"The limit defaults to {search_core.LIMIT} and allows 1 to {search_core.MAX_LIMIT}. "
         "Prefer one focused question that names the behavior you need. "
         "If the first hits miss, ask at most one tighter follow-up, then fall back to grep or reading files. "
@@ -314,13 +329,30 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
             result = _call(lambda: search_core.search(root, question, limit), "search")
         except _ToolFailure as error:
             return _failure(error.message, error.nxt, error.report)
-        answered = any(lens["status"] == "answered" for lens in result["lenses"])
-        if answered:
-            return _result(result)
-        shown = dict(result)
-        shown["message"] = "no lens answered"
-        shown["next"] = NEXT_NO_LENS
-        return _result(shown, is_error=True)
+        return _lens_result(result)
+
+    @server.tool(
+        description="Find the lines that hold a literal, case-sensitive string, with ripgrep. "
+        "The text is one line; a line break is an error. "
+        "Each hit has a path, a line, and the matched line as its snippet. Hits come in path and line order, "
+        "cut at the limit, not ranked. "
+        "It needs no index and no key, and it writes nothing. Hidden files are searched. "
+        "Pass repo to choose the repo. Omit it to use the repo this server was started for. "
+        "It never searches the files on the deny list (secret-shaped files such as .env*, *.key and database.yml, "
+        "dependency and build folders, and tool folders), the .git folder, gitignored files, symlinks, "
+        "or files that ripgrep finds to be binary. "
+        "When ripgrep fails or times out, the result is an error that still holds the lens reason, plus next. "
+        "Without ripgrep on the PATH, the tool returns an error. "
+        f"The limit defaults to {exact_core.LIMIT} and allows 1 to {exact_core.MAX_LIMIT}.",
+        annotations=_READ_ONLY,
+    )
+    def exact(text: str, limit: int = exact_core.LIMIT, repo: _REPO = None) -> CallToolResult:
+        try:
+            root = _call(lambda: resolve(repo), "exact")
+            result = _call(lambda: exact_core.search(root, text, limit), "exact")
+        except _ToolFailure as error:
+            return _failure(error.message, error.nxt, error.report)
+        return _lens_result(result)
 
     @server.tool(
         description="Build or refresh the index for one git repo. "
@@ -386,7 +418,7 @@ def build_server(repo: str | None, problem: str | None = None) -> MCPServer:
             if report["state"] == "missing":
                 try:
                     size = index_core.rough_size(root)
-                except (CodegraspError, OSError):
+                except (MapError, OSError):
                     size = None
                 if size is not None:
                     on_line(

@@ -48,7 +48,7 @@ File and line match the gold. The default-or-custom claim matches the gold kind.
 
 ## Hypothesis
 
-On a `default` pin, any source that can find a class by name should tie. CodeGrasp keyword search can return that chunk. That is name search, not a Zeitwerk check. The kind claim is the metaprogramming score.
+On a `default` pin, any source that can find a class by name should tie. Map keyword search can return that chunk. That is name search, not a Zeitwerk check. The kind claim is the metaprogramming score.
 
 On a `custom` pin, RubyMine should win. A language server and a chunk index often open the file only after something else has named it, and they do not read the inflector. F-18 does not add Zeitwerk. It is not built yet anyway.
 
@@ -61,7 +61,7 @@ Copy into `evals/results/YYYY-MM-DD-s06-zeitwerk-<config>.md`. Fill the gold fir
 - model:
 - ruby-lsp path: plugin | serena | n/a
 - RubyMine version:
-- CodeGrasp index state:
+- Map index state:
 - connected servers:
 - tools actually called:
 - answer quality notes:

@@ -13,7 +13,7 @@ execution: code
 
 ## Goal Capsule
 
-- **Objective.** `codegrasp index` embeds each changed chunk through OpenRouter and records the model. `codegrasp search QUESTION` returns paths, line ranges, and snippets from a keyword lens and a vector lens, merged into one list. The default test suite passes with no API key and no network.
+- **Objective.** `conv-map index` embeds each changed chunk through OpenRouter and records the model. `conv-map search QUESTION` returns paths, line ranges, and snippets from a keyword lens and a vector lens, merged into one list. The default test suite passes with no API key and no network.
 - **Authority.** AGENTS.md first, then docs/PRD.md and docs/EPICS.md, then the shared decisions in docs/plans/INDEX-phase-1.md, then this plan.
 - **Execution profile.** One branch from `main` after EP-03 (the local index) has merged, and one pull request. The units land in order, one commit each. Each commit carries its own tests and its own doc changes. The live check runs first, by hand, with a real key.
 - **Stop conditions.** Stop and ask David when any of these happens:
@@ -29,7 +29,7 @@ execution: code
 
 ### Summary
 
-This plan adds meaning search to CodeGrasp. `codegrasp index` embeds every changed chunk through OpenRouter with `voyageai/voyage-code-4`, and stores each vector on its chunk row, next to a keyword table, in the same SQLite file. `codegrasp search` answers a plain question with file paths, line ranges, and snippets, merged from both lenses.
+This plan adds meaning search to Map. `conv-map index` embeds every changed chunk through OpenRouter with `voyageai/voyage-code-4`, and stores each vector on its chunk row, next to a keyword table, in the same SQLite file. `conv-map search` answers a plain question with file paths, line ranges, and snippets, merged from both lenses.
 
 ### Problem Frame
 
@@ -47,7 +47,7 @@ This epic also brings the first paid API and the first secret into the code. A m
 
 **Index flow (F-9, EP-04)**
 
-- With no key, `index` exits 2 and leaves no index and no `.codegrasp/` folder (F-9 acceptance; EP-04 story "If the API key is missing, exit 2 and do not leave a half-written index"; EP-04 done-when "a missing key does not create the index").
+- With no key, `index` exits 2 and leaves no index and no `.conv-map/` folder (F-9 acceptance; EP-04 story "If the API key is missing, exit 2 and do not leave a half-written index"; EP-04 done-when "a missing key does not create the index").
 - A second run embeds only the chunks of files whose hash changed (F-8 acceptance, SQLite index; the Phase 1 exit line "A one-line edit does not re-embed the rest of the repo").
 
 **Model record (F-9; PRD constraint 4; AGENTS.md hard rule 6, one embedding model per index)**
@@ -92,7 +92,7 @@ Vendor quality claims for the model are not the pass rule. F-21 (the Augment com
 
 One is deferred. It does not block the start of the work.
 
-1. **Data collection.** If OpenRouter cannot route this model with no data collection, may CodeGrasp still send Miela's code? David decides (the INDEX lists this as the one open decision). Until then, CodeGrasp sends the no-collection field only when the live check shows it works, and the implementer stops before any Miela code is sent without it. The README states what leaves the machine.
+1. **Data collection.** If OpenRouter cannot route this model with no data collection, may Map still send Miela's code? David decides (the INDEX lists this as the one open decision). Until then, Map sends the no-collection field only when the live check shows it works, and the implementer stops before any Miela code is sent without it. The README states what leaves the machine.
 
 Settled in the INDEX on 2026-09-28: `skipped` appears only inside a multi-lens result. So a failed keyword lens with no key gives `failed` plus `skipped`, with no lens answered, and exit 1. This plan prints that result as it is.
 
@@ -118,14 +118,14 @@ Settled in the INDEX on 2026-09-28: `skipped` appears only inside a multi-lens r
 - **Standard-library HTTP.** The client uses `urllib`. The AGENTS.md dependency rule holds, because one JSON POST needs no HTTP library.
 - **Always add Voyage's documented prefix; never send `input_type`.** Voyage documents `input_type` as a fixed text prefix: "Represent the query for retrieving supporting documents: " for a question, and "Represent the document for retrieval: " for a chunk. The client prepends that text itself and never sends the flag. The vectors are the documented ones whether or not OpenRouter forwards the flag, and there is no stored mode to mismatch. The live check records, as a fact, how the hand-added prefix compares with the flag.
 - **No-collection routing when it works.** The live check sends one request with `provider: {"data_collection": "deny"}`. If it succeeds, every request carries that field, so OpenRouter only routes to providers that do not keep inputs. If it fails, the field stays off, and the implementer stops before any Miela code is sent (Open Questions).
-- **No `--model` flag.** The PRD pins one model. A flag would invite an index built one way and searched another. Changing the model is a code change plus `codegrasp index --rebuild`, as the docs/ROADMAP.md "Revisit when" table says.
-- **The model identity is the model id and the vector length.** A difference found on open exits 2 with a rebuild message that states the size of the job: "run `codegrasp index --rebuild` (re-embeds about N chunks; costs cents)". N comes from the index when it can be read. A difference found in a vector returned to `index` also exits 2, and the message says the run stopped partway and what it spent. A difference found in a vector returned to `search` fails only the vector lens, and the keyword hits stay. There are no migrations. Schema version 2 replaces EP-03's version 1 by rebuild. The version stays where EP-03 keeps it, in SQLite's `PRAGMA user_version`.
-- **The key check comes before any write.** `index` checks `OPENROUTER_API_KEY` after the repo check and before it creates `.codegrasp/`, so it also runs before `--rebuild` deletes an old index. A rebuild that cannot start never destroys a working index.
+- **No `--model` flag.** The PRD pins one model. A flag would invite an index built one way and searched another. Changing the model is a code change plus `conv-map index --rebuild`, as the docs/ROADMAP.md "Revisit when" table says.
+- **The model identity is the model id and the vector length.** A difference found on open exits 2 with a rebuild message that states the size of the job: "run `conv-map index --rebuild` (re-embeds about N chunks; costs cents)". N comes from the index when it can be read. A difference found in a vector returned to `index` also exits 2, and the message says the run stopped partway and what it spent. A difference found in a vector returned to `search` fails only the vector lens, and the keyword hits stay. There are no migrations. Schema version 2 replaces EP-03's version 1 by rebuild. The version stays where EP-03 keeps it, in SQLite's `PRAGMA user_version`.
+- **The key check comes before any write.** `index` checks `OPENROUTER_API_KEY` after the repo check and before it creates `.conv-map/`, so it also runs before `--rebuild` deletes an old index. A rebuild that cannot start never destroys a working index.
 - **One test seam.** The embed module makes its one HTTP call through `urlopen`, and tests replace that call with a fake OpenRouter transport. There is no embedder parameter in the product code. The core builds the real client from `OPENROUTER_API_KEY` when it needs it. The fake transport is needed anyway to test the client's parsing and retries, so a second seam would have no caller.
 - **A vector lives on its chunk row.** `chunks` gains a `vector` column that is NOT NULL. A chunk and its vector are written in one insert, so a chunk without a vector cannot exist, and the plan needs no coverage count. Whether the last run finished comes from EP-03's `run_state`.
 - **Files commit whole.** Chunks, vectors, keyword rows, and the file hash for one file commit in one transaction. Requests still batch across files: the index packs up to 64 chunk texts from several files into one request. A file commits only after the request that carries its last chunk succeeds. If a request fails, every file whose chunks are not all embedded keeps its old rows, and files that finished in earlier requests stay committed. Miela needs about 125 requests this way, instead of about 1,261 with one request per file.
 - **Failures are classified once.** The client raises three failure kinds: key rejected (HTTP 401 or 403), timed out (no answer within the request timeout, after retries), and call failed (everything else after retries, including an unreachable host). The table in High-Level Technical Design maps each outcome to a retry choice, an index exit code, and a search lens status. A rejected key during `index` exits 2, because the setup is wrong. Every other failure after retries exits 1, because the run started and could not finish.
-- **An unfinished run says how far it got.** The exit-1 error carries the count of changed files committed and the count left: "stopped after 40 of 120 changed files: HTTP 503 from OpenRouter after 5 attempts; run `codegrasp index` again to resume". An exit-2 stop after work has started (a rejected key, or a new vector length) says the run stopped partway and names the files finished, the chunks embedded, the tokens, and the cost. With `--json`, stdout holds the partial summary. EP-05 puts the same text in its tool error.
+- **An unfinished run says how far it got.** The exit-1 error carries the count of changed files committed and the count left: "stopped after 40 of 120 changed files: HTTP 503 from OpenRouter after 5 attempts; run `conv-map index` again to resume". An exit-2 stop after work has started (a rejected key, or a new vector length) says the run stopped partway and names the files finished, the chunks embedded, the tokens, and the cost. With `--json`, stdout holds the partial summary. EP-05 puts the same text in its tool error.
 - **A standalone FTS5 table.** Its rowid is the chunk id, and it uses the `porter unicode61` tokenizer. It is written in the same transaction as the chunk, so it cannot drift from the chunks the way an external-content table with triggers can.
 - **One header, two texts.** Each chunk gets a short header with its path and its symbol or heading path, from EP-03's situated-text builder. The embedding text is the header plus the chunk's source lines, and the client prepends the document prefix. The keyword text also spells the header's identifiers as plain words, so "invoice total" can match `InvoiceTotal`. The snippet is always the source lines, never the header or the prefix.
 - **Keyword queries cannot break, and they say what they dropped.** A word is a run of letters and digits. A short fixed stoplist of question words and articles (such as "where", "is", "the", "how") is dropped. Each remaining word is quoted, and the words are joined with OR. When words are dropped, the keyword lens `note` names them: "left out the question words: where, is". When no word is left, the lens answers with zero hits and the note "no search words left after dropping question words". The word "where" matters most here: Rails code is full of `.where` calls.
@@ -134,7 +134,7 @@ Settled in the INDEX on 2026-09-28: `skipped` appears only inside a multi-lens r
 - **Search is read-only and cheap.** Search opens SQLite with `mode=ro`, embeds only the question, and gives the query call a smaller retry budget than indexing, because an agent is waiting. The read-only open works on the WAL index and may create `-wal` and `-shm`; the "search does not change the index" test compares the main file's hash and size only.
 - **Search tells the reader when the index is partial.** When EP-03's state is `incomplete`, each answered lens carries the note "an index run stopped early; results may miss files". When the state is `indexing`, the note is "an index run is in progress; results may miss files it has not reached yet". A lens with two notes joins them into one sentence with a semicolon.
 - **Exit codes follow the INDEX.** Search exits 0 when at least one lens answered. It exits 1 when no lens answered, which happens only when the keyword lens failed or timed out and the vector lens did not answer. Bad use and bad setup exit 2 before any lens runs.
-- **Text output follows the INDEX rule.** A shared text printer in `src/codegrasp/cli.py` prints lens problems and notes first, then each hit as `path:start-end` with its snippet indented by two spaces, a cut marker line for a cut snippet, and `no hits` when there are none. F-17 (exact search) and F-18 (symbol lookup) reuse it.
+- **Text output follows the INDEX rule.** A shared text printer in `src/converse_map/cli.py` prints lens problems and notes first, then each hit as `path:start-end` with its snippet indented by two spaces, a cut marker line for a cut snippet, and `no hits` when there are none. F-17 (exact search) and F-18 (symbol lookup) reuse it.
 
 Start values for the tuning knobs. Each one is a named constant in its module. None of them may be tuned against the F-21 questions.
 
@@ -192,11 +192,11 @@ The index flow. Its order is the contract.
 
 ```mermaid
 flowchart TB
-  A[codegrasp index] --> R{inside a git repo?}
+  A[conv-map index] --> R{inside a git repo?}
   R -- no --> X2r[exit 2, nothing written]
   R -- yes --> B{key set?}
   B -- no --> X2[exit 2, nothing written]
-  B -- yes --> C[create .codegrasp/ and its .gitignore]
+  B -- yes --> C[create .conv-map/ and its .gitignore]
   C --> L{run lock free?}
   L -- no --> X2l[exit 2, another run holds the index]
   L -- yes --> D{--rebuild?}
@@ -223,7 +223,7 @@ The search flow, and how each lens reports.
 
 ```mermaid
 flowchart TB
-  S[codegrasp search QUESTION] --> O{index exists?}
+  S[conv-map search QUESTION] --> O{index exists?}
   O -- no --> E2[exit 2, no index yet message]
   O -- yes --> P{schema 2 and same model?}
   P -- no --> E2b[exit 2, rebuild message]
@@ -285,8 +285,8 @@ end                                       lines.sum(&:amount)
 
 These are bets made without David's confirmation. Check each one when the unit that depends on it starts.
 
-- EP-03 delivers `src/codegrasp/store.py` for SQLite work only: open with the version check in `PRAGMA user_version`, the run lock, a per-file replace that upserts the `files` row with `INSERT ... ON CONFLICT DO UPDATE`, removal of a file, rebuild, and a read-only open.
-- EP-03 delivers `src/codegrasp/index.py` with the index run and the status report. The run writes a `run_state` row in `meta` (`running` at the start, `complete` at the end). The status report gives `state` (`missing`, `indexing`, `incomplete`, `needs_rebuild`, or `ready`, with a reason) and a counts-only index report. This plan extends both.
+- EP-03 delivers `src/converse_map/store.py` for SQLite work only: open with the version check in `PRAGMA user_version`, the run lock, a per-file replace that upserts the `files` row with `INSERT ... ON CONFLICT DO UPDATE`, removal of a file, rebuild, and a read-only open.
+- EP-03 delivers `src/converse_map/index.py` with the index run and the status report. The run writes a `run_state` row in `meta` (`running` at the start, `complete` at the end). The status report gives `state` (`missing`, `indexing`, `incomplete`, `needs_rebuild`, or `ready`, with a reason) and a counts-only index report. This plan extends both.
 - EP-03 delivers one error type that carries a message and an exit code, which the CLI maps to exit 2 or exit 1.
 - EP-03's chunk rows carry the kind, the `symbol` or `heading`, the line range, and the raw source lines. EP-03's chunk module has the situated-text builder (a `path:` line, a `symbol:` or `section:` line, then the raw text). This plan uses that builder for the embedding text and adds no second header.
 - EP-03's `tests/conftest.py` holds the fixture helper and the autouse guards: the key removed, socket connects blocked, and name lookups blocked.
@@ -329,7 +329,7 @@ The live check comes first, because it confirms the vector length, the response 
 ```text
 scripts/
   openrouter_live_check.py   new: manual live check, never in the suite
-src/codegrasp/
+src/converse_map/
   embed.py                   new: the OpenRouter client
   search.py                  new: keyword lens, vector lens, fusion, snippets, the snippet cut helper
   chunk.py                   changed: keyword text builder
@@ -390,7 +390,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 
 **Files.**
 
-- Create `src/codegrasp/embed.py`.
+- Create `src/converse_map/embed.py`.
 - Create `tests/test_embed.py`.
 - Modify `tests/conftest.py`.
 - Modify `README.md`, `AGENTS.md`, `docs/PRD.md`, `docs/EPICS.md`.
@@ -446,14 +446,14 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 
 **Goal.** Store one vector on each chunk row and one keyword row per chunk, and the model identity, in the same SQLite file. Refuse any index the current code cannot trust.
 
-**Requirements.** F-8 acceptance (the file lives only under `.codegrasp/`). EP-04 stories "Record the model name and refuse to mix two models in one file" and "Keyword search over the same SQLite file". PRD constraint 4. AGENTS.md hard rule 6. The INDEX rule that a schema change or a model change needs `codegrasp index --rebuild`.
+**Requirements.** F-8 acceptance (the file lives only under `.conv-map/`). EP-04 stories "Record the model name and refuse to mix two models in one file" and "Keyword search over the same SQLite file". PRD constraint 4. AGENTS.md hard rule 6. The INDEX rule that a schema change or a model change needs `conv-map index --rebuild`.
 
 **Dependencies.** Embedding client, for the model id constant.
 
 **Files.**
 
-- Modify `src/codegrasp/store.py`.
-- Modify `src/codegrasp/chunk.py` (the keyword text builder, next to EP-03's situated-text builder).
+- Modify `src/converse_map/store.py`.
+- Modify `src/converse_map/chunk.py` (the keyword text builder, next to EP-03's situated-text builder).
 - Modify `tests/test_store.py`.
 
 **Approach.**
@@ -476,7 +476,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 - Deleting a file leaves no chunk or keyword rows for it.
 - Inserting a chunk row without a vector is refused by the NOT NULL constraint.
 - Writing a vector whose length differs from the stored length raises, and nothing from that file is committed.
-- A stored model id that differs from the code's raises a usage error that names `codegrasp index --rebuild` and the index's chunk count.
+- A stored model id that differs from the code's raises a usage error that names `conv-map index --rebuild` and the index's chunk count.
 - A version 1 index raises a usage error that names the rebuild command.
 - The keyword text for `Billing::InvoiceTotal#compute_total` contains the words "billing", "invoice", "total", and "compute".
 - The embedding text holds the header and the source lines, but not the split-words line and not a prefix. The stored snippet source has no header.
@@ -485,7 +485,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 
 ### Index with embeddings (F-9)
 
-**Goal.** `codegrasp index` embeds changed chunks and commits each file whole. It never writes when the key is missing, it says how far it got when it stops, and it resumes cleanly after a failure.
+**Goal.** `conv-map index` embeds changed chunks and commits each file whole. It never writes when the key is missing, it says how far it got when it stops, and it resumes cleanly after a failure.
 
 **Requirements.** F-9 acceptance (no key: exit 2, no partial index). EP-04 done-when ("a missing key does not create the index"). F-8 acceptance (a second run re-embeds only changed files). The Phase 1 exit line on one-line edits. The INDEX exit codes.
 
@@ -493,35 +493,35 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 
 **Files.**
 
-- Modify `src/codegrasp/index.py`, where EP-03's index run lives.
-- Modify `src/codegrasp/cli.py`.
+- Modify `src/converse_map/index.py`, where EP-03's index run lives.
+- Modify `src/converse_map/cli.py`.
 - Create `tests/test_index_embed.py`.
 - Modify `tests/test_index.py`: EP-03's index tests now use the `fake_openrouter` fixture, because `index` needs the key, and their stderr checks allow the progress lines.
 - Modify `README.md`.
 
 **Approach.**
 
-- The flow follows the index diagram in High-Level Technical Design. Its order is the contract: the repo check, the key check, creating `.codegrasp/`, the run lock, any rebuild deletion, the open, the version and model check, `run_state` running, the walk, the removals, the grouped embedding, the per-file commits, and `run_state` complete.
+- The flow follows the index diagram in High-Level Technical Design. Its order is the contract: the repo check, the key check, creating `.conv-map/`, the run lock, any rebuild deletion, the open, the version and model check, `run_state` running, the walk, the removals, the grouped embedding, the per-file commits, and `run_state` complete.
 - `index` needs the key even when nothing changed. F-9 says "No key: the index command exits 2", and one simple rule surprises less than a rule with an exception.
 - Chunks from changed files are packed into requests of up to 64 texts, in file order. After each successful request, every file whose last chunk is now embedded commits in its own transaction. A file whose chunks span two requests commits only after the second one succeeds.
 - A "key rejected" failure exits 2. Any other failure after retries stops the run and exits 1. Files already committed stay. Every file whose chunks were not all embedded keeps its old rows. `run_state` stays `running`, so `status` shows `incomplete` once the lock is free. The next run embeds only what is left.
-- On exit 1, the reason and how far the run got go to stderr, for example "stopped after 40 of 120 changed files: HTTP 503 from OpenRouter after 5 attempts; run `codegrasp index` again to resume". The error type carries the counts, so EP-05 can reuse the same text. With `--json`, stdout also holds the partial summary. An exit-2 stop after work has started uses the same partial summary, and its message says the run stopped partway and what it spent.
+- On exit 1, the reason and how far the run got go to stderr, for example "stopped after 40 of 120 changed files: HTTP 503 from OpenRouter after 5 attempts; run `conv-map index` again to resume". The error type carries the counts, so EP-05 can reuse the same text. With `--json`, stdout also holds the partial summary. An exit-2 stop after work has started uses the same partial summary, and its message says the run stopped partway and what it spent.
 - The summary keeps EP-03's report fields and names, counts only, and adds `chunks_embedded`, `tokens`, and `cost_usd`. When the API reports no cost, the text says "unknown" and the JSON holds null. The same holds for tokens.
 - Before the first request, the command prints to stderr how many chunks it will embed. Progress also goes to stderr, one line per request. stdout holds only the summary.
-- The no-key message uses the INDEX wording: "OPENROUTER_API_KEY is not set in the environment that started CodeGrasp; export it in your shell and run the command again, or export it in the shell that starts the agent and restart the agent".
+- The no-key message uses the INDEX wording: "OPENROUTER_API_KEY is not set in the environment that started Map; export it in your shell and run the command again, or export it in the shell that starts the agent and restart the agent".
 - README, in this commit: "First index" says `index` needs the key, a first build of Miela costs cents, and the summary shows the real cost. "Commands and exit codes" says a model change needs `--rebuild`.
 
 **Test scenarios.** In `tests/test_index_embed.py`, with the `fake_openrouter` fixture unless a scenario has no key.
 
-- In a fresh fixture repo with no key, `codegrasp index` exits 2. There is no `.codegrasp/` folder, stdout is empty, and stderr names `OPENROUTER_API_KEY`. This is the EP-04 done-when.
-- On an existing index, `codegrasp index --rebuild` with no key exits 2, and the old index file is byte-for-byte unchanged.
+- In a fresh fixture repo with no key, `conv-map index` exits 2. There is no `.conv-map/` folder, stdout is empty, and stderr names `OPENROUTER_API_KEY`. This is the EP-04 done-when.
+- On an existing index, `conv-map index --rebuild` with no key exits 2, and the old index file is byte-for-byte unchanged.
 - A first build exits 0. Every chunk has a vector, the summary counts match the rows, and `status` shows `ready`.
 - After a one-line edit in one file, the second run sends only that file's chunk texts. The other files' chunk rows keep their ids. This is the Phase 1 exit line.
 - With no change, the second run sends nothing, and the summary says zero chunks were embedded.
 - When the third request fails with 503 on every attempt, the command exits 1. Files that finished in the first two requests are committed. Files not yet finished are absent. stderr names the files done and the files left. With `--json`, stdout holds the partial summary. `status` shows `incomplete`. A rerun with a healthy fake embeds only the missing files, exits 0, and `status` shows `ready`.
 - With the texts-per-request knob patched to 2, a file with three chunks spans two requests. When the second request fails, that file is absent. A rerun embeds it.
 - A 401 on the first request exits 2, and no file is committed.
-- A different model id in `meta` exits 2, names `codegrasp index --rebuild` and the chunk count, and sends no request.
+- A different model id in `meta` exits 2, names `conv-map index --rebuild` and the chunk count, and sends no request.
 - With `--json`, stdout holds exactly one JSON object with EP-03's fields plus `chunks_embedded`, `tokens`, and `cost_usd`. Progress appears only on stderr.
 - With the key set to a sentinel value, on the no-key, 401, and 503 paths, the sentinel appears in no stdout, stderr, log record, or index file byte.
 
@@ -529,7 +529,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 
 ### Hybrid search (F-10)
 
-**Goal.** `codegrasp search QUESTION` returns the best chunks from the keyword lens and the vector lens, merged, in the INDEX result shape, and it never changes the index.
+**Goal.** `conv-map search QUESTION` returns the best chunks from the keyword lens and the vector lens, merged, in the INDEX result shape, and it never changes the index.
 
 **Requirements.** F-10 acceptance. EP-04 stories on keyword search and the merge. EP-04 done-when (a known fixture line for a plain question). AGENTS.md hard rules 8 (a skip is not a pass) and 9 (least surprise). The INDEX result shape, text output, and exit codes. PRD goal G3.
 
@@ -537,14 +537,14 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 
 **Files.**
 
-- Create `src/codegrasp/search.py`.
-- Modify `src/codegrasp/cli.py` (the `search` command and the shared text printer).
+- Create `src/converse_map/search.py`.
+- Modify `src/converse_map/cli.py` (the `search` command and the shared text printer).
 - Create `tests/test_search.py`.
 - Modify `README.md`.
 
 **Approach.**
 
-- Open the index read-only. No index exits 2 with the INDEX message: "no index yet: call the index tool, or run `codegrasp index` (it sends this repo's code to OpenRouter)". A version or model mismatch exits 2 with the rebuild message.
+- Open the index read-only. No index exits 2 with the INDEX message: "no index yet: call the index tool, or run `conv-map index` (it sends this repo's code to OpenRouter)". A version or model mismatch exits 2 with the rebuild message.
 - The question is trimmed. An empty question exits 2. `--limit` accepts 1 to 50 and defaults to 8. Any other value exits 2.
 - The keyword lens builds its query as described in Key Technical Decisions, runs an FTS5 match ranked by bm25, and keeps the top 50. Its `note` names any dropped question words. An SQLite error makes the lens `failed`, with the error text as the reason.
 - The vector lens is `skipped` when the key is not set, with the INDEX key wording as the reason. Otherwise it embeds the question with the query prefix and the search retry budget, then scans every stored vector and keeps the top 50. A timeout makes the lens `timeout` with the seconds. Any other failed call makes it `failed` with the cause. A query vector of another length makes the vector lens `failed` with the rebuild message, and the keyword hits stay.
@@ -564,7 +564,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 - The F-10 acceptance: in a small repo with the per-lens depth set to 2, and the fake's synonym map set, the result holds one hit whose `found_by` is only `keyword` and one whose `found_by` is only `vector`.
 - A fusion unit test with two hand-made ranked lists gives the fused order worked out by hand. Ties break by path, then start line.
 - With no key, search exits 0. The vector lens is `skipped` with the INDEX key wording, and keyword hits are present.
-- With no index, search exits 2. stdout is empty, and stderr holds the INDEX no-index message, which names `codegrasp index`.
+- With no index, search exits 2. stdout is empty, and stderr holds the INDEX no-index message, which names `conv-map index`.
 - With a different model id in `meta`, search exits 2, gives the rebuild message, and makes no network call.
 - The question `"foo" AND (bar OR baz*) NEAR/2 -qux: ^` exits 0, and the keyword lens is `answered`.
 - The question "where is the" gives a keyword lens `answered` with zero hits and the note "no search words left after dropping question words", and the vector lens still runs.
@@ -584,7 +584,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 
 ### Status: model and lens entries (F-9, F-11)
 
-**Goal.** `codegrasp status` reports the model id, the vector length, the time of the last index, the index `state`, and the `keyword` and `vector` lens entries, all without a network call.
+**Goal.** `conv-map status` reports the model id, the vector length, the time of the last index, the index `state`, and the `keyword` and `vector` lens entries, all without a network call.
 
 **Requirements.** F-11 acceptance ("Status reports the model name and the time of the last index"). EP-05 returns this same data from its tool. F-9 acceptance (the key is never printed). The INDEX status shape, and the rule that `status` exits 0 in every state.
 
@@ -592,7 +592,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 
 **Files.**
 
-- Modify `src/codegrasp/index.py`, where EP-03's status report lives.
+- Modify `src/converse_map/index.py`, where EP-03's status report lives.
 - Modify `tests/test_index.py` (the status tests).
 - Modify `README.md`.
 
@@ -616,7 +616,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 - With no index, status exits 0, `state` is `missing`, the model fields are null, and both lens entries are unavailable with the no-index reason.
 - With the key set to a sentinel value, the sentinel appears in neither the text nor the JSON output.
 
-**Verification.** `codegrasp status --json` on the fixture repo holds every new field, with the values above.
+**Verification.** `conv-map status --json` on the fixture repo holds every new field, with the values above.
 
 ---
 
@@ -626,7 +626,7 @@ Docs changed: README.md, AGENTS.md, docs/PRD.md, docs/EPICS.md.
 |---|---|---|
 | Default suite, offline | `env -u OPENROUTER_API_KEY uv run pytest` | Before every commit |
 | Live check | `uv run python scripts/openrouter_live_check.py`, with a real key | Once, before the embedding client, and again whenever the pinned model changes |
-| Smoke on a real repo | `codegrasp index --repo <checkout>`, then `codegrasp search "<plain question>" --repo <checkout>` | Once, before opening the pull request, and only after the no-collection result allows sending that repo's code |
+| Smoke on a real repo | `conv-map index --repo <checkout>`, then `conv-map search "<plain question>" --repo <checkout>` | Once, before opening the pull request, and only after the no-collection result allows sending that repo's code |
 | Review gate | `/ce-code-review`, then `/ie-review`, then `/cubic-loop` in local mode | On the exact commit that becomes the pull request head |
 
 The suite must pass with the key unset and no network. EP-03's guards make any unstubbed network call, including a name lookup, fail the run, so a green suite proves it stayed offline.

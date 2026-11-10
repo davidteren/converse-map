@@ -13,7 +13,7 @@ execution: code
 
 ## Goal Capsule
 
-- **Objective.** Create the CodeGrasp Python package and the local index. `codegrasp index` walks a git repo, splits code and Markdown into chunks, and stores them in `.codegrasp/index.sqlite`. `codegrasp status` reports the index and its state. No embeddings yet.
+- **Objective.** Create the Map Python package and the local index. `conv-map index` walks a git repo, splits code and Markdown into chunks, and stores them in `.conv-map/index.sqlite`. `conv-map status` reports the index and its state. No embeddings yet.
 - **Board ids.** EP-03 (the local index) with F-6 (walk and ignore), F-7 (chunking), and F-8 (SQLite index). It also takes over the first EP-01 story (create the package), because EP-01 (the check runner) is in Phase 2.
 - **Authority order.** AGENTS.md, then docs/PRD.md and docs/EPICS.md, then the shared decisions in docs/plans/INDEX-phase-1.md, then this plan.
 - **Execution profile.** One branch, one pull request into `main`. David merges. The gate is the local suite, then `/ce-code-review`, `/ie-review`, and `/cubic-loop` in local mode on the pull request head.
@@ -26,24 +26,24 @@ execution: code
 
 ### Summary
 
-This plan builds the first code in the repo. It adds the package, the `codegrasp` command, the test run, and CI. It then builds the walk with one shared deny list, chunkers for Ruby and Markdown with a line-window fallback, an incremental SQLite store, and the index run that ties them together. `index` and `status` are the two commands it ships.
+This plan builds the first code in the repo. It adds the package, the `conv-map` command, the test run, and CI. It then builds the walk with one shared deny list, chunkers for Ruby and Markdown with a line-window fallback, an incremental SQLite store, and the index run that ties them together. `index` and `status` are the two commands it ships.
 
 ### Problem Frame
 
-Search is only as good as the pieces it stores. The 2025 attempt embedded whole files and failed. An agent that asks about one method should get that method, not a whole file. A question about a plan should find the right section. The index must also never read a secret, never write outside `.codegrasp/`, never redo work for files that did not change, and never claim to be complete when a run stopped early. EP-04 (search) builds on this store, so its schema and its skip rules must be right first.
+Search is only as good as the pieces it stores. The 2025 attempt embedded whole files and failed. An agent that asks about one method should get that method, not a whole file. A question about a plan should find the right section. The index must also never read a secret, never write outside `.conv-map/`, never redo work for files that did not change, and never claim to be complete when a run stopped early. EP-04 (search) builds on this store, so its schema and its skip rules must be right first.
 
 ### Requirements
 
 **Package and test run**
 
 - EP-03 creates the Python package and a test run that passes on an empty success. This is the first EP-01 story, moved here because EP-01 is Phase 2 (see docs/ROADMAP.md).
-- `python -m codegrasp` works as well as the `codegrasp` command (INDEX, Package and tools).
+- `python -m converse_map` works as well as the `conv-map` command (INDEX, Package and tools).
 - The default suite passes with no `OPENROUTER_API_KEY` and no network (AGENTS.md, Tests).
 - CI runs the suite on every pull request, per the INDEX shared decisions.
 
 **Walk and ignore (F-6)**
 
-- EP-03 story: "Walk the repo with the ignore list, including `.env` and `.codegrasp/`."
+- EP-03 story: "Walk the repo with the ignore list, including `.env` and `.conv-map/`."
 - F-6 acceptance: "Ignored paths are listed in the docs and covered by a test. A secret file is not read into the index or the report."
 - F-6 story: index the repo without indexing `vendor`, `.env`, or the index directory.
 - One deny list lives in the walk module. F-17 (exact search) and F-18 (symbol lookup) reuse it (INDEX shared decisions).
@@ -57,15 +57,15 @@ Search is only as good as the pieces it stores. The 2025 attempt embedded whole 
 
 **SQLite index (F-8)**
 
-- EP-03 story: "Store chunks and file hashes in SQLite under `.codegrasp/`."
+- EP-03 story: "Store chunks and file hashes in SQLite under `.conv-map/`."
 - EP-03 story: "A second run rewrites only files whose hash changed."
-- F-8 acceptance: "The file is created only under `.codegrasp/`."
+- F-8 acceptance: "The file is created only under `.conv-map/`."
 - F-8 story: "I can delete one folder and rebuild. The index never goes into the app's Postgres."
-- AGENTS.md hard rule 4: CodeGrasp writes nothing in the target repo outside `.codegrasp/`.
+- AGENTS.md hard rule 4: Map writes nothing in the target repo outside `.conv-map/`.
 
 **Commands**
 
-- `codegrasp index [--repo PATH] [--rebuild] [--json]` and `codegrasp status [--repo PATH] [--json]`, with the exit codes, text output, and stderr rules in the INDEX shared decisions.
+- `conv-map index [--repo PATH] [--rebuild] [--json]` and `conv-map status [--repo PATH] [--json]`, with the exit codes, text output, and stderr rules in the INDEX shared decisions.
 - `status` exits 0 in every state. It never starts a tool and never changes the index. It reports one of the INDEX states: `missing`, `indexing`, `incomplete`, `needs_rebuild`, or `ready`.
 
 **Done when (EP-03)**
@@ -74,10 +74,10 @@ Search is only as good as the pieces it stores. The 2025 attempt embedded whole 
 
 ### Acceptance examples
 
-- Given a repo with a tracked `.env`, when `codegrasp index` runs, then `.env` counts as denied in the `secret` category, its bytes are never opened, and its contents appear nowhere in the index or the output.
-- Given an index built by a different schema version, when `codegrasp index` runs without `--rebuild`, then it exits 2 and names `codegrasp index --rebuild`. `codegrasp status` exits 0 and reports `needs_rebuild` with that reason.
-- Given one `codegrasp index` run in progress, when a second run starts on the same repo, then the second run exits 2 with the message "an index run is still going in this repo (it may be an earlier call that timed out); call status to see when it ends". `codegrasp status` reports `indexing`.
-- Given a run that stopped early because a write failed, when `codegrasp status` runs, then it reports `incomplete` with the reason "an index run stopped early; run `codegrasp index` to finish it". The reason names the cause when the run recorded one. When a run log is there, it ends with "; the latest run log is at <path>". The next `codegrasp index` finishes the work and `status` reports `ready`.
+- Given a repo with a tracked `.env`, when `conv-map index` runs, then `.env` counts as denied in the `secret` category, its bytes are never opened, and its contents appear nowhere in the index or the output.
+- Given an index built by a different schema version, when `conv-map index` runs without `--rebuild`, then it exits 2 and names `conv-map index --rebuild`. `conv-map status` exits 0 and reports `needs_rebuild` with that reason.
+- Given one `conv-map index` run in progress, when a second run starts on the same repo, then the second run exits 2 with the message "an index run is still going in this repo (it may be an earlier call that timed out); call status to see when it ends". `conv-map status` reports `indexing`.
+- Given a run that stopped early because a write failed, when `conv-map status` runs, then it reports `incomplete` with the reason "an index run stopped early; run `conv-map index` to finish it". The reason names the cause when the run recorded one. When a run log is there, it ends with "; the latest run log is at <path>". The next `conv-map index` finishes the work and `status` reports `ready`.
 - Given a folder that is not a git repo, when any command runs, then it exits 2, writes the reason to stderr, and leaves stdout empty.
 
 ### Scope Boundaries
@@ -113,17 +113,17 @@ Search is only as good as the pieces it stores. The 2025 attempt embedded whole 
 
 - **Build backend `uv_build`.** It is the backend `uv init --package` writes, and it needs no configuration for a `src/` layout. The repo already uses uv for the lock and CI.
 - **List files with git.** `git ls-files -z --cached --others --exclude-standard` gives tracked files plus untracked files that `.gitignore` does not exclude. It honors the repo's own ignore rules for free. The `-z` form avoids quoted paths. A folder that is not a git repo exits 2, because the PRD's target is a git checkout. Untracked files also follow the machine's global git excludes file, which ripgrep honors too, so the untracked set can differ between machines. F-21 (the Augment comparison) indexes a fresh clone, which has no untracked files.
-- **Two filters, with different reach.** The deny list is for every lens: secrets, dependencies, build output, `.git/`, `.codegrasp/`, and `.ruby-lsp/`. A denied file is never opened. The skip rules are for the index only: binary, not UTF-8, too large, unreadable, lockfiles, minified files, source maps, and SVG. Exact search still sees a lockfile, because "which version of Rails" is a fair exact question.
+- **Two filters, with different reach.** The deny list is for every lens: secrets, dependencies, build output, `.git/`, `.conv-map/`, and `.ruby-lsp/`. A denied file is never opened. The skip rules are for the index only: binary, not UTF-8, too large, unreadable, lockfiles, minified files, source maps, and SVG. Exact search still sees a lockfile, because "which version of Rails" is a fair exact question.
 - **Deny patterns use gitignore glob syntax.** A pattern with a leading slash, or with a slash inside it, is anchored at the repo root. A pattern with only a trailing slash matches a folder name at any depth. Any other pattern matches the file name at any depth. Rails root folders such as `/vendor/` and `/log/` are anchored, so source folders such as `app/models/log/` stay visible. F-17 passes the same strings to ripgrep as `--glob '!pattern'`.
 - **Regular files only, inside the root.** The read opens the repo root, then each folder and the file, without following a link, and checks the open file with `fstat`. Symlinks, paths through a symlinked folder, submodule entries, nested repos, and special files are skipped, so a read never leaves the repo root.
 - **Unreadable files have one outcome each.** The read function catches `OSError` from the opens, `fstat`, and the read. A file that vanished after the listing counts as removed. Any other error is a skip with the reason `unreadable (<error name>)`, for example `unreadable (PermissionError)`.
 - **Store the raw chunk text; build the situated text on demand.** The stored text is exactly the file's lines from `start_line` to `end_line`, so a snippet always matches its line range. One function in the chunk module builds the text that search will use: a `path:` line, then a `symbol:` or `section:` line, then the raw text. EP-04 feeds that text to both the FTS5 table and the embedder.
 - **Schema version in `PRAGMA user_version`.** SQLite already has a slot for this. Version 1 is this plan. Any other non-zero version means the index needs a rebuild. There are no migrations, because the index is a cache (INDEX shared decisions).
-- **One run lock with `fcntl.flock`.** `index` takes an exclusive, non-blocking lock on `.codegrasp/index.lock` for the whole run. The operating system releases it when the process dies, so a crash leaves no stale lock. Per-file transactions alone would let two runs interleave. `status` never takes the lock. It probes it: it opens the existing lock file read-only, tries a non-blocking shared lock, and releases it at once. It never creates the lock file.
+- **One run lock with `fcntl.flock`.** `index` takes an exclusive, non-blocking lock on `.conv-map/index.lock` for the whole run. The operating system releases it when the process dies, so a crash leaves no stale lock. Per-file transactions alone would let two runs interleave. `status` never takes the lock. It probes it: it opens the existing lock file read-only, tries a non-blocking shared lock, and releases it at once. It never creates the lock file.
 - **A run-state row makes an interrupted run visible.** The `meta` row `run_state` is `running` from the start of a run until its end, when it becomes `complete`. A run that stops early, from an error or a crash, leaves `running` behind, and `status` reports `incomplete` once the lock is free.
 - **One transaction per file, with an upsert that never cascades.** A file's chunks and its hash change together or not at all. The transaction upserts the `files` row with `INSERT INTO files ... ON CONFLICT(path) DO UPDATE`, then deletes the file's old chunks, then inserts the new ones. It never uses `INSERT OR REPLACE`, because that deletes the parent row first, and the cascade then deletes the chunks just written. A crash midway keeps every finished file, and the next run picks up the rest. This matters more in EP-04, when each file also costs an embedding call.
 - **Rebuild deletes the index files.** `--rebuild` removes `index.sqlite` and its `-wal` and `-shm` files under the lock, then builds fresh. A schema change cannot break it, because it never reads the old schema.
-- **Every start check comes before `.codegrasp/` exists.** The repo check runs first, and EP-04 inserts its key check right after it. Only then does the run create `.codegrasp/`, so a run that cannot start leaves nothing behind.
+- **Every start check comes before `.conv-map/` exists.** The repo check runs first, and EP-04 inserts its key check right after it. Only then does the run create `.conv-map/`, so a run that cannot start leaves nothing behind.
 - **The index run lives in `index.py`; `store.py` is SQLite only.** `store.py` opens, locks, replaces, removes, and rebuilds. `index.py` walks, reads, chunks, and calls the store, and it builds the report and the status. The command now, and EP-05's MCP tools later, call `index.py`.
 - **The report holds counts, not paths.** Over MCP an index report is read by a model, and a list of every skipped image or lockfile costs tokens for no answer. The README lists the patterns. The counts show what happened.
 - **Leading comments belong to the method.** A comment block directly above a method is part of that method's chunk. Ruby doc comments carry the business meaning that meaning search needs.
@@ -131,7 +131,7 @@ Search is only as good as the pieces it stores. The 2025 attempt embedded whole 
 - **A method inside a block is not a method chunk.** A `method` or `singleton_method` node is a method chunk only when its parent chain, up to the nearest `class`, `module`, or `singleton_class` body, holds no block. A method inside `included do` or `class_methods do` stays inside that block's `code` chunk. A visibility call such as `private def secret_helper` is not a block.
 - **One grouping rule for everything else.** Consecutive statements outside method chunks and heads group into `code` chunks while the group stays within the cap. A single statement over the cap descends into its block and groups the block's children the same way. A statement over the cap with no block splits into line windows. So a `create_table` block, a `resources ... do` block, or a `describe` block lands whole in one chunk unless that one block alone is over the cap.
 - **Always hash every file.** SHA-256 over the bytes of each readable file, every run. Miela is about 1,261 files, which takes well under a second. The size and modification-time shortcut is deferred.
-- **One error type with an exit code.** A single error type carries a message and an exit code, 2 or 1. The command prints `codegrasp: <message>` to stderr and returns that code. Later plans raise the same type, and EP-05 maps it to MCP.
+- **One error type with an exit code.** A single error type carries a message and an exit code, 2 or 1. The command prints `conv-map: <message>` to stderr and returns that code. Later plans raise the same type, and EP-05 maps it to MCP.
 - **Fixture secrets are created at test time.** This repo's `.gitignore` ignores `.env` at any depth, and AGENTS.md hard rule 5 forbids committing one. The test helper writes `.env`, `.envrc`, and `config/master.key` with a fake sentinel into the temporary copy. No secret-shaped file is committed. There is one shared fixture repo, and later plans add the files they need into the temporary copy.
 - **A network guard in the tests.** An autouse fixture removes `OPENROUTER_API_KEY` from the environment, makes socket connects raise, and makes `socket.getaddrinfo` raise, so a name lookup cannot reach the network either. An accidental network call then fails the suite loudly, instead of passing on a laptop that happens to be online.
 - **A shortcut gets a `# NOTE:` comment.** It names the limit and the upgrade path, for example on the size caps.
@@ -142,16 +142,16 @@ Search is only as good as the pieces it stores. The 2025 attempt embedded whole 
 
 ```mermaid
 flowchart TB
-  A[codegrasp index] --> B{inside a git repo?}
+  A[conv-map index] --> B{inside a git repo?}
   B -->|no| X1[exit 2: not a git repository]
   B -->|yes| K[EP-04 adds the key check here]
-  K --> C[create .codegrasp/ and its .gitignore]
+  K --> C[create .conv-map/ and its .gitignore]
   C --> D{run lock free?}
   D -->|no| X2[exit 2: an index run is still going in this repo]
   D -->|yes| E{--rebuild?}
   E -->|yes| F[delete the index files]
   E -->|no| G{schema version 0 or 1?}
-  G -->|no| X3[exit 2: run codegrasp index --rebuild]
+  G -->|no| X3[exit 2: run conv-map index --rebuild]
   F --> RS[set run_state to running]
   G -->|yes| RS
   RS --> H[list files with git]
@@ -209,9 +209,9 @@ erDiagram
 | Check | State | Reason |
 |---|---|---|
 | The run lock is held | `indexing` | "an index run is in progress; wait for it to finish" |
-| No `index.sqlite` | `missing` | "no index yet: call the index tool, or run `codegrasp index`" |
-| The file is not a readable index, or its version is not 1 | `needs_rebuild` | names the cause, then "run `codegrasp index --rebuild`" |
-| `run_state` is `running` | `incomplete` | "an index run stopped early; run `codegrasp index` to finish it", with the cause when a run recorded one, then "; the latest run log is at <path>" when a run log is there |
+| No `index.sqlite` | `missing` | "no index yet: call the index tool, or run `conv-map index`" |
+| The file is not a readable index, or its version is not 1 | `needs_rebuild` | names the cause, then "run `conv-map index --rebuild`" |
+| `run_state` is `running` | `incomplete` | "an index run stopped early; run `conv-map index` to finish it", with the cause when a run recorded one, then "; the latest run log is at <path>" when a run log is there |
 | Otherwise | `ready` | none |
 
 **Ruby chunk rules.**
@@ -236,7 +236,7 @@ The grouping rule keeps meaningful units whole. Each `create_table` in `db/schem
 
 ### Assumptions
 
-- git is installed wherever CodeGrasp runs. Tests run the real `git` binary to build the fixture repo. That is a required tool, not an optional lens, so a missing git fails the suite instead of skipping it.
+- git is installed wherever Map runs. Tests run the real `git` binary to build the fixture repo. That is a required tool, not an optional lens, so a missing git fails the suite instead of skipping it.
 - Phase 1 runs on macOS and Linux. `fcntl.flock` is POSIX only. Windows is not a target in docs/PRD.md.
 - The starting size caps are 120 lines or 6,000 characters per chunk, and line windows of 60 lines. They are named constants in the chunk module, and tests patch them small.
 - The deny pattern `.env*` also denies `.env.example` and `.envrc`. An example file rarely holds a secret, but the check cannot know that.
@@ -256,7 +256,7 @@ Deferred, non-blocking:
 |---|---|
 | tree-sitter's Python API has changed between minor versions before. | Pin `tree-sitter` to `==0.26.0` and `tree-sitter-ruby` to `==0.23.1`, and commit `uv.lock`. `uv tool install` does not read `uv.lock`, so only an exact pin fixes the parser. |
 | tree-sitter-ruby 0.23.1 dates from November 2024, so newer Ruby syntax may parse with `ERROR` nodes. | Chunk the error-tolerant tree anyway. Fall back to line windows when a non-empty file yields no chunk. A test covers a file with a syntax error. |
-| A secret is tracked in a target repo under a name the deny list misses. | The list covers the common names, and the README table "What CodeGrasp never reads" states the exact list. A new name is a one-line change plus a test. |
+| A secret is tracked in a target repo under a name the deny list misses. | The list covers the common names, and the README table "What Map never reads" states the exact list. A new name is a one-line change plus a test. |
 | The untracked-file set differs between machines, because git and ripgrep honor each machine's global excludes file. | Tracked files are the same everywhere. F-21 indexes a fresh clone. The README says so. |
 | An MCP server from EP-05 holds an open connection while `--rebuild` deletes the file. | On POSIX the reader keeps the old file until it reopens. EP-05 opens the index per call. This plan notes it as an interface. |
 
@@ -268,13 +268,13 @@ Deferred, non-blocking:
 pyproject.toml
 uv.lock
 .github/workflows/test.yml
-src/codegrasp/__init__.py
-src/codegrasp/__main__.py
-src/codegrasp/cli.py
-src/codegrasp/walk.py
-src/codegrasp/chunk.py
-src/codegrasp/store.py
-src/codegrasp/index.py
+src/converse_map/__init__.py
+src/converse_map/__main__.py
+src/converse_map/cli.py
+src/converse_map/walk.py
+src/converse_map/chunk.py
+src/converse_map/store.py
+src/converse_map/index.py
 tests/conftest.py
 tests/test_cli.py
 tests/test_walk.py
@@ -304,25 +304,25 @@ The test helper adds these to the temporary copy at run time: `.env`, `.envrc`, 
 
 ### The package, the command skeleton, and CI (EP-03)
 
-- **Goal.** `codegrasp` and `python -m codegrasp` install and run, the suite passes on an empty success, and CI runs the suite on every pull request.
+- **Goal.** `conv-map` and `python -m converse_map` install and run, the suite passes on an empty success, and CI runs the suite on every pull request.
 - **Requirements.** The first EP-01 story, moved to EP-03. The INDEX shared decisions on the package, the tools, and CI.
 - **Dependencies.** None.
-- **Files.** `pyproject.toml`, `uv.lock`, `src/codegrasp/__init__.py`, `src/codegrasp/__main__.py`, `src/codegrasp/cli.py`, `tests/conftest.py`, `tests/test_cli.py`, `.github/workflows/test.yml`, `docs/EPICS.md`.
+- **Files.** `pyproject.toml`, `uv.lock`, `src/converse_map/__init__.py`, `src/converse_map/__main__.py`, `src/converse_map/cli.py`, `tests/conftest.py`, `tests/test_cli.py`, `.github/workflows/test.yml`, `docs/EPICS.md`.
 - **Approach.**
-  - `pyproject.toml`: name `codegrasp`, `requires-python = ">=3.12"`, build backend `uv_build`, the console script `codegrasp` pointing at the CLI's `main`, runtime dependencies `tree-sitter` and `tree-sitter-ruby` with the pins in Risks, and a `dev` dependency group with `pytest`. pytest reads `tests/`.
-  - `__main__.py` calls the same `main`, so `python -m codegrasp` behaves exactly like `codegrasp`. EP-05's child-process test starts the server this way.
-  - `cli.py`: `argparse` with subcommands. `main` takes an optional argument list and returns an exit code. The one error type carries a message and an exit code, 2 or 1. `main` catches it, prints `codegrasp: <message>` to stderr, and returns the code. `--version` prints the package version. With no subcommand, `main` prints usage and returns 2.
+  - `pyproject.toml`: name `conv-map`, `requires-python = ">=3.12"`, build backend `uv_build`, the console script `conv-map` pointing at the CLI's `main`, runtime dependencies `tree-sitter` and `tree-sitter-ruby` with the pins in Risks, and a `dev` dependency group with `pytest`. pytest reads `tests/`.
+  - `__main__.py` calls the same `main`, so `python -m converse_map` behaves exactly like `conv-map`. EP-05's child-process test starts the server this way.
+  - `cli.py`: `argparse` with subcommands. `main` takes an optional argument list and returns an exit code. The one error type carries a message and an exit code, 2 or 1. `main` catches it, prints `conv-map: <message>` to stderr, and returns the code. `--version` prints the package version. With no subcommand, `main` prints usage and returns 2.
   - `tests/conftest.py`: the autouse network guard from Key Technical Decisions. It removes the key, blocks socket connects, and blocks `socket.getaddrinfo`.
   - CI: one workflow on pull requests and on pushes to `main`. `ubuntu-latest`, Python 3.12 through the official uv setup action, `uv sync --locked`, then `uv run pytest`. No secrets are passed to the job. It installs no ripgrep; F-17 adds that.
   - `docs/EPICS.md`, in the same commit: EP-03 "Depends on" becomes "Nothing. EP-03 creates the Python package and the test run." The first EP-01 story becomes "Add the check command to the package EP-03 created. An empty check list exits 0." The EP-01 "How" line drops "A Python package,".
 - **Execution note.** This unit is mostly packaging. Prove it with a smoke run of the installed command and a green CI job, not with deep unit tests.
 - **Test scenarios.** In `tests/test_cli.py`:
   - `main(["--version"])` prints the version from the package metadata and returns 0.
-  - `main([])` prints argparse's usage line to stderr and returns 2. This and the next case are argparse's own usage errors, the one exception the INDEX allows to the `codegrasp: <message>` form.
+  - `main([])` prints argparse's usage line to stderr and returns 2. This and the next case are argparse's own usage errors, the one exception the INDEX allows to the `conv-map: <message>` form.
   - An unknown subcommand exits 2 through argparse.
-  - Running the installed `codegrasp --version` as a child process exits 0. This proves the console script is wired.
-  - Running `python -m codegrasp --version` as a child process exits 0 and prints the same version.
-  - An error raised with exit code 1 makes `main` print `codegrasp: <message>` to stderr and return 1.
+  - Running the installed `conv-map --version` as a child process exits 0. This proves the console script is wired.
+  - Running `python -m converse_map --version` as a child process exits 0 and prints the same version.
+  - An error raised with exit code 1 makes `main` print `conv-map: <message>` to stderr and return 1.
   - A test that tries to open a socket fails with the guard's error. A test that calls `socket.getaddrinfo` for a host name fails with the guard's error too. This proves the guard covers name lookups.
 - **Verification.** `uv run pytest` passes locally with `OPENROUTER_API_KEY` unset. The CI job passes on the pull request. `uv sync --locked` passes in CI.
 
@@ -331,7 +331,7 @@ The test helper adds these to the temporary copy at run time: `.env`, `.envrc`, 
 - **Goal.** List the repo's files once, labelling each one as indexable, skipped with a reason, or denied with a category, without ever opening a denied file.
 - **Requirements.** F-6 story and acceptance. The EP-03 walk story. The INDEX rule that one deny list serves the index, exact search, and symbol lookup.
 - **Dependencies.** The package, the command skeleton, and CI.
-- **Files.** `src/codegrasp/walk.py`, `tests/test_walk.py`, `tests/conftest.py` (the fixture repo helper), `tests/fixtures/sample_repo/` (the committed fixture files), `README.md`.
+- **Files.** `src/converse_map/walk.py`, `tests/test_walk.py`, `tests/conftest.py` (the fixture repo helper), `tests/fixtures/sample_repo/` (the committed fixture files), `README.md`.
 - **Approach.**
   - Repo root: `git -C <path> rev-parse --show-toplevel`. A missing folder, a folder outside git, or a missing `git` binary raises the error with exit code 2 and a plain reason.
   - Every `git` call runs with an environment that lacks `OPENROUTER_API_KEY`, built by one small helper in the walk module. F-17 (ripgrep) and F-18 (the language server) use the same helper, so no child process receives the key (INDEX, Secrets and money).
@@ -342,21 +342,21 @@ The test helper adds these to the temporary copy at run time: `.env`, `.envrc`, 
     |---|---|
     | secret | `.env*`, `*.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ed25519*`, `.npmrc`, `.netrc`, `.pgpass`, `*.yml.enc`, `database.yml`, `application.yml`, `secrets.yml`, `.htpasswd`, `*.jks`, `*.keystore`, `*.tfvars`, `*credentials*.json`, `*service-account*.json`, `.aws/`, `.docker/`, `.bundle/` |
     | dependency or build output | `/vendor/`, `/tmp/`, `/log/`, `/coverage/`, `/build/`, `/dist/`, `/public/assets/`, `/public/packs/`, `node_modules/` |
-    | tool folder | `.git/`, `.codegrasp/`, `.ruby-lsp/` |
+    | tool folder | `.git/`, `.conv-map/`, `.ruby-lsp/` |
 
-    This table is the list at plan time. The list of record is `DENY` in `src/codegrasp/walk.py`: review added secret patterns to it, and a test checks that the README table lists every pattern.
+    This table is the list at plan time. The list of record is `DENY` in `src/converse_map/walk.py`: review added secret patterns to it, and a test checks that the README table lists every pattern.
 
     `*.key` covers Rails `config/master.key` and `config/credentials/*.key`. `*.yml.enc` covers Rails encrypted credentials. `secrets.yml` covers `config/secrets.yml` from older Rails apps. `.bundle/` can hold private gem server credentials. The root folders carry a leading slash, so `app/models/log/` and `app/controllers/vendor/` stay visible. `node_modules/`, `.bundle/`, and the tool folders match at any depth.
   - Index-only skip rules. By name: lockfiles (`Gemfile.lock`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `uv.lock`, `poetry.lock`, `Cargo.lock`, `composer.lock`), `*.min.js`, `*.min.css`, `*.map`, and `*.svg`. By size: over 1 MB from `fstat`, or a read that grows past 1 MB. By content, after reading: a NUL byte in the first 8 KB means binary, a failed strict UTF-8 decode means "not UTF-8", and a line longer than 6,000 characters means "line too long".
   - A path is read only when it opens without following a link and `fstat` says it is a regular file. Otherwise it is skipped as "not a regular file".
   - The read function catches `OSError` from the opens, `fstat`, and the read. `FileNotFoundError` after the listing marks the file as vanished, and the run treats it as removed. Any other `OSError` is a skip with the reason `unreadable (<error name>)`.
   - The module exposes the deny patterns for F-17, a matcher that returns the matching pattern and category, the listed paths for F-18, the read function that returns the text, the SHA-256, and a skip reason, and the child-environment helper that removes `OPENROUTER_API_KEY`.
-  - `README.md`, in the same commit: a section "What CodeGrasp never reads and what the index skips", with the deny table, the skip rules, the note that untracked files follow the machine's global git excludes, and the note that Markdown setext headings are not split.
+  - `README.md`, in the same commit: a section "What Map never reads and what the index skips", with the deny table, the skip rules, the note that untracked files follow the machine's global git excludes, and the note that Markdown setext headings are not split.
 - **Patterns to follow.** The deny list order is the report order. The reason string names the category and the pattern, for example `secret (.env*)`.
 - **Test scenarios.** In `tests/test_walk.py`, against a fresh copy of the fixture repo:
   - `app/models/invoice.rb` is indexable. An untracked, not-ignored `notes/new.md` is listed. `ignored_dir/x.rb`, excluded by the copy's `.gitignore`, is not listed at all.
   - `.env`, `.envrc`, `config/master.key`, and `config/database.yml` are denied with category `secret`. A spy on file reads proves none of the four is ever opened.
-  - `vendor/bundle/ruby/gem.rb` is denied with category `dependency or build output`. Files under `.codegrasp/` never appear in the listing.
+  - `vendor/bundle/ruby/gem.rb` is denied with category `dependency or build output`. Files under `.conv-map/` never appear in the listing.
   - `Gemfile.lock` is skipped as a lockfile, not denied.
   - The binary image is skipped as `binary`. The Latin-1 file is skipped as `not UTF-8`. With the size limit patched to 100 bytes, a larger file is skipped as `too large`.
   - The symlink to a file outside the repo is skipped as `not a regular file`, and its target is never read.
@@ -375,7 +375,7 @@ The test helper adds these to the temporary copy at run time: `.env`, `.envrc`, 
 - **Goal.** A chunk record, Markdown sections with heading paths, line windows for other text, and the situated text builder that EP-04 will use.
 - **Requirements.** F-7 acceptance for Markdown. The EP-03 Markdown story. F-7's "with the path and the name in the text".
 - **Dependencies.** Walk and ignore.
-- **Files.** `src/codegrasp/chunk.py`, `tests/test_chunk.py`.
+- **Files.** `src/converse_map/chunk.py`, `tests/test_chunk.py`.
 - **Approach.**
   - A chunk is a frozen dataclass: `path`, `start_line`, `end_line`, `kind`, `symbol`, `heading`, and `text`. Lines start at 1, and the range includes both ends.
   - The chunk entry point picks Ruby, Markdown (`.md`, `.markdown`), or line windows, by file name.
@@ -402,7 +402,7 @@ The test helper adds these to the temporary copy at run time: `.env`, `.envrc`, 
 - **Goal.** Split Ruby on the tree-sitter syntax tree by the rules in High-Level Technical Design.
 - **Requirements.** F-7 acceptance for Ruby. The EP-03 code story. The EP-03 done-when line "one chunk per method".
 - **Dependencies.** Markdown and plain-text chunks, for the chunk record, the windows, and the caps.
-- **Files.** `src/codegrasp/chunk.py`, `tests/test_chunk_ruby.py`, and the Ruby fixture files listed in Output Structure.
+- **Files.** `src/converse_map/chunk.py`, `tests/test_chunk_ruby.py`, and the Ruby fixture files listed in Output Structure.
 - **Approach.**
   - One parser for Ruby is created on first use and then reused.
   - The tree walk carries the qualified scope. It enters `class`, `module`, and `singleton_class` bodies. A `singleton_class` body switches the method separator to `.`.
@@ -431,42 +431,42 @@ The test helper adds these to the temporary copy at run time: `.env`, `.envrc`, 
 
 ### The SQLite store (F-8)
 
-- **Goal.** `.codegrasp/index.sqlite` with schema version 1, plus the SQLite operations the index run needs: create, open with a version check, lock, probe the lock, set the run state, replace one file, remove one file, rebuild, and a read-only open.
+- **Goal.** `.conv-map/index.sqlite` with schema version 1, plus the SQLite operations the index run needs: create, open with a version check, lock, probe the lock, set the run state, replace one file, remove one file, rebuild, and a read-only open.
 - **Requirements.** F-8 story and acceptance. The EP-03 store and incremental stories. AGENTS.md hard rule 4.
 - **Dependencies.** Ruby chunks, for the chunk record.
-- **Files.** `src/codegrasp/store.py`, `tests/test_store.py`.
+- **Files.** `src/converse_map/store.py`, `tests/test_store.py`.
 - **Approach.**
-  - Create `.codegrasp/` and write `.codegrasp/.gitignore` with the single line `*` when it is missing. The index run calls this only after every start check has passed.
-  - Open with `PRAGMA journal_mode=WAL`, `PRAGMA foreign_keys=ON`, and a busy timeout. Read `PRAGMA user_version`: 0 means new, so create the schema from the ERD and set it to 1. Any other version raises the error with exit code 2 that names `codegrasp index --rebuild`. So does a file that SQLite cannot open as a database.
-  - The run lock: take `fcntl.flock` exclusively and without blocking on `.codegrasp/index.lock`. If another holder has it, raise the error with exit code 2: "an index run is still going in this repo (it may be an earlier call that timed out); call status to see when it ends". The wording suits a person and an agent, and EP-05's MCP tool passes it on unchanged.
-  - The lock probe for `status`: when `.codegrasp/index.lock` exists, open it read-only and try a non-blocking shared lock. Failure means a run holds it. Release at once. Never create the file.
+  - Create `.conv-map/` and write `.conv-map/.gitignore` with the single line `*` when it is missing. The index run calls this only after every start check has passed.
+  - Open with `PRAGMA journal_mode=WAL`, `PRAGMA foreign_keys=ON`, and a busy timeout. Read `PRAGMA user_version`: 0 means new, so create the schema from the ERD and set it to 1. Any other version raises the error with exit code 2 that names `conv-map index --rebuild`. So does a file that SQLite cannot open as a database.
+  - The run lock: take `fcntl.flock` exclusively and without blocking on `.conv-map/index.lock`. If another holder has it, raise the error with exit code 2: "an index run is still going in this repo (it may be an earlier call that timed out); call status to see when it ends". The wording suits a person and an agent, and EP-05's MCP tool passes it on unchanged.
+  - The lock probe for `status`: when `.conv-map/index.lock` exists, open it read-only and try a non-blocking shared lock. Failure means a run holds it. Release at once. Never create the file.
   - The run state: set the `meta` row `run_state` to `running` or `complete`.
   - Replace one file, in one transaction: upsert its `files` row with `INSERT INTO files ... ON CONFLICT(path) DO UPDATE`, delete its old chunks, and insert the new chunks. Never `INSERT OR REPLACE`.
   - Remove one file: delete its `files` row, and the cascade removes its chunks.
   - Rebuild: under the lock, delete `index.sqlite`, `index.sqlite-wal`, and `index.sqlite-shm`, then create fresh.
   - Read-only open for `status`: the SQLite `mode=ro` URI. When there is no index file, it reports that and opens nothing. A read-only open of an existing WAL index may create the `-wal` and `-shm` files; the index content never changes.
 - **Test scenarios.** In `tests/test_store.py`:
-  - The first open creates `.codegrasp/index.sqlite` and `.codegrasp/.gitignore`. The `.gitignore` holds exactly `*`. Nothing is created outside `.codegrasp/`.
+  - The first open creates `.conv-map/index.sqlite` and `.conv-map/.gitignore`. The `.gitignore` holds exactly `*`. Nothing is created outside `.conv-map/`.
   - Replacing one file's three chunks with two chunks leaves exactly two chunks for that file, not zero and not five. Another file's chunk ids stay the same.
   - Replacing a file twice keeps one `files` row with the second hash.
   - Removing a file removes its chunks.
-  - An index with `user_version` 99 raises the error with exit code 2, and the message names `codegrasp index --rebuild`. A rebuild then gives a version-1 index.
+  - An index with `user_version` 99 raises the error with exit code 2, and the message names `conv-map index --rebuild`. A rebuild then gives a version-1 index.
   - While one lock is held, a second lock attempt raises the "an index run is still going in this repo" error. The lock probe reports "held". After release, a lock attempt succeeds, and the probe reports "free".
   - The lock probe on a folder with no lock file reports "free" and creates no file.
   - An error raised midway through replacing a file's chunks rolls that file back: its old chunks and old hash remain.
-  - A read-only open with no index returns "missing", and no `.codegrasp/` folder appears.
-- **Verification.** F-8 acceptance holds: the index file exists only under `.codegrasp/`.
+  - A read-only open with no index returns "missing", and no `.conv-map/` folder appears.
+- **Verification.** F-8 acceptance holds: the index file exists only under `.conv-map/`.
 
 ### The index run, the status report, and the commands (EP-03)
 
-- **Goal.** The index run and the status report in `src/codegrasp/index.py`, and `codegrasp index` and `codegrasp status` in text and with `--json`, with the INDEX exit codes and text output.
+- **Goal.** The index run and the status report in `src/converse_map/index.py`, and `conv-map index` and `conv-map status` in text and with `--json`, with the INDEX exit codes and text output.
 - **Requirements.** The EP-03 done-when lines. The INDEX command table, status shape, text output, and exit codes. F-8's "delete one folder and rebuild".
 - **Dependencies.** The SQLite store. Walk and ignore. Both chunk units.
-- **Files.** `src/codegrasp/index.py`, `src/codegrasp/cli.py`, `tests/test_index.py`, `README.md`.
+- **Files.** `src/converse_map/index.py`, `src/converse_map/cli.py`, `tests/test_index.py`, `README.md`.
 - **Approach.**
-  - The index run follows the flow in High-Level Technical Design, in that order: the repo check; the slot where EP-04 adds its key check; create `.codegrasp/`; take the lock; the rebuild deletion; open and check the version; `run_state` to `running`; the walk; removals of files no longer listed or vanished; the per-file replace for new and changed files; `run_state` to `complete` and the last index time.
+  - The index run follows the flow in High-Level Technical Design, in that order: the repo check; the slot where EP-04 adds its key check; create `.conv-map/`; take the lock; the rebuild deletion; open and check the version; `run_state` to `running`; the walk; removals of files no longer listed or vanished; the per-file replace for new and changed files; `run_state` to `complete` and the last index time.
   - The report is a plain dictionary of counts: the repo, the index path, files (seen, indexed, new, changed, unchanged, removed), skipped files by reason, denied files by category, chunks (total and written), seconds, and `stopped_early` (null on a complete run). It lists no paths.
-  - A write that fails partway, such as a full disk, stops the run with the error at exit code 1. The message says what failed and how far the run got, for example "index stopped: disk full; 412 of 1,261 files done; run `codegrasp index` again to resume". With `--json`, stdout also holds the report with the counts reached so far and `stopped_early` set to that reason. `run_state` stays `running`.
+  - A write that fails partway, such as a full disk, stops the run with the error at exit code 1. The message says what failed and how far the run got, for example "index stopped: disk full; 412 of 1,261 files done; run `conv-map index` again to resume". With `--json`, stdout also holds the report with the counts reached so far and `stopped_early` set to that reason. `run_state` stays `running`.
   - The status report is a plain dictionary: the repo, the index path, `state` and its `reason` (null when `ready`), the schema version, the last index time, the counts of files indexed, chunks, and skipped files by reason, and an empty `lenses` list, which EP-04 fills. It follows the state table in High-Level Technical Design, never takes the lock, and never changes the index.
   - Both commands take `--repo` (default: the git top level of the current directory) and `--json`. `index` also takes `--rebuild`. EP-05's MCP tools will call the same two functions and return the same dictionaries.
   - Text output follows the INDEX "Text output" rule: one `label: value` line per fact. For `status`, the state line and its reason print first when the state is not `ready`. For `index`, a problem prints first.
@@ -477,18 +477,18 @@ The test helper adds these to the temporary copy at run time: `.env`, `.envrc`, 
   - After a one-line edit to `app/models/invoice.rb`, `index` reports 1 changed. The chunk ids of every other file are unchanged. This is the second EP-03 done-when line.
   - After `docs/guide.md` is deleted, `index` reports 1 removed, and its chunks are gone.
   - A new untracked Markdown file is indexed on the next run.
-  - The fake sentinel from `.env`, `.envrc`, `config/master.key`, and `config/database.yml` appears nowhere in the raw bytes of any file under `.codegrasp/` (including the WAL file) or of the `--json` output. The report counts four denied files in the `secret` category and lists no path.
+  - The fake sentinel from `.env`, `.envrc`, `config/master.key`, and `config/database.yml` appears nowhere in the raw bytes of any file under `.conv-map/` (including the WAL file) or of the `--json` output. The report counts four denied files in the `secret` category and lists no path.
   - A file that was indexed and then becomes binary loses its chunks on the next run and counts as skipped.
   - With the replace patched to raise `OSError` on the second file, `index` exits 1. Stderr names the error and "1 of" the file count. `index --json` prints the report with `stopped_early` set. `status` then reports `incomplete` with its reason. A rerun without the patch exits 0, and `status` reports `ready`.
-  - One test per status state: `missing` on a fresh copy (and no `.codegrasp/` folder appears); `indexing` while the test holds the run lock; `incomplete` after the stopped run above; `needs_rebuild` with a garbage file at `.codegrasp/index.sqlite` and with `user_version` 99; `ready` after a full run. Each non-ready state has a reason that names the next step, and every state exits 0.
-  - A garbage file at `.codegrasp/index.sqlite` makes `index` exit 2 and name `--rebuild`. `index --rebuild` exits 0 and fixes it.
-  - After `index`, `git status --porcelain` in the fixture repo shows no `.codegrasp` entry.
+  - One test per status state: `missing` on a fresh copy (and no `.conv-map/` folder appears); `indexing` while the test holds the run lock; `incomplete` after the stopped run above; `needs_rebuild` with a garbage file at `.conv-map/index.sqlite` and with `user_version` 99; `ready` after a full run. Each non-ready state has a reason that names the next step, and every state exits 0.
+  - A garbage file at `.conv-map/index.sqlite` makes `index` exit 2 and name `--rebuild`. `index --rebuild` exits 0 and fixes it.
+  - After `index`, `git status --porcelain` in the fixture repo shows no `.conv-map` entry.
   - `index --json` prints exactly one JSON object, and stderr is empty.
   - `status --json` after `index` reports `ready` with counts that match the tables and an empty `lenses` list.
-  - The text output of `status` with state `missing` starts with the state line and the reason "no index yet: call the index tool, or run `codegrasp index`".
-  - `index` in a folder that is not a git repo exits 2, prints `codegrasp: <reason>` to stderr, and prints nothing to stdout. No `.codegrasp/` folder appears there.
+  - The text output of `status` with state `missing` starts with the state line and the reason "no index yet: call the index tool, or run `conv-map index`".
+  - `index` in a folder that is not a git repo exits 2, prints `conv-map: <reason>` to stderr, and prints nothing to stdout. No `.conv-map/` folder appears there.
   - While the test holds the run lock, `index` exits 2 with the "an index run is still going in this repo" message.
-  - After the whole `.codegrasp/` folder is deleted, `index` rebuilds from scratch and exits 0.
+  - After the whole `.conv-map/` folder is deleted, `index` rebuilds from scratch and exits 0.
   - `--repo` pointing at a subfolder of the fixture repo resolves to the repo's top level.
 - **Verification.** Both EP-03 done-when lines pass as named tests, every status state has a test, and the README commands work as written.
 
@@ -499,8 +499,8 @@ The test helper adds these to the temporary copy at run time: `.env`, `.envrc`, 
 - **Walk (F-17, F-18).** The deny patterns, in gitignore glob syntax, with a category each: anchored root folders with a leading slash, and any-depth folders and names without one. F-17 passes each one to ripgrep as `--glob '!pattern'` and proves the fixture sentinel never reaches ripgrep output. The matcher. The listed paths: F-18 treats a location as ignored when it is denied or not listed. `.ruby-lsp/` is already denied, so F-18 does not touch the walk. The child-environment helper, so ripgrep and the language server never receive `OPENROUTER_API_KEY`.
 - **Chunk (EP-04).** The chunk fields, and the situated text builder. EP-04 adds the keyword text builder next to it, feeds the situated text to FTS5 and to the embedder, and shows the raw text as the snippet.
 - **Store (EP-04, EP-05).** SQLite work only. Schema version 1 in `user_version`, and the three tables. The per-file replace, with its upsert rule. The run lock, the lock probe, the run-state row, and the read-only open. EP-04 raises the version to 2 and adds its columns and tables, which is a rebuild.
-- **Index (EP-04, EP-05).** `src/codegrasp/index.py` holds the index run and the status report, both returning plain dictionaries. EP-04 inserts its key check in the named slot, before `.codegrasp/` is created, and adds its counts to the report and its lens entries to the `lenses` list. EP-05's MCP tools return the dictionaries as they are. An MCP server opens the index per call, because `--rebuild` deletes the old file.
-- **CLI (EP-04, EP-05, F-17, F-18).** `main(argv) -> int`. New subcommands follow the same pattern: `--repo` and `--json`, and the one error type with a message and an exit code of 2 or 1. The `codegrasp: ` prefix on stderr. The INDEX text output rule.
+- **Index (EP-04, EP-05).** `src/converse_map/index.py` holds the index run and the status report, both returning plain dictionaries. EP-04 inserts its key check in the named slot, before `.conv-map/` is created, and adds its counts to the report and its lens entries to the `lenses` list. EP-05's MCP tools return the dictionaries as they are. An MCP server opens the index per call, because `--rebuild` deletes the old file.
+- **CLI (EP-04, EP-05, F-17, F-18).** `main(argv) -> int`. New subcommands follow the same pattern: `--repo` and `--json`, and the one error type with a message and an exit code of 2 or 1. The `conv-map: ` prefix on stderr. The INDEX text output rule.
 - **Tests (every later plan).** The fixture repo helper in `tests/conftest.py`, with its one shared `sample_repo` and its run-time secret files. A later plan adds its extra files into the temporary copy. The network guard: key removed, socket connects and name lookups blocked.
 
 ---
@@ -512,8 +512,8 @@ The test helper adds these to the temporary copy at run time: `.env`, `.envrc`, 
 | Suite | `uv run pytest` | Before every commit and before push | Behavior, with no API key and no network |
 | Lockfile | `uv sync --locked` | In CI | `uv.lock` matches `pyproject.toml` |
 | CI | The GitHub Actions test workflow | On the pull request | The suite on Linux in a clean environment |
-| Dogfood | `uv run codegrasp index`, then `uv run codegrasp status`, in this repo | Once before the pull request | A real repo indexes, `status` reports `ready`, and `git status` stays clean |
-| Miela run (optional) | `uv run codegrasp index --repo <path to miela_app>` | Once before the pull request | Real chunk counts and run time. It writes only `.codegrasp/` in Miela. |
+| Dogfood | `uv run conv-map index`, then `uv run conv-map status`, in this repo | Once before the pull request | A real repo indexes, `status` reports `ready`, and `git status` stays clean |
+| Miela run (optional) | `uv run conv-map index --repo <path to miela_app>` | Once before the pull request | Real chunk counts and run time. It writes only `.conv-map/` in Miela. |
 | Review gate | `/ce-code-review`, then `/ie-review`, then `/cubic-loop` in local mode | On the exact pull request head | The AGENTS.md review gate |
 
 ---

@@ -1,8 +1,8 @@
 # STATUS
 
-**What this is:** CodeGrasp gives a coding agent one call to find the right place in a repo.
-**What we finished:** The MCP tools take a repo path per call, the index tool can build and resume, and the result includes tokens and cost (EP-05, F-11).
-**What you do next:** Review the open pull request for that change. David merges.
+**What this is:** Map gives a coding agent one call to find the right place in a repo.
+**What we finished:** Four checked plans for the release track, and the repo is now named `converse-map` (F-23 to F-26, EP-09).
+**What you do next:** Start pull request one of the install plan, after you read open pull requests #47 and #48 (F-23).
 
 ## Board
 
@@ -10,9 +10,10 @@ Use only these ids. They live in `docs/PRD.md`, `docs/EPICS.md`, and `docs/ROADM
 
 | Id | Meaning |
 |---|---|
-| F-1 to F-21 | Features in the product requirements. F-21 is the Augment comparison. |
-| EP-01 to EP-08 | Epics |
+| F-1 to F-26 | Features in the product requirements. F-21 is the Augment comparison. F-22 is code and docs side by side. F-23 to F-26 are the release track: install in one step, the public comparison, the project site, and setup and usage skills. |
+| EP-01 to EP-09 | Epics. EP-09 is release and adoption. |
 | Phase 1, Phase 2, Phase 3 | Build order in the roadmap |
+| Release track | F-23 to F-26, beside the phases. Its worklist is `docs/plans/INDEX-release.md`. |
 
 The Phase 1 plans use these ids. Their worklist, in build order, is `docs/plans/INDEX-phase-1.md`.
 
@@ -30,13 +31,13 @@ Do not invent a second set of labels in chat.
 These replace the 2026-09-29 decisions on issues #18 and #20.
 
 - Issue #18: David asked for a recommendation. The missing-key message now suits both readers, and it keeps the key in the environment, never in a client's settings file: "export it in your shell and run the command again, or export it in the shell that starts the agent and restart the agent".
-- Issue #20: every index run writes `.codegrasp/last-run.log`. A run that stops after it did work can name that log at the end of its message (the INDEX gives the exact rule), so debugging can start there. A linked copy of the log (for example one kept with `ln`) never locks the folder: each run removes a link, a hard link, or a pipe at the log path and never follows it.
+- Issue #20: every index run writes `.conv-map/last-run.log`. A run that stops after it did work can name that log at the end of its message (the INDEX gives the exact rule), so debugging can start there. A linked copy of the log (for example one kept with `ln`) never locks the folder: each run removes a link, a hard link, or a pipe at the log path and never follows it.
 
 ## Decisions on 2026-10-16
 
 This replaces the log file and its link rule in the 2026-09-30 decision on issue #20.
 
-- Issue #22: each `codegrasp index` run that takes the run lock writes its own log. This includes a run refused after the lock. The path is `.codegrasp/logs/<UTC start time>.log`. When that name is not later than the newest log's name, the log takes one second after it. So names sort in run order. A new log removes the oldest, so the newest 10 stay. A stop message names that run's own log. A retry cannot remove it: it goes only when 10 newer logs exist. A stopped log describes only its own run. When the index is `incomplete`, `status` names the latest log, the newest one that is a file. A run refused before the lock still writes no log: no key, a failed `--rebuild` key check, or another run going. Issue #25 (tokens, cost, and commit for each run and search) is separate.
+- Issue #22: each `conv-map index` run that takes the run lock writes its own log. This includes a run refused after the lock. The path is `.conv-map/logs/<UTC start time>.log`. When that name is not later than the newest log's name, the log takes one second after it. So names sort in run order. A new log removes the oldest, so the newest 10 stay. A stop message names that run's own log. A retry cannot remove it: it goes only when 10 newer logs exist. A stopped log describes only its own run. When the index is `incomplete`, `status` names the latest log, the newest one that is a file. A run refused before the lock still writes no log: no key, a failed `--rebuild` key check, or another run going. Issue #25 (tokens, cost, and commit for each run and search) is separate.
 
 ## Decisions on 2026-10-23
 
@@ -47,6 +48,7 @@ This replaces the log file and its link rule in the 2026-09-30 decision on issue
 ## Open questions for David
 
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
-- Pull request #24: the plan asks for a recorded Claude Code and Grok client check in the README. Nobody has run it yet.
-- A server asks for a restart after an upgrade (issue #13). Say if that should change.
+- EP-05 The agent connection (merged in pull request #24): the plan asks for a recorded Claude Code and Grok client check in the README. Nobody has run it or recorded it yet.
+- EP-05 The agent connection (merged in pull request #24) also refuses a first build that stopped early, and a server asks for a restart after an upgrade (issue #13). Say if either should change.
 - Issue #12 is still a design call.
+- The release track has open decisions in the table "Decisions for David" in `docs/plans/INDEX-release.md`. Two of them block work: the key in Docker (pull request two of F-23, install in one step), and the public repo for the question set (F-24, the public comparison).

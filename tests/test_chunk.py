@@ -2,7 +2,7 @@ import time
 
 from conftest import FIXTURES, spans
 
-from codegrasp import chunk
+from converse_map import chunk
 
 GUIDE = (FIXTURES / "sample_repo/docs/guide.md").read_text()
 

@@ -5,6 +5,8 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 *.pyc
+.conv-map/
 .codegrasp/
 .DS_Store
 evals/results/artifacts/
+.expectation-fit/

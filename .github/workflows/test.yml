@@ -17,5 +17,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
+      # Exact search (F-17) calls ripgrep, so its tests run here instead of skipping.
+      - run: sudo apt-get update && sudo apt-get install -y ripgrep && rg --version
       - run: uv sync --locked
-      - run: uv run pytest
+      - run: uv run pytest -rs

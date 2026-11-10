@@ -7,7 +7,7 @@ import urllib.error
 
 import pytest
 
-from codegrasp import chunk, cli, embed, index, search, store, walk
+from converse_map import chunk, cli, embed, index, search, store, walk
 from conftest import failing, git, http_error
 from test_index import db, index_json, run_cli
 
@@ -84,7 +84,7 @@ def test_a_much_better_note_still_beats_code():
 
 
 @pytest.mark.parametrize("path, second", [
-    ("app/models/invoice.rb", False), ("app/test_helpers.rb", False), ("src/codegrasp/search.py", False),
+    ("app/models/invoice.rb", False), ("app/test_helpers.rb", False), ("src/converse_map/search.py", False),
     ("README.md", True), ("docs/x.markdown", True), ("test/lib/a_test.rb", True), ("spec/a_spec.rb", True),
     ("tests/test_search.py", True), ("lib/foo_test.rb", True), ("docs/NOTES.MD", True), ("Spec/a.rb", True),
     # Each rule on its own: a top-level test folder, a _test.py name, a test_*.py name.
@@ -105,15 +105,15 @@ def test_with_no_key_the_vector_lens_is_skipped_and_keyword_hits_remain(capsys, 
 def test_with_no_index_search_is_bad_setup(capsys, sample_repo):
     code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(sample_repo))
     assert code == 2 and out == ""
-    assert err.startswith("codegrasp: no index yet: ") and "`codegrasp index`" in err
-    assert not (sample_repo / ".codegrasp").exists()
+    assert err.startswith("conv-map: no index yet: ") and "`conv-map index`" in err
+    assert not (sample_repo / ".conv-map").exists()
 
 
 def test_another_model_is_refused_with_no_network_call(capsys, indexed, fake_openrouter):
     with db(indexed) as conn:
         conn.execute("UPDATE meta SET value = 'openai/text-embedding-3-small' WHERE key = 'model'")
     code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(indexed))
-    assert code == 2 and "codegrasp index --rebuild" in err and fake_openrouter.requests == []
+    assert code == 2 and "conv-map index --rebuild" in err and fake_openrouter.requests == []
 
 
 def test_query_syntax_cannot_break_the_keyword_lens(capsys, indexed):
@@ -200,7 +200,7 @@ def test_after_a_run_that_stopped_early_each_answered_lens_says_so(capsys, index
 
 
 def test_search_never_changes_the_index(capsys, indexed):
-    folder = indexed / ".codegrasp"
+    folder = indexed / ".conv-map"
 
     def files():
         # A read may add SQLite's -shm file (shared memory) and an empty -wal file. A write in
@@ -251,14 +251,14 @@ def test_the_text_printer_marks_a_one_line_hit_with_one_line_number():
 
 
 def test_search_refuses_an_index_that_git_tracks(capsys, indexed):
-    git(indexed, "add", "-f", ".codegrasp/index.sqlite")  # a planted index would feed an agent's context
+    git(indexed, "add", "-f", ".conv-map/index.sqlite")  # a planted index would feed an agent's context
     code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(indexed))
-    assert code == 2 and out == "" and "git tracks files under .codegrasp/" in err
+    assert code == 2 and out == "" and "git tracks files under .conv-map/" in err
 
 
 def test_search_refuses_a_linked_index_folder(capsys, sample_repo, tmp_path):
     (tmp_path / "elsewhere").mkdir()
-    (sample_repo / ".codegrasp").symlink_to(tmp_path / "elsewhere")
+    (sample_repo / ".conv-map").symlink_to(tmp_path / "elsewhere")
     code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(sample_repo))
     assert code == 2 and "is a link, holds a link, or is not a folder" in err
 
@@ -401,7 +401,7 @@ def test_with_no_index_file_while_a_run_holds_the_lock_search_says_so(capsys, sa
     store.ensure_folder(sample_repo)
     with store.run_lock(sample_repo):
         code, out, err = run_cli(capsys, "search", "invoice", "--repo", str(sample_repo))
-    assert code == 2 and out == "" and err == f"codegrasp: {index.INDEXING}\n"
+    assert code == 2 and out == "" and err == f"conv-map: {index.INDEXING}\n"
 
 
 def test_search_asks_openrouter_before_it_opens_its_read_snapshot(capsys, indexed, fake_openrouter, monkeypatch):

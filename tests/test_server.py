@@ -15,8 +15,8 @@ import anyio
 import pytest
 from mcp import Client, StdioServerParameters
 
-from codegrasp import CodegraspError, chunk, cli, embed, index, search, server, store, walk
-from codegrasp.server import build_server
+from converse_map import MapError, chunk, cli, embed, index, search, server, store, walk
+from converse_map.server import build_server
 from conftest import FAKE_SECRET, failing, git, http_error
 from test_index import db, index_json, run_cli, status_json
 from test_search import lens, small_repo
@@ -58,8 +58,8 @@ def command_message(capsys, *args, code=2) -> str:
     if code == 2:
         assert out == ""
     last = err.splitlines()[-1]
-    assert last.startswith("codegrasp: ")
-    return last.removeprefix("codegrasp: ")
+    assert last.startswith("conv-map: ")
+    return last.removeprefix("conv-map: ")
 
 
 def digest(path: Path) -> str:
@@ -74,7 +74,7 @@ def two_file_repo(tmp_path):
 
 
 def child_server(*args, cwd):
-    return StdioServerParameters(command=sys.executable, args=["-m", "codegrasp", "serve", *args], cwd=cwd)
+    return StdioServerParameters(command=sys.executable, args=["-m", "converse_map", "serve", *args], cwd=cwd)
 
 
 @pytest.mark.anyio
@@ -98,7 +98,7 @@ async def test_status_with_no_index_is_a_normal_result(sample_repo):
         result = await client.call_tool("status", {})
     assert result.is_error is False
     parsed = json.loads(tool_text(result))
-    assert parsed["state"] == "missing" and "codegrasp index" in parsed["reason"]
+    assert parsed["state"] == "missing" and "conv-map index" in parsed["reason"]
     estimate = parsed["estimate"]
     assert estimate["files"] >= 1 and estimate["bytes"] > 0
     assert estimate["tokens"] == "unknown" and estimate["cost"] == "unknown"
@@ -119,7 +119,7 @@ async def test_a_child_server_answers_status_without_a_key(capsys, sample_repo, 
 def test_a_child_with_stdin_closed_writes_nothing_and_exits_0(sample_repo):
     root = str(walk.repo_root(sample_repo))
     proc = subprocess.run(
-        [sys.executable, "-m", "codegrasp", "serve", "--repo", root],
+        [sys.executable, "-m", "converse_map", "serve", "--repo", root],
         input=b"",
         capture_output=True,
         timeout=30,
@@ -176,15 +176,18 @@ async def test_a_server_started_outside_a_repo_names_the_folder(tmp_path):
         async with Client(child_server(cwd=tmp_path)) as client:
             instructions = client.instructions
             result = await client.call_tool("status", {})
+            exact_result = await client.call_tool("exact", {"text": "x"})
     assert result.is_error is True
     assert tool_message(result, "status") == server.outside(f"not a git repository: {folder}")
+    assert exact_result.is_error is True
+    assert tool_message(exact_result, "exact") == server.outside(f"not a git repository: {folder}")
     assert instructions == server.outside(f"not a git repository: {folder}")
 
 
 def test_a_server_started_outside_a_repo_prints_the_startup_line(tmp_path):
     folder = os.path.realpath(tmp_path)
     proc = subprocess.run(
-        [sys.executable, "-m", "codegrasp", "serve"],
+        [sys.executable, "-m", "converse_map", "serve"],
         input=b"",
         capture_output=True,
         timeout=30,
@@ -210,7 +213,7 @@ async def test_serve_from_a_subfolder_binds_the_git_root(sample_repo):
 
 
 HOME_FOLDER = (
-    "/Users/example is your home folder, and CodeGrasp does not index it, because it holds private "
+    "/Users/example is your home folder, and conv-map does not index it, because it holds private "
     "files that no deny list can name; use --repo with a folder that is its own git repo"
 )
 
@@ -219,7 +222,7 @@ HOME_FOLDER = (
 @pytest.mark.parametrize(
     ("error", "message"),
     [
-        (CodegraspError(HOME_FOLDER), HOME_FOLDER),
+        (MapError(HOME_FOLDER), HOME_FOLDER),
         (FileNotFoundError(2, "No such file or directory"), "[Errno 2] No such file or directory"),  # a deleted folder
     ],
 )
@@ -247,7 +250,7 @@ async def test_a_failed_resolution_keeps_its_own_message(monkeypatch, error, mes
 async def test_the_tool_list_states_what_each_tool_does(sample_repo):
     async with Client(build_server(str(sample_repo))) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
-    assert set(tools) == {"status", "search", "index"}
+    assert set(tools) == {"status", "search", "index", "exact"}  # test_exact.py checks the exact tool
     assert all(tool.output_schema is None for tool in tools.values())
     status, search_tool, index_tool = tools["status"], tools["search"], tools["index"]
     assert set(status.input_schema["properties"]) == {"repo"}
@@ -373,7 +376,7 @@ async def test_the_index_tool_names_a_rebuild_when_the_key_is_missing(capsys, sa
         result = await client.call_tool("index", {})
     assert result.is_error is True
     payload = tool_payload(result)
-    assert "codegrasp index --rebuild" in payload["message"]
+    assert "conv-map index --rebuild" in payload["message"]
     assert payload["next"] == server.NEXT_REBUILD
     assert "OPENROUTER_API_KEY" not in tool_text(result)
     assert fake_openrouter.requests == []
@@ -403,18 +406,18 @@ async def test_the_index_tool_refuses_a_first_build_with_no_key(sample_repo):
     payload = tool_payload(result)
     assert payload["message"] == embed.NO_KEY and payload["next"] == server.NEXT_KEY
     assert "report" not in payload
-    assert not (sample_repo / ".codegrasp").exists()
+    assert not (sample_repo / ".conv-map").exists()
 
 
 @pytest.mark.anyio
 async def test_the_index_tool_without_a_key_names_the_variable(capsys, sample_repo, fake_openrouter, monkeypatch):
     index_json(capsys, sample_repo)
     monkeypatch.delenv(embed.KEY)
-    before = digest(sample_repo / ".codegrasp/index.sqlite")
+    before = digest(sample_repo / ".conv-map/index.sqlite")
     async with Client(build_server(str(sample_repo))) as client:
         result = await client.call_tool("index", {})
     assert result.is_error is True and tool_message(result, "index") == embed.NO_KEY
-    assert digest(sample_repo / ".codegrasp/index.sqlite") == before
+    assert digest(sample_repo / ".conv-map/index.sqlite") == before
 
 
 @pytest.mark.anyio
@@ -514,7 +517,7 @@ async def test_search_against_another_model_names_the_rebuild(capsys, sample_rep
         result = await client.call_tool("search", {"question": "invoice"})
     assert result.is_error is True
     message = tool_message(result, "search")
-    assert "codegrasp index --rebuild" in message
+    assert "conv-map index --rebuild" in message
     assert message == command_message(capsys, "search", "invoice", "--repo", str(sample_repo))
     assert tool_payload(result)["next"] == server.NEXT_REBUILD_THEN_SEARCH
 
@@ -537,7 +540,7 @@ async def test_a_first_build_that_stopped_resumes_through_the_index_tool(capsys,
 
 
 def stop_the_first_build(capsys, repo, fake_openrouter):
-    """A first `codegrasp index` that stops at its first request: the index exists, and no run finished."""
+    """A first `conv-map index` that stops at its first request: the index exists, and no run finished."""
     fake_openrouter.every = failing(lambda: http_error(503, "No instances available"))
     assert run_cli(capsys, "index", "--repo", str(repo))[0] == 1
     fake_openrouter.every = None
@@ -639,7 +642,7 @@ async def test_the_index_tool_resumes_when_status_was_read_before_the_stop(capsy
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("change", ["source", "source unreadable", "parser", "parser removed"])
-async def test_a_server_asks_for_a_restart_after_codegrasp_changes_on_disk(
+async def test_a_server_asks_for_a_restart_after_the_code_changes_on_disk(
     capsys, sample_repo, fake_openrouter, monkeypatch, tmp_path, change
 ):
     index_json(capsys, sample_repo)
@@ -651,8 +654,8 @@ async def test_a_server_asks_for_a_restart_after_codegrasp_changes_on_disk(
     monkeypatch.setattr(server, "_SOURCE", source)
     async with Client(build_server(str(sample_repo))) as client:
         assert client.instructions == (
-            f"CodeGrasp for the git repo at {sample_repo}. "
-            "Pass repo on index, search, or status to use a different git repo on this machine."
+            f"conv-map for the git repo at {sample_repo}. "
+            "Pass repo on index, search, exact, or status to use a different git repo on this machine."
         )
         (source / ".#walk.py").symlink_to(source / "gone")  # an editor's lock file is not code
         assert (await client.call_tool("status", {})).is_error is False
@@ -674,7 +677,7 @@ async def test_a_server_asks_for_a_restart_after_codegrasp_changes_on_disk(
                 raise PackageNotFoundError("tree-sitter")
 
             monkeypatch.setattr(chunk, "installed_parser", gone)
-        for name, arguments in (("status", {}), ("search", {"question": "invoice"}), ("index", {})):
+        for name, arguments in (("status", {}), ("search", {"question": "invoice"}), ("index", {}), ("exact", {"text": "x"})):
             result = await client.call_tool(name, arguments)
             assert result.is_error is True
             assert tool_message(result, name) == server.RESTART
@@ -685,7 +688,7 @@ async def test_a_server_asks_for_a_restart_after_codegrasp_changes_on_disk(
 @pytest.mark.anyio
 async def test_a_tracked_index_asks_for_git_rm_before_a_rebuild(capsys, sample_repo, fake_openrouter):
     index_json(capsys, sample_repo)
-    git(sample_repo, "add", "-f", ".codegrasp/index.sqlite")
+    git(sample_repo, "add", "-f", ".conv-map/index.sqlite")
     fake_openrouter.requests.clear()
     async with Client(build_server(str(sample_repo))) as client:
         refused = await client.call_tool("index", {})
@@ -709,7 +712,7 @@ async def test_a_call_can_name_another_repo(sample_repo, tmp_path, fake_openrout
     assert tool_payload(built)["repo"] == root and tool_payload(built)["files"]["new"] >= 1
     assert any(hit["path"] == "lib/a.rb" for hit in tool_payload(found)["hits"])
     assert tool_payload(home)["repo"] == str(walk.repo_root(sample_repo))
-    assert not (sample_repo / ".codegrasp").exists()
+    assert not (sample_repo / ".conv-map").exists()
 
 
 @pytest.mark.anyio
@@ -750,7 +753,7 @@ async def test_a_call_refuses_the_home_folder(sample_repo, monkeypatch):
     assert result.is_error is True
     assert "home folder" in tool_message(result, "index")
     assert tool_payload(result)["next"] == server.NEXT_PASS_REPO
-    assert not (sample_repo / ".codegrasp").exists()
+    assert not (sample_repo / ".conv-map").exists()
 
 
 @pytest.mark.anyio
