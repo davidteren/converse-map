@@ -318,3 +318,60 @@ def test_a_doc_comment_above_a_one_line_class_head_stays_with_the_class():
         ("class", "Foo", "# Doc"),
         ("method", "Foo#y", "class Foo; def y\n  end"),
     ]
+
+
+@pytest.mark.parametrize("keyword", ["if", "unless"])
+def test_a_method_inside_a_class_level_conditional_is_a_method_chunk(keyword):
+    text = f"class Foo\n  def a\n  end\n\n  {keyword} Rails.env.test?\n    def reset!\n      wipe\n    end\n  end\nend\n"
+    assert layout(chunks_of("lib/foo.rb", text)) == [
+        ("method", 2, 3, "Foo#a"),
+        ("code", 5, 5, "Foo"),
+        ("method", 6, 8, "Foo#reset!"),
+    ]
+
+
+def test_a_conditional_first_in_the_class_is_not_swallowed_by_the_head():
+    text = "class Foo\n  if Rails.env.test?\n    # Wipes the table.\n    def reset!\n    end\n\n    private def wipe\n    end\n  end\nend\n"
+    chunks = chunks_of("lib/foo.rb", text)
+    assert layout(chunks) == [
+        ("code", 2, 2, "Foo"),
+        ("method", 3, 5, "Foo#reset!"),
+        ("method", 7, 8, "Foo#wipe"),
+    ]
+    assert chunks[1].text.lstrip().startswith("# Wipes the table.")
+
+
+def test_a_conditional_of_plain_statements_stays_in_the_class_head():
+    text = (
+        "class Foo\n  belongs_to :seller\n  if Rails.env.production?\n    validates :total, presence: true\n  end\n"
+        "\n  def total\n  end\nend\n"
+    )
+    assert layout(chunks_of("lib/foo.rb", text)) == [("class", 1, 5, "Foo"), ("method", 7, 8, "Foo#total")]
+
+
+def test_methods_in_elsif_and_else_branches_are_method_chunks():
+    text = (
+        "class Foo\n  # Pick a store.\n  if redis?\n    def store\n    end\n  elsif memcache?\n    def store\n    end\n"
+        "  else\n    def store\n    end\n  end\nend\n"
+    )
+    assert layout(chunks_of("lib/foo.rb", text)) == [
+        ("code", 2, 3, "Foo"),
+        ("method", 4, 5, "Foo#store"),
+        ("code", 6, 6, "Foo"),
+        ("method", 7, 8, "Foo#store"),
+        ("code", 9, 9, "Foo"),
+        ("method", 10, 11, "Foo#store"),
+    ]
+
+
+def test_a_method_inside_a_top_level_conditional_is_a_method_chunk():
+    text = "if Rails.env.test?\n  def reset!\n  end\nend\n"
+    assert layout(chunks_of("lib/reset.rb", text)) == [("code", 1, 1, None), ("method", 2, 3, "reset!")]
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["if Rails.env.test?; def reset!; end; end", "def reset!; wipe; end if Rails.env.test?"],
+)
+def test_a_one_line_or_modifier_conditional_stays_one_statement(line):
+    assert layout(chunks_of("lib/foo.rb", f"class Foo\n  {line}\nend\n")) == [("class", 1, 2, "Foo")]

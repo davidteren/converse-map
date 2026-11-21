@@ -46,7 +46,7 @@ _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 
 # Bump RULES when a chunk rule changes, and when `situated_text`, `keyword_text`, or
 # `embed.DOCUMENT_PREFIX` changes: each changes what an index holds, so each needs a rebuild.
-RULES = 1
+RULES = 2
 
 
 def installed_parser() -> str:
@@ -229,7 +229,8 @@ class _RubyChunker:
     """Chunks for one Ruby file, by the rules in the EP-03 plan.
 
     A method is a chunk when it sits directly in a class, module, `class << self`,
-    or file body. A class or module gets a head chunk for its leading statements.
+    or file body, or in a branch of an `if` or `unless` there: those are not blocks.
+    A class or module gets a head chunk for its leading statements.
     Everything else groups into `code` chunks within the caps, and a statement
     over the caps is split along its block, or into line windows.
     """
@@ -285,8 +286,9 @@ class _RubyChunker:
         A call with no block around one method, such as `private def x` or `memoize def x`,
         puts no block between the method and its class, so the method is still a chunk.
         """
-        # NOTE: a `def` inside `if`/`unless` at class level stays in a code chunk, so its
-        # text is indexed without its own symbol. Descend into conditionals if search misses them.
+        # NOTE: a `def` inside a class-level `if`/`unless` is not returned here; `body` descends
+        # into the conditional instead (see `holds_method`). The single-line form, as in
+        # `if x; def y; end; end`, and the modifier form, `def y; end if x`, stay in a code chunk.
         if node.type in ("method", "singleton_method"):
             return node
         if node.type == "call" and node.child_by_field_name("block") is None:
@@ -295,6 +297,56 @@ class _RubyChunker:
             if len(inner) == 1 and inner[0].type in ("method", "singleton_method"):
                 return inner[0]
         return None
+
+    def branches(self, node: Node) -> list[tuple[int, int, list[Node]]]:
+        """Each branch of an `if` or `unless`: its header line span and its statements.
+
+        `elsif` and `else` are branches too, so all of them are treated the same.
+        """
+        result = []
+        branch: Node | None = node
+        while branch is not None:
+            if branch.type == "else":
+                result.append((_start(branch), _start(branch), list(branch.named_children)))
+                break
+            condition = branch.child_by_field_name("condition")
+            consequence = branch.child_by_field_name("consequence")
+            statements = _statements(branch, consequence)
+            if consequence is None:  # comments of an empty branch hang on the branch node
+                alternative = branch.child_by_field_name("alternative")
+                before = alternative.start_byte if alternative is not None else branch.end_byte
+                statements = [s for s in statements if s.start_byte < before]
+            result.append((_start(branch), _end(condition), statements))
+            branch = branch.child_by_field_name("alternative")
+        return result
+
+    def holds_method(self, node: Node) -> bool:
+        """True when an `if` or `unless` holds a method chunk in any branch, at any depth.
+
+        A method that shares its branch's header line, as in `if x; def y; end; end`, does
+        not count: that whole conditional stays one statement, as before.
+        """
+        if node.type not in ("if", "unless") or _end(node) == _start(node):
+            return False
+        found = False
+        for _, header_end, statements in self.branches(node):
+            for statement in statements:
+                if self.definition(statement) is not None:
+                    if _start(statement) <= header_end:
+                        return False
+                    found = True
+                elif statement.type in ("if", "unless") and self.holds_method(statement):
+                    found = True
+        return found
+
+    def conditional(self, node: Node, start: int, owner: str | None, singleton: bool) -> None:
+        """An `if` or `unless` that holds a method: a code chunk per header line, then each body.
+
+        The closing `end` belongs to no chunk.
+        """
+        for index, (header_start, header_end, statements) in enumerate(self.branches(node)):
+            self.emit(start if index == 0 else header_start, header_end, "code", owner)
+            self.body(statements, owner, singleton)
 
     def own_line(self, comment: Node) -> bool:
         """True when nothing but spaces comes before the comment on its line."""
@@ -335,7 +387,8 @@ class _RubyChunker:
             header = False
             method = self.definition(node)
             is_namespace = node.type in ("class", "module")
-            if (method is not None or is_namespace) and (group.start is None or _start(node) > group.end):
+            is_conditional = method is None and self.holds_method(node)
+            if (method is not None or is_namespace or is_conditional) and (group.start is None or _start(node) > group.end):
                 attached = self.leading(comments, node)
                 for comment in comments[: len(comments) - len(attached)]:
                     self.add(group, comment, owner)
@@ -344,6 +397,8 @@ class _RubyChunker:
                 start = _start(attached[0]) if attached else _start(node)
                 if method is not None:
                     self.emit(start, _end(node), "method", self.method_symbol(method, owner, singleton))
+                elif is_conditional:
+                    self.conditional(node, start, owner, singleton)
                 else:
                     self.namespace(node, start, owner)
                 continue
@@ -375,7 +430,9 @@ class _RubyChunker:
             (
                 index
                 for index, statement in enumerate(statements)
-                if statement.type in ("class", "module", "singleton_class") or self.definition(statement)
+                if statement.type in ("class", "module", "singleton_class")
+                or self.definition(statement)
+                or self.holds_method(statement)
             ),
             len(statements),
         )
