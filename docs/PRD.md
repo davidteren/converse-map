@@ -157,7 +157,7 @@ Chunks, file hashes, and vectors live in one SQLite file under `.conv-map/` in t
 
 ### F-9. Embeddings (P0)
 
-Vectors come from OpenRouter. The model is `voyageai/voyage-code-4`, its OpenRouter id. The model name is stored in the index. A different model means a full rebuild, not a mix of vectors.
+Vectors come from OpenRouter. The model is `voyageai/voyage-code-4`, its OpenRouter id. The model name is stored in the index. F-27 (a team embedding endpoint) lets a team name another model. A different model means a full rebuild, not a mix of vectors.
 
 **Story.** As David, I pay for embeddings with one API key, and I can see which model built the index.
 
@@ -305,7 +305,7 @@ Map can send its embedding calls to an endpoint that a team runs, with a token t
 
 **Story.** As a developer in a team, I point Map at the company's embedding endpoint and token, so I do not need my own OpenRouter key.
 
-**Acceptance.** With no new setting, Map calls OpenRouter with `OPENROUTER_API_KEY`, as it does today. One setting names the endpoint URL, one names the model, and one names the environment variable that holds the token. The token stays in the environment (shared decision 3 in docs/plans/INDEX-release.md). Map sends the OpenRouter-only provider field only to OpenRouter. The index records the endpoint and the model. An index run or a search with a different model stops, names both models, and says to rebuild, because vectors from two models do not match. `conv-map doctor` reports the endpoint and whether the token variable is set, never the token. The container of F-23 passes the settings by name. Tests use a local fake endpoint, never a real one. The README names a gateway as supported only after a run against it is recorded.
+**Acceptance.** With no new setting, Map calls OpenRouter with `OPENROUTER_API_KEY` and `voyageai/voyage-code-4`, as it does today. One setting names the endpoint URL, one names the model, and one names the environment variable that holds the token. The token stays in the environment (shared decision 3 in docs/plans/INDEX-release.md). Map sends the OpenRouter-only provider field only to OpenRouter. The index records the endpoint and the model. An index run or a search with a different model stops, names both models, and says to rebuild, because vectors from two models do not match. `conv-map doctor` reports the endpoint and whether the token variable is set, never the token. A message that says the code goes to OpenRouter names the endpoint in use instead. An index result reports the cost as "unknown" when the endpoint does not report it (shared decision 5). The README section "What leaves the machine" names the team endpoint as a place where code can go. The container of F-23 passes the settings by name. Tests use a local fake endpoint, never a real one. The README names a gateway as supported only after a run against it is recorded.
 
 ---
 
