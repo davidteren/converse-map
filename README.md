@@ -269,7 +269,6 @@ codex mcp add conv-map -- conv-map serve --repo "$PWD"
 command = "conv-map"   # or the full path, for example ~/.local/bin/conv-map written out in full, if Codex's PATH lacks it
 args = ["serve", "--repo", "/path/to/repo"]   # inside the repo, use ["serve"]
 env_vars = ["OPENROUTER_API_KEY"]
-tool_timeout_sec = 6000
 ```
 
 `env_vars` forwards `OPENROUTER_API_KEY` from the environment that launches Codex. The key stays in that environment. Do not pass the key with `codex mcp add --env`. Do not put the key in an `env = { ... }` table. Codex would store the value in plain text.
@@ -282,7 +281,7 @@ A long index sends a progress notification for each step while it embeds, when t
 
 Grok's `tool_timeout_sec` for that server defaults to 6000 seconds. Set it on the server entry in `~/.grok/config.toml`.
 
-Codex has two time limits on each server entry: `startup_timeout_sec`, to start the server, and `tool_timeout_sec`, for one tool call. Their defaults are short, and `codex mcp add` leaves them. Read the defaults in the [Codex MCP docs](https://developers.openai.com/codex/mcp). Set `tool_timeout_sec` to 6000 on the server entry in `~/.codex/config.toml`. A long index call needs the longer window.
+Codex has two time limits on each server entry: `startup_timeout_sec`, to start the server, and `tool_timeout_sec`, for one tool call. Their defaults are short, and `codex mcp add` leaves them. Read the defaults in the [Codex MCP docs](https://developers.openai.com/codex/mcp). Raise `tool_timeout_sec` on the server entry in `~/.codex/config.toml`, so a long index call has time to finish.
 
 No client check of `setup` is recorded yet. The check runs `setup` for Claude Code, Codex, and Grok on a real machine, calls `status`, runs `setup` again for no change, and runs the undo line. Its result goes here, with the date and each client's version.
 
