@@ -1,0 +1,21 @@
+docs/EPICS.md
+  s_4ca192dfa093ff::t_eb27811670404d 232
+docs/PRD.md
+  s_4ca192dfa093ff::t_77e90270fc20b6 308
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e6f5c5502d0088cd8421d97a79aefe847585c61c",
+  "prompts": {},
+  "sessions": {
+    "s_4ca192dfa093ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "85463526-5f6e-4911-87d7-aaecfb433922",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
