@@ -1,12 +1,12 @@
 # Release track plan index
 
-**What.** This is the worklist for the release track in [docs/ROADMAP.md](../ROADMAP.md): Map made ready for a second user. It lists four plans as nine work items, in build order.
+**What.** This is the worklist for the release track in [docs/ROADMAP.md](../ROADMAP.md): Map made ready for a second user. It lists four plans as nine work items, in build order, and one work item that has no plan yet.
 
 **Why.** Map works, but a new person needs a checkout and a long README to try it. A tool that is hard to install is not tried, and a claim with no numbers is not believed.
 
 **How.** Start a work item when the things it needs are done. An item that says "can start now" does not wait for the items above it. Read "Open pull requests to read first" before you start an item. Each plan names its files, its tests, and its done-when checks. The shared decisions below apply to every plan. If a plan and this index disagree, fix one of them in the same commit.
 
-Ids here are the board ids only: F-1 to F-26 ([docs/PRD.md](../PRD.md)), EP-01 to EP-09 ([docs/EPICS.md](../EPICS.md)), Phase 1 to Phase 3 and the release track ([docs/ROADMAP.md](../ROADMAP.md)). The plans add no other ids. A plan names its parts with a board id and a plain title. Shared decisions 1 to 13 are numbered in this file, are cited as "shared decision N", and keep their numbers.
+Ids here are the board ids only: F-1 to F-27 ([docs/PRD.md](../PRD.md)), EP-01 to EP-09 ([docs/EPICS.md](../EPICS.md)), Phase 1 to Phase 3 and the release track ([docs/ROADMAP.md](../ROADMAP.md)). The plans add no other ids. A plan names its parts with a board id and a plain title. Shared decisions 1 to 13 are numbered in this file, are cited as "shared decision N", and keep their numbers.
 
 ---
 
@@ -26,8 +26,9 @@ Gate for every plan, on the exact commit that becomes the pull request head:
 - [ ] **F-25 pull request one: the build pipeline and a plain page (EP-09).** Owns `site/`, `scripts/build_site.py`, `scripts/check_site.py`, and `.github/workflows/site.yml`. Needs F-23 pull request one and "F-24 table, harness, and page", both merged. Plan: [F-25 plan](2026-11-10-004-feat-f-25-project-site-plan.md).
 - [ ] **F-25 pull request two: the design (EP-09).** Needs F-25 pull request one, merged, and David's choice of one of three directions. Plan: [F-25 plan](2026-11-10-004-feat-f-25-project-site-plan.md).
 - [ ] **F-25 go-live (EP-09).** Only David starts it. Needs a public repo, a pushed tag, the example result, and real content or David's word for each empty region. See "Before the repo is public" below. Plan: [F-25 plan](2026-11-10-004-feat-f-25-project-site-plan.md).
+- [ ] **F-27 A team embedding endpoint (EP-09).** No plan yet. Write the plan first, on the strongest model at high effort, because it changes what the index records. Needs David's answers on the two F-27 rows under "Decisions for David". Needs no other feature. If F-23 pull request two merges first, F-27 also passes its settings through the container wrapper.
 
-**The release track is done when** the exit line in docs/ROADMAP.md holds: on a clean machine, one install command and one setup command give an agent a working `status` call; the two skills install in one step; the comparison record and its harness are committed; the site builds from this repo; and nothing is public without David's word for that target.
+**The release track is done when** the exit line in docs/ROADMAP.md holds: on a clean machine, one install command and one setup command give an agent a working `status` call; the two skills install in one step; the comparison record and its harness are committed; the site builds from this repo; Map can call a team's embedding endpoint with a team token; and nothing is public without David's word for that target.
 
 ---
 
@@ -123,4 +124,6 @@ Each plan lists its own open decisions under the heading "Decisions for David". 
 | Can a public page show a quoted fact, such as a list price, and a token count that the vendor calls an estimate? | Yes to both. A quoted fact shows its source and its check date. A token count shows the endpoint, the model, and the word "estimate". Then change shared decision 5. | Blocks token counts and list prices on the page of F-24, and two quoted Codex limits in the README of F-23. Touches F-24, F-25, F-23, shared decision 5. |
 | Can the results for Augment be run and published? Its terms can forbid it. | Ask Augment in writing, or ask a lawyer, before the first public run. The same question bears on F-21. | Blocks Augment in "F-24 run and record". Touches F-24, the F-21 plan. |
 | Which regions of the site can ship empty? | `benchmark` and `symbols`. Name `skills` only if F-26 is not merged at go-live. | Blocks "F-25 go-live". Touches F-25, F-24, F-26, F-18. |
+| Which endpoint format does F-27 support first? | The OpenAI embeddings format, which OpenRouter uses and which gateways such as LiteLLM offer. Add other formats only when a team needs one. | Blocks the F-27 plan. Touches F-27, F-23. |
+| Where do the F-27 settings live? | In environment variables only, like the key, so the client configs and the container pass them by name. No config file. | Blocks the F-27 plan. Touches F-27, F-23, F-26, shared decision 3. |
 | Which names are on the one list of private names? | "Miela", "miela_app", and "Ablefy", in `PRIVATE_NAMES` in the harness file of F-24. | Blocks nothing. Touches F-24, F-25. |

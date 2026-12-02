@@ -231,7 +231,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 **How.** A package install and a container image. A command that checks the machine and registers the MCP server. A benchmark on a public repo, with the harness in this repo. A static site built from the same files as the README. Two skills, shipped as a Claude Code plugin and as plain files. The worklist is `docs/plans/INDEX-release.md`.
 
-**Features.** F-23, F-24, F-25, F-26
+**Features.** F-23, F-24, F-25, F-26, F-27
 
 **Stories.**
 
@@ -244,10 +244,11 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 | L | A benchmark on a public repo against Augment and other tools, with a committed record (F-24). |
 | S | A feature table that says what each tool does, costs, and sends off the machine (F-24). |
 | L | A static site with the install line, the lenses, and the comparison (F-25). |
+| M | Map calls a team's embedding endpoint with a team token, and OpenRouter stays the default (F-27). |
 
 **Depends on.** EP-05 and F-17 (exact search) for the commands and the server. The setup skill (F-26) needs the two commands of F-23. The published benchmark run needs F-18 and the F-21 record. The first site pull request needs pull request one of F-23 and the first part of F-24. The site goes live only after the repo is public.
 
-**Done when.** On a clean machine, one install command and one setup command give an agent a working `status` call. The two skills install in one step. The comparison record is committed with its harness. The site builds from this repo. Each publish step has David's word.
+**Done when.** On a clean machine, one install command and one setup command give an agent a working `status` call. The two skills install in one step. The comparison record is committed with its harness. The site builds from this repo. Map can call a team's embedding endpoint with a team token. Each publish step has David's word.
 
 **Out of scope.** Accounts, billing, a hosted service, and telemetry. Editing the skills of a lifecycle. A claim that Map replaces Augment before the F-21 record meets the bar.
 
@@ -285,3 +286,4 @@ Every feature has one primary epic.
 | F-24 The public comparison | EP-09 |
 | F-25 The project site | EP-09 |
 | F-26 Setup and usage skills | EP-09 |
+| F-27 A team embedding endpoint | EP-09 |

@@ -1,6 +1,6 @@
 # Converse Insights Map: Product Requirements
 
-**Status:** Draft v1.10. 2026-11-10
+**Status:** Draft v1.11. 2026-12-02
 **Owner:** David Teren
 **Repo:** private `github.com/davidteren/converse-map`
 **Command name:** `conv-map`
@@ -81,7 +81,7 @@ In that Ablefy harness today, product often writes the PRD, and the engineer sta
 
 David, on his Mac, working in git repos with coding agents. The first target is a Ruby repo such as Miela. The same MCP shape must work for a team later: the index runs on a stronger machine, and each laptop calls it.
 
-The release track (F-23 to F-26) prepares Map for a second kind of user: a developer who installs it on their own machine. It adds no accounts.
+The release track (F-23 to F-27) prepares Map for a second kind of user: a developer who installs it on their own machine. It adds no accounts.
 
 The first build is still one user and one checkout. Do not add accounts. The threat model for the local file is a person who already has a shell. The shared machine, when it exists, must not expose the index on the public internet.
 
@@ -89,7 +89,7 @@ The first build is still one user and one checkout. Do not add accounts. The thr
 
 ## 4. Features
 
-**Release track** features (F-23 to F-26) make the built lenses easy to install, compare, and use. They add no lens. **P0** is the context layer, the first build. **P1** is the local gate and the finding notes. **P2** is the shared machine and the extras. v1.1 flipped this on 2026-09-27: context comes before the gate, because the early stages need the repo before the pull request exists.
+**Release track** features (F-23 to F-27) make the built lenses easy to install, compare, and use. They add no lens. **P0** is the context layer, the first build. **P1** is the local gate and the finding notes. **P2** is the shared machine and the extras. v1.1 flipped this on 2026-09-27: context comes before the gate, because the early stages need the repo before the pull request exists.
 
 ### F-1. Check runner (P1)
 
@@ -299,6 +299,14 @@ Agent skills install Map, connect it, and teach an agent when to use each lens.
 
 **Acceptance.** One skill sets Map up and proves the connection with `status`. One skill tells the agent which lens answers which question, and what to do when the index is missing or needs a rebuild. The setup skill starts a first index through the `index` tool only after the person says yes in that session, and only after it states the cost. A rebuild also needs the confirm word. No skill starts a first index or a rebuild on its own initiative, because each sends code to OpenRouter and costs money. The skills are Map's own. They do not edit the skills of a lifecycle. They install in one step in Claude Code, and other agents can read them as plain files.
 
+### F-27. A team embedding endpoint (release track)
+
+Map can send its embedding calls to an endpoint that a team runs, with a token that the team gives out. Examples are a company gateway in front of OpenRouter, or a gateway in front of a cloud provider such as AWS Bedrock.
+
+**Story.** As a developer in a team, I point Map at the company's embedding endpoint and token, so I do not need my own OpenRouter key.
+
+**Acceptance.** With no new setting, Map calls OpenRouter with `OPENROUTER_API_KEY`, as it does today. One setting names the endpoint URL, one names the model, and one names the environment variable that holds the token. The token stays in the environment (shared decision 3 in docs/plans/INDEX-release.md). Map sends the OpenRouter-only provider field only to OpenRouter. The index records the endpoint and the model. An index run or a search with a different model stops, names both models, and says to rebuild, because vectors from two models do not match. `conv-map doctor` reports the endpoint and whether the token variable is set, never the token. The container of F-23 passes the settings by name. Tests use a local fake endpoint, never a real one. The README names a gateway as supported only after a run against it is recorded.
+
 ---
 
 ## 5. Data
@@ -349,6 +357,7 @@ The first build needs the key for a real index. The default test suite stubs tha
 
 ## 8. Changelog
 
+- **v1.11, 2026-12-02.** David asked for a team embedding endpoint (F-27): a team's own URL and token in place of a personal OpenRouter key. OpenRouter stays the default.
 - **v1.10, 2026-11-10.** David allowed the MCP `index` tool to start a first index and a rebuild, as pull request #48 built it. An agent starts one only when the person asked for it in that session. A rebuild needs the confirm word `rebuild`. The tool result reports the tokens and the cost. The old rule said that only a person in a terminal starts one. F-26 (Setup and usage skills) follows the new rule.
 - **v1.9, 2026-11-10.** David asked for a release track: install in one step (F-23), the public comparison (F-24), the project site (F-25), and setup and usage skills (F-26). The repo stays private until David says otherwise. Each publish step waits for his word. The GitHub repo was renamed from `code_grasp` to `converse-map` on 2026-11-10.
 - **v1.8, 2026-11-09.** Renamed from CodeGrasp to Converse Insights Map, part of the Converse Insights family. The package is `converse-map`. The command, the MCP server, and the index folder are `conv-map`.

@@ -6,7 +6,7 @@
 
 **How.** Work the list from top to bottom. Each plan names its files, its tests, and its done-when checks. The shared decisions below apply to every plan. If a plan and this index disagree, fix one of them in the same commit.
 
-Ids here are the board ids only: F-1 to F-26 ([docs/PRD.md](../PRD.md)), EP-01 to EP-09 ([docs/EPICS.md](../EPICS.md)), and Phase 1 to Phase 3 ([docs/ROADMAP.md](../ROADMAP.md)). The plans add no other ids. A plan names its parts with a board id and a plain title.
+Ids here are the board ids only: F-1 to F-27 ([docs/PRD.md](../PRD.md)), EP-01 to EP-09 ([docs/EPICS.md](../EPICS.md)), and Phase 1 to Phase 3 ([docs/ROADMAP.md](../ROADMAP.md)). The plans add no other ids. A plan names its parts with a board id and a plain title.
 
 ---
 
