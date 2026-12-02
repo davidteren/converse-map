@@ -229,7 +229,7 @@ Each epic opens in plain language. Story sizes are S, M, or L. Feature ids point
 
 **Why.** The lenses work, but only from a checkout and a long README. A tool that is hard to install is not tried, and a claim with no numbers is not believed.
 
-**How.** A package install and a container image. A command that checks the machine and registers the MCP server. A benchmark on a public repo, with the harness in this repo. A static site built from the same files as the README. Two skills, shipped as a Claude Code plugin and as plain files. The worklist is `docs/plans/INDEX-release.md`.
+**How.** A package install and a container image. A command that checks the machine and registers the MCP server. A benchmark on a public repo, with the harness in this repo. A static site built from the same files as the README. Two skills, shipped as a Claude Code plugin and as plain files. Settings that point the embedding calls at a team endpoint. The worklist is `docs/plans/INDEX-release.md`.
 
 **Features.** F-23, F-24, F-25, F-26, F-27
 
