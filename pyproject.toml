@@ -1,6 +1,6 @@
 [project]
 name = "converse-map"
-version = "0.1.0"
+version = "0.2.0"
 description = "One context call for a coding agent: the right place in a repo."
 readme = "README.md"
 license = "MIT"
@@ -21,7 +21,7 @@ conv-map = "converse_map.cli:main"
 dev = ["pytest>=8"]
 
 [build-system]
-requires = ["uv_build>=0.11.21,<0.12.0"]
+requires = ["uv_build>=0.11.21,<0.14"]
 build-backend = "uv_build"
 
 [tool.pytest.ini_options]
