@@ -9,23 +9,23 @@ Map is the context layer for a repo: meaning search, exact search, and symbol lo
 | Doc | Use it for |
 |---|---|
 | `docs/CONTEXT.md` | The one context call. Destination only. Not a phase and not a feature id |
-| `docs/PRD.md` | Features F-1 to F-26, the Augment bar, and the hard constraints |
+| `docs/PRD.md` | Features F-1 to F-27, the Augment bar, and the hard constraints |
 | `docs/EPICS.md` | EP-01 to EP-09 |
 | `docs/ROADMAP.md` | Phase 1, then Phase 2, then Phase 3, and the release track beside them |
 | `docs/plans/INDEX-phase-1.md` | The Phase 1 worklist: six plans in build order, and the shared decisions they follow |
-| `docs/plans/INDEX-release.md` | The release track worklist: four plans (F-23 to F-26), and the shared decisions they follow |
+| `docs/plans/INDEX-release.md` | The release track worklist: four plans (F-23 to F-26), the F-27 item that has no plan yet, and the shared decisions |
 | `STATUS.md` | The three-line handoff |
 
 Ids in chat must be these ids. Do not invent another scheme.
 
 ## Hard rules
 
-1. **Do not build past the current phase.** Phase 1 is the index, exact search, and MCP. Do not start the check runner, the shared server, or skill-file edits in that phase. The release track (F-23 to F-26 in `docs/ROADMAP.md`) is the one exception: it runs beside the phases and adds no lens.
+1. **Do not build past the current phase.** Phase 1 is the index, exact search, and MCP. Do not start the check runner, the shared server, or skill-file edits in that phase. The release track (F-23 to F-27 in `docs/ROADMAP.md`) is the one exception: it runs beside the phases and adds no lens.
 2. **Do not revive the 2025 code.** No Torch, FAISS, or the Qodo model. The archive branch is history, not a base.
 3. **Do not copy Mutineer.** Run the gem. Link the repo. Never vendor it.
 4. **Do not write into a target repo's source.** Allowed writes there are `.conv-map/` and a config file only when the task asked for one.
-5. **Secrets stay out.** Never print, log, or commit `OPENROUTER_API_KEY` or a `.env`. Tests stub HTTP.
-6. **One embedding model per index.** Record it. Refuse a mix. The model is `voyageai/voyage-code-4`, its OpenRouter id.
+5. **Secrets stay out.** Never print, log, or commit `OPENROUTER_API_KEY`, the F-27 team token, or a `.env`. Tests stub HTTP.
+6. **One embedding model per index.** Record it. Refuse a mix. The default model is `voyageai/voyage-code-4`, its OpenRouter id. F-27 (a team embedding endpoint) lets a team name another model.
 7. **Do not drop Augment on a hunch.** The bar is in `docs/PRD.md`. Same questions, equal or better hits, query time, and tokens. Until that record is committed, Augment stays the context tool.
 8. **A skip is not a pass.** A missing tool, a timeout, and a failed child each have their own report line.
 9. **Least surprise.** Names match what they do. A search does not write. A failure is an exit code, not a quiet log line.

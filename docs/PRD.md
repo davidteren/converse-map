@@ -1,6 +1,6 @@
 # Converse Insights Map: Product Requirements
 
-**Status:** Draft v1.10. 2026-11-10
+**Status:** Draft v1.11. 2026-12-02
 **Owner:** David Teren
 **Repo:** private `github.com/davidteren/converse-map`
 **Command name:** `conv-map`
@@ -81,7 +81,7 @@ In that Ablefy harness today, product often writes the PRD, and the engineer sta
 
 David, on his Mac, working in git repos with coding agents. The first target is a Ruby repo such as Miela. The same MCP shape must work for a team later: the index runs on a stronger machine, and each laptop calls it.
 
-The release track (F-23 to F-26) prepares Map for a second kind of user: a developer who installs it on their own machine. It adds no accounts.
+The release track (F-23 to F-27) prepares Map for a second kind of user: a developer who installs it on their own machine. It adds no accounts.
 
 The first build is still one user and one checkout. Do not add accounts. The threat model for the local file is a person who already has a shell. The shared machine, when it exists, must not expose the index on the public internet.
 
@@ -89,7 +89,7 @@ The first build is still one user and one checkout. Do not add accounts. The thr
 
 ## 4. Features
 
-**Release track** features (F-23 to F-26) make the built lenses easy to install, compare, and use. They add no lens. **P0** is the context layer, the first build. **P1** is the local gate and the finding notes. **P2** is the shared machine and the extras. v1.1 flipped this on 2026-09-27: context comes before the gate, because the early stages need the repo before the pull request exists.
+**Release track** features (F-23 to F-27) make the built lenses easy to install, compare, and use. They add no lens. **P0** is the context layer, the first build. **P1** is the local gate and the finding notes. **P2** is the shared machine and the extras. v1.1 flipped this on 2026-09-27: context comes before the gate, because the early stages need the repo before the pull request exists.
 
 ### F-1. Check runner (P1)
 
@@ -157,11 +157,11 @@ Chunks, file hashes, and vectors live in one SQLite file under `.conv-map/` in t
 
 ### F-9. Embeddings (P0)
 
-Vectors come from OpenRouter. The model is `voyageai/voyage-code-4`, its OpenRouter id. The model name is stored in the index. A different model means a full rebuild, not a mix of vectors.
+Vectors come from OpenRouter, or from a team endpoint when F-27 names one. The model is `voyageai/voyage-code-4`, its OpenRouter id. The model name is stored in the index. F-27 (a team embedding endpoint) lets a team name another model. A different model means a full rebuild, not a mix of vectors.
 
 **Story.** As David, I pay for embeddings with one API key, and I can see which model built the index.
 
-**Acceptance.** No key: the index command exits 2 and does not write a partial index. The key is read from the environment and never printed. Chat completions are not used to embed.
+**Acceptance.** No key: the index command exits 2 and does not write a partial index. With a team endpoint (F-27), the team token takes the place of the key. The key is read from the environment and never printed. Chat completions are not used to embed.
 
 ### F-10. Hybrid search (P0)
 
@@ -273,7 +273,7 @@ Map installs with one command, with no checkout. A second command checks the mac
 
 **Story.** As a developer who is new to Map, I install it, connect my agent, and get a first answer without reading the whole README.
 
-**Acceptance.** One documented command installs `conv-map` from a package source. One command reports what is missing: git, ripgrep, the key, and the index. It never prints the key. One command registers the MCP server with a named client, or prints the exact line when it cannot. A container image runs `index`, `search`, `exact`, and `serve` on a mounted repo, and the files it writes belong to the user. The key never lands in a config file or in an image. Nothing goes to a public registry until David says so.
+**Acceptance.** One documented command installs `conv-map` from a package source. One command reports what is missing: git, ripgrep, the key, and the index. It never prints the key. One command registers the MCP server with a named client, or prints the exact line when it cannot. A container image runs `index`, `search`, `exact`, and `serve` on a mounted repo, and the files it writes belong to the user. The key never lands in a config file or in an image. The one exception: Docker keeps the key in a container's own config while that container exists, and `docker inspect` shows it. The wrapper passes the key by name and always removes the container with `--rm`. The key is never in the image, the Dockerfile, or a Compose file. The README says that `docker inspect` shows the key, and that the native install suits a shared or server machine better. The F-27 team token follows the same exception. Nothing goes to a public registry until David says so.
 
 ### F-24. The public comparison (release track)
 
@@ -299,6 +299,14 @@ Agent skills install Map, connect it, and teach an agent when to use each lens.
 
 **Acceptance.** One skill sets Map up and proves the connection with `status`. One skill tells the agent which lens answers which question, and what to do when the index is missing or needs a rebuild. The setup skill starts a first index through the `index` tool only after the person says yes in that session, and only after it states the cost. A rebuild also needs the confirm word. No skill starts a first index or a rebuild on its own initiative, because each sends code to OpenRouter and costs money. The skills are Map's own. They do not edit the skills of a lifecycle. They install in one step in Claude Code, and other agents can read them as plain files.
 
+### F-27. A team embedding endpoint (release track)
+
+Map can send its embedding calls to an endpoint that a team runs, with a token that the team gives out. Examples are a company gateway in front of OpenRouter, or a gateway in front of a cloud provider such as AWS Bedrock.
+
+**Story.** As a developer in a team, I point Map at the company's embedding endpoint and token, so I do not need my own OpenRouter key.
+
+**Acceptance.** With no new setting, Map calls OpenRouter with `OPENROUTER_API_KEY` and `voyageai/voyage-code-4`, as it does today. One setting names the endpoint URL, one names the model, and one names the environment variable that holds the token. The endpoint speaks the OpenAI embeddings format. All three settings are environment variables, never a config file (both decided on 2026-12-02). The model setting applies only with an endpoint, so plain OpenRouter keeps `voyageai/voyage-code-4`. The token stays in the environment (shared decision 3 in docs/plans/INDEX-release.md). It gets the same care as `OPENROUTER_API_KEY`: it is never printed, logged, committed, or passed to a child process. An endpoint with no model, an endpoint with no token setting, or a token variable that is not set, stops the run with exit 2 and names the missing setting. Map refuses an endpoint URL that holds a user name, a password, or a query string, because the index and `conv-map doctor` show the URL. `OPENROUTER_API_KEY` is never sent to a team endpoint. Map sends the OpenRouter-only provider field only to OpenRouter. `conv-map doctor` and the README say that this no-retention routing does not apply to a team endpoint, and that the team's gateway owns that choice. The index records the endpoint and the model. An index built before F-27 has no endpoint recorded, and Map reads that as OpenRouter, so it needs no rebuild. An index run or a search with a different endpoint or model stops, names both values, and says to rebuild, because vectors from two models do not match and a gateway can reuse one model name for two models. `conv-map doctor` reports the endpoint and whether the token variable is set, never the token. A message that says the code goes to OpenRouter names the endpoint in use instead. An index result reports the cost as "unknown" when the endpoint does not report it (shared decision 5). The README section "What leaves the machine" names the team endpoint as a place where code can go. `conv-map setup` and the container of F-23 pass the settings and the token variable by name to each client entry. Tests use a local fake endpoint, never a real one. The README names a gateway as supported only after a run against it is recorded.
+
 ---
 
 ## 5. Data
@@ -308,11 +316,11 @@ Agent skills install Map, connect it, and teach an agent when to use each lens.
 | Target repo files | The repo Map was pointed at | Source and Markdown | Re-embed when the file hash changes |
 | Check commands | Config in that repo | Text commands | Read on every run |
 | Mutineer | Installed gem, not this repo | Its own CLI | Run when the check is on and the gem exists |
-| Embeddings | OpenRouter HTTPS API | Vectors for `voyageai/voyage-code-4` | Only for chunks whose file changed |
+| Embeddings | OpenRouter HTTPS API, or a team endpoint (F-27) | Vectors for `voyageai/voyage-code-4`, or for the model that F-27 names | Only for chunks whose file changed |
 | Exact search | ripgrep on the target repo | Matching lines | Live. No index. |
 | Symbols | A language server for that repo, if installed | Definition and references | Live. No index. |
 | Index | `.conv-map/` inside the target repo, or a shared machine later | SQLite first | Re-embed when the file hash changes. On a shared machine, also when the watched branch moves. |
-| API key | Environment variable `OPENROUTER_API_KEY` | Secret | Never written to the index, the report, or git |
+| API key | Environment variable `OPENROUTER_API_KEY`, or the F-27 team token variable | Secret | Never written to the index, the report, or git |
 | Findings | Local store next to the index, later | Path, source, short text | Written when a check fails or a note is saved |
 
 The first build needs the key for a real index. The default test suite stubs that call and passes with no key and no network. Exact search does not need the key.
@@ -349,6 +357,7 @@ The first build needs the key for a real index. The default test suite stubs tha
 
 ## 8. Changelog
 
+- **v1.11, 2026-12-02.** David asked for a team embedding endpoint (F-27): a team's own URL and token in place of a personal OpenRouter key. OpenRouter stays the default. David also accepted that Docker keeps the key in a container's own config while that container exists (F-23), with `--rm` and the key passed by name. For F-27 he chose the OpenAI embeddings format first, and settings in environment variables only.
 - **v1.10, 2026-11-10.** David allowed the MCP `index` tool to start a first index and a rebuild, as pull request #48 built it. An agent starts one only when the person asked for it in that session. A rebuild needs the confirm word `rebuild`. The tool result reports the tokens and the cost. The old rule said that only a person in a terminal starts one. F-26 (Setup and usage skills) follows the new rule.
 - **v1.9, 2026-11-10.** David asked for a release track: install in one step (F-23), the public comparison (F-24), the project site (F-25), and setup and usage skills (F-26). The repo stays private until David says otherwise. Each publish step waits for his word. The GitHub repo was renamed from `code_grasp` to `converse-map` on 2026-11-10.
 - **v1.8, 2026-11-09.** Renamed from CodeGrasp to Converse Insights Map, part of the Converse Insights family. The package is `converse-map`. The command, the MCP server, and the index folder are `conv-map`.

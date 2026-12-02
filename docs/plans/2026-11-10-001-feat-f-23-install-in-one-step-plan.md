@@ -23,7 +23,6 @@ execution: code
   - A command must edit another tool's config file itself.
   - A default-suite test needs a real key, the network, or Docker.
   - The work needs a change to the shared decisions.
-  - Pull request two is ready to open, and David has not answered the question on the key in Docker (see Decisions for David).
 - **Tail.** The review gate in AGENTS.md runs on each pull request head. David merges. This plan builds no publish job. Each publish step stays with David (see Decisions for David).
 
 ---
@@ -82,7 +81,7 @@ EP-09 (release and adoption) states the cost: a tool that is hard to install is 
 - **An image runs the commands (PRD acceptance).** It holds Python 3.12, git, ripgrep, and `conv-map`. `index`, `search`, `exact`, `status`, `doctor`, and `serve` run on a mounted repo.
 - **Written files belong to the user (PRD acceptance).** Every file under `.conv-map/` has the uid and gid of the repo's owner.
 - **Results name host paths.** `status` names the repo by its path on the host. A hit keeps its path relative to the repo root.
-- **The key is passed by name (shared decision 3; PRD acceptance).** No image layer and no client config holds the value, and Map writes it to no file. Docker itself keeps the value in the container's config until the container is removed. `--rm` removes the container at exit. David decides whether that is acceptable (see Decisions for David).
+- **The key is passed by name (shared decision 3; PRD acceptance).** No image layer and no client config holds the value, and Map writes it to no file. Docker itself keeps the value in the container's config until the container is removed. `--rm` removes the container at exit. David accepted this on 2026-12-02 (see Decisions for David).
 - **The machine's global git excludes file still applies.** Without it, an untracked file that only that file hides can reach the index.
 - **The entry point starts nothing by itself (shared decision 4).** It runs the command it was given.
 - **Two architectures.** The image runs on linux/amd64 and linux/arm64.
@@ -277,7 +276,7 @@ Every external source below was checked on 2026-11-10.
 - **The wrapper mounts the global git excludes file.** The image's system git config names one fixed path as `core.excludesFile`. The wrapper mounts the host's file there, read-only, when the file exists. It uses `--mount`, which fails when the source is missing. `-v` creates a folder on the host when the source is missing. When the host has no such file, the wrapper passes `-e CONV_MAP_GLOBAL_EXCLUDES=none` and adds no mount.
 - **A raw run that can change the index does not guess.** `index` and `serve` can send file text to OpenRouter, and `serve` holds the `index` tool. When the excludes file is not mounted and `CONV_MAP_GLOBAL_EXCLUDES` is not `none`, the entry point stops with exit 2 before `conv-map` starts. The message names the two ways on: mount the file at the fixed path, or pass `-e CONV_MAP_GLOBAL_EXCLUDES=none` when the host has no such file. A notice alone is not enough, because an agent can miss it, and a file that the host hides would then reach the index. `status`, `search`, `exact`, and `doctor` still run. A raw `exact` run can then show an untracked file that the host hides, and nothing leaves the machine.
 - **The image knows that it is a container.** It sets `CONV_MAP_CONTAINER=1`. `doctor` then says `not checked` for the clients and for the `conv-map` command on the PATH. `setup` then prints the line and exits 1, because the clients are on the host.
-- **Docker holds the key while a container exists.** `-e OPENROUTER_API_KEY` passes the value from the caller's environment. Docker keeps it in the container's config until the container is removed. A `serve` container lives as long as the client session. A container can get the key only through its environment or through a file. So the plan states this limit, and David decides (see Decisions for David).
+- **Docker holds the key while a container exists.** `-e OPENROUTER_API_KEY` passes the value from the caller's environment. Docker keeps it in the container's config until the container is removed. A `serve` container lives as long as the client session. A container can get the key only through its environment or through a file. So the plan states this limit. David accepted it on 2026-12-02 (see Decisions for David).
 - **The wrapper and the native tool have one name.** Both are `conv-map` on the PATH. A wrapper that is installed over the native command replaces it with no notice. So a person uses one of them, and the README says to uninstall the native tool first.
 - **Native and container runs do not share an index at the same time.** SQLite's WAL mode needs every process on one host computer, and Docker Desktop for Mac runs the container in a virtual machine. One after the other is safe when both are the same Map version.
 
@@ -501,7 +500,7 @@ These are bets that no person confirmed in this run.
 | Claude Code writes another project key than the repo root that git reports, such as a path through a link. | The manual check runs `setup --repo` twice before the test fixtures are final. The second run must give exit 0 and no change. |
 | A system Python 3.12 has an SQLite older than 3.42. | `doctor` reports it. Its line names the fix, an install with a Python that uv manages, once the install job proves that fix. |
 | Docker Desktop for macOS reports another owner, or its file share breaks the run lock or WAL mode. | The image unit starts with a manual check on a Mac. The result decides the README text for macOS. |
-| Docker holds the key in the container's config while a container exists. `docker inspect` shows it. A crash of the Docker service can leave a container behind. | The README says so. Access to the Docker socket is already full access to the machine. `--rm` removes the container at exit. David decides whether this is acceptable (see Decisions for David). |
+| Docker holds the key in the container's config while a container exists. `docker inspect` shows it. A crash of the Docker service can leave a container behind. | The README says so. Access to the Docker socket is already full access to the machine. `--rm` removes the container at exit. David accepted this on 2026-12-02 (see Decisions for David). |
 | Someone registers `converse-map` on PyPI first. | See Decisions for David. A pending publisher does not hold the name. |
 | A collaborator adds a publish job on a branch and runs it. | No workflow rule stops a person with push access. PyPI stays closed until David adds the publisher on pypi.org. A pushed image stays private until the owner changes it. See Decisions for David. |
 | A current uv cannot build with the old `uv_build` bound, or it downloads an old backend for each install. | Pull request one widens the bound. The install job runs the install line on the current uv. |
@@ -675,7 +674,7 @@ Waits on: nothing.
 
 ### Pull request two: the container and the release workflow (F-23)
 
-Waits on: pull request one, merged. Its units change files that pull request one creates. It also waits on David's answer to the question on the key in Docker (see Decisions for David).
+Waits on: pull request one, merged. Its units change files that pull request one creates.
 
 This is a separate pull request because AGENTS.md sends every change through a pull request that David reviews. One pull request with both parts is too large to review well in one sitting.
 
@@ -683,7 +682,7 @@ This is a separate pull request because AGENTS.md sends every change through a p
 
 - **Goal.** The commands and the server run from an image on a mounted repo, and the wrapper makes that one short command.
 - **Requirements.** Every requirement under "The container".
-- **Dependencies.** Pull request one. David's answer to the question on the key in Docker, under Decisions for David.
+- **Dependencies.** Pull request one.
 - **Files.** `Dockerfile` (new), `.dockerignore` (new), `docker/entrypoint.sh` (new), `docker/conv-map-docker` (new, the wrapper), `src/converse_map/doctor.py`, `src/converse_map/clients.py`, `docs/install-lines.json`, `tests/test_docker_files.py` (new), `tests/test_doctor.py`, `tests/test_clients.py`, `tests/test_install_lines.py`.
 - **Approach.**
   1. The build stage copies the pinned uv binary, `pyproject.toml`, `uv.lock`, and `src/`. It also copies each file that `pyproject.toml` names as `readme` or in `license-files`. It runs `uv sync --locked --no-editable` with no dev group, and it compiles the bytecode.
@@ -771,7 +770,7 @@ This is a separate pull request because AGENTS.md sends every change through a p
   3. Say how to register a client: with the wrapper on the PATH as `conv-map`, use the native line for that client. The section holds no raw `docker run` registration line.
   4. Say how to upgrade and uninstall. To upgrade, build the image at the new tag, and install the wrapper again. To uninstall, delete the wrapper and run `lines.docker_uninstall`. Say that the wrapper and the native tool are both named `conv-map`, so a person uninstalls the native tool first.
   5. Add the time-limit notes. End with the limits and the list of when to use the native install.
-  6. Add what leaves the machine in Docker: the same data as native. Add where the key is: Docker keeps it in the container's config until the container is removed, and `docker inspect` shows it.
+  6. Add what leaves the machine in Docker: the same data as native. Add where the key is: Docker keeps it in the container's config until the container is removed, and `docker inspect` shows it. Say that the native install suits a shared or server machine better.
   7. Add the results of the macOS check, with its date and the Docker version. Say that SELinux hosts, rootless Docker, and Podman are not verified.
   8. Add a short "Releases" section after "Docs" (shared decision 12): a tag gives a checked wheel and image, `CHANGELOG.md` lists the changes, and nothing is on a public registry.
 - **Test expectation.** None of its own. The install-lines test and the registration test cover the lines, and the rest is prose.
@@ -849,9 +848,10 @@ All of these are deferred to the work. None blocks the start of pull request one
 
 ## Decisions for David
 
-Each one names a recommendation. Pull request one goes on with either answer. Pull request two waits for the answer on the key in Docker.
+Each one names a recommendation. Pull request one goes on with either answer. David answered the question on the key in Docker on 2026-12-02.
 
 - **Do you accept that Docker keeps the key in the container's own config while a container exists?** A container can get the key only through its environment or through a file. Recommendation: accept it for the Docker path, and let the README say it. `--rm` removes the container at exit, and a person with access to Docker already has full access to the machine. If you say no, the image cannot run `index`, and F-23 (install in one step) in docs/PRD.md changes first. A yes also needs one more clause in two texts, in one commit. They are shared decision 3 in docs/plans/INDEX-release.md and the acceptance sentence of F-23 on the key in docs/PRD.md.
+  **Decided on 2026-12-02: accepted,** with three rules: the wrapper always uses `--rm`; the key goes in by name only (`-e OPENROUTER_API_KEY`), never in the image, the Dockerfile, or a Compose file; and the README says that `docker inspect` shows the key while the container exists, and that the native install suits a shared or server machine better.
 - **Is a publish job built before you confirm its target?** Recommendation: no. No run in this work can prove a publish job, and the PyPI job cannot run while the repo is private. So the workflows of this plan have no publish permission, and each publish job is a small pull request on the day you confirm its target. The other choice is a gated job now, as the deploy job of F-25 (the project site) has. It saves one pull request later, and it ships a job that no run has tested. Shared decision 11 says why the two plans differ.
 - **When does `converse-map` go to PyPI?** Recommendation: not before the repo is public. The sdist and the project page publish the source and the whole README. That README names Miela and says that the repo is private. The PyPI publish job is a small pull request on the day you confirm that target.
 - **Do you accept that someone can take the PyPI name first?** `converse-map` and `conv-map` are both free on 2026-11-10, and a pending publisher does not hold a name. Recommendation: accept it, and check the name again on the day the repo goes public. The only way to hold the name now is to publish the code now.
