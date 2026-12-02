@@ -1,0 +1,23 @@
+STATUS.md
+  s_4ca192dfa093ff::t_1d02a155d9e4b7 4
+docs/PRD.md
+  s_4ca192dfa093ff::t_ba03cab7be631d 160,164,319,323
+docs/plans/INDEX-release.md
+  s_4ca192dfa093ff::t_4cc625de9b2c8f 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0c823623f2548ef4b4918c5ee32ed128da5d81f7",
+  "prompts": {},
+  "sessions": {
+    "s_4ca192dfa093ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "85463526-5f6e-4911-87d7-aaecfb433922",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
