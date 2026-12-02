@@ -51,4 +51,4 @@ This replaces the log file and its link rule in the 2026-09-30 decision on issue
 - EP-05 The agent connection (merged in pull request #24): the plan asks for a recorded Claude Code and Grok client check in the README. Nobody has run it or recorded it yet.
 - EP-05 The agent connection: a server asks for a restart after an upgrade (issue #13). Say if that should change. The question about a refused first build is answered: on 2026-11-10 David allowed the `index` tool to start a first index and a rebuild (decision 5 in `docs/plans/INDEX-release.md`).
 - Issue #12 is still a design call.
-- The release track has open decisions in the table "Decisions for David" in `docs/plans/INDEX-release.md`. The row that blocks work is the public repo for the question set (F-24, the public comparison).
+- The release track has open decisions in the table "Decisions for David" in `docs/plans/INDEX-release.md`. Several rows still block work; the "Blocks" column of that table names each one.
