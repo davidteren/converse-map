@@ -23,7 +23,7 @@ execution: code
   - A command must edit another tool's config file itself.
   - A default-suite test needs a real key, the network, or Docker.
   - The work needs a change to the shared decisions.
-  - Pull request two is ready to open, and David has not answered the question on the key in Docker (see Decisions for David).
+  - Pull request two is ready to open. David accepted the key in Docker on 2026-12-02 (see Decisions for David).
 - **Tail.** The review gate in AGENTS.md runs on each pull request head. David merges. This plan builds no publish job. Each publish step stays with David (see Decisions for David).
 
 ---
@@ -675,7 +675,7 @@ Waits on: nothing.
 
 ### Pull request two: the container and the release workflow (F-23)
 
-Waits on: pull request one, merged. Its units change files that pull request one creates. It also waits on David's answer to the question on the key in Docker (see Decisions for David).
+Waits on: pull request one, merged. Its units change files that pull request one creates.
 
 This is a separate pull request because AGENTS.md sends every change through a pull request that David reviews. One pull request with both parts is too large to review well in one sitting.
 
@@ -683,7 +683,7 @@ This is a separate pull request because AGENTS.md sends every change through a p
 
 - **Goal.** The commands and the server run from an image on a mounted repo, and the wrapper makes that one short command.
 - **Requirements.** Every requirement under "The container".
-- **Dependencies.** Pull request one. David's answer to the question on the key in Docker, under Decisions for David.
+- **Dependencies.** Pull request one.
 - **Files.** `Dockerfile` (new), `.dockerignore` (new), `docker/entrypoint.sh` (new), `docker/conv-map-docker` (new, the wrapper), `src/converse_map/doctor.py`, `src/converse_map/clients.py`, `docs/install-lines.json`, `tests/test_docker_files.py` (new), `tests/test_doctor.py`, `tests/test_clients.py`, `tests/test_install_lines.py`.
 - **Approach.**
   1. The build stage copies the pinned uv binary, `pyproject.toml`, `uv.lock`, and `src/`. It also copies each file that `pyproject.toml` names as `readme` or in `license-files`. It runs `uv sync --locked --no-editable` with no dev group, and it compiles the bytecode.
@@ -771,7 +771,7 @@ This is a separate pull request because AGENTS.md sends every change through a p
   3. Say how to register a client: with the wrapper on the PATH as `conv-map`, use the native line for that client. The section holds no raw `docker run` registration line.
   4. Say how to upgrade and uninstall. To upgrade, build the image at the new tag, and install the wrapper again. To uninstall, delete the wrapper and run `lines.docker_uninstall`. Say that the wrapper and the native tool are both named `conv-map`, so a person uninstalls the native tool first.
   5. Add the time-limit notes. End with the limits and the list of when to use the native install.
-  6. Add what leaves the machine in Docker: the same data as native. Add where the key is: Docker keeps it in the container's config until the container is removed, and `docker inspect` shows it.
+  6. Add what leaves the machine in Docker: the same data as native. Add where the key is: Docker keeps it in the container's config until the container is removed, and `docker inspect` shows it. Say that the native install suits a shared or server machine better.
   7. Add the results of the macOS check, with its date and the Docker version. Say that SELinux hosts, rootless Docker, and Podman are not verified.
   8. Add a short "Releases" section after "Docs" (shared decision 12): a tag gives a checked wheel and image, `CHANGELOG.md` lists the changes, and nothing is on a public registry.
 - **Test expectation.** None of its own. The install-lines test and the registration test cover the lines, and the rest is prose.
@@ -849,9 +849,10 @@ All of these are deferred to the work. None blocks the start of pull request one
 
 ## Decisions for David
 
-Each one names a recommendation. Pull request one goes on with either answer. Pull request two waits for the answer on the key in Docker.
+Each one names a recommendation. Pull request one goes on with either answer. David answered the question on the key in Docker on 2026-12-02.
 
 - **Do you accept that Docker keeps the key in the container's own config while a container exists?** A container can get the key only through its environment or through a file. Recommendation: accept it for the Docker path, and let the README say it. `--rm` removes the container at exit, and a person with access to Docker already has full access to the machine. If you say no, the image cannot run `index`, and F-23 (install in one step) in docs/PRD.md changes first. A yes also needs one more clause in two texts, in one commit. They are shared decision 3 in docs/plans/INDEX-release.md and the acceptance sentence of F-23 on the key in docs/PRD.md.
+  **Decided on 2026-12-02: accepted,** with three rules: the wrapper always uses `--rm`; the key goes in by name only (`-e OPENROUTER_API_KEY`), never in the image, the Dockerfile, or a Compose file; and the README says that `docker inspect` shows the key while the container exists, and that the native install suits a shared or server machine better.
 - **Is a publish job built before you confirm its target?** Recommendation: no. No run in this work can prove a publish job, and the PyPI job cannot run while the repo is private. So the workflows of this plan have no publish permission, and each publish job is a small pull request on the day you confirm its target. The other choice is a gated job now, as the deploy job of F-25 (the project site) has. It saves one pull request later, and it ships a job that no run has tested. Shared decision 11 says why the two plans differ.
 - **When does `converse-map` go to PyPI?** Recommendation: not before the repo is public. The sdist and the project page publish the source and the whole README. That README names Miela and says that the repo is private. The PyPI publish job is a small pull request on the day you confirm that target.
 - **Do you accept that someone can take the PyPI name first?** `converse-map` and `conv-map` are both free on 2026-11-10, and a pending publisher does not hold a name. Recommendation: accept it, and check the name again on the day the repo goes public. The only way to hold the name now is to publish the code now.

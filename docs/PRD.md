@@ -273,7 +273,7 @@ Map installs with one command, with no checkout. A second command checks the mac
 
 **Story.** As a developer who is new to Map, I install it, connect my agent, and get a first answer without reading the whole README.
 
-**Acceptance.** One documented command installs `conv-map` from a package source. One command reports what is missing: git, ripgrep, the key, and the index. It never prints the key. One command registers the MCP server with a named client, or prints the exact line when it cannot. A container image runs `index`, `search`, `exact`, and `serve` on a mounted repo, and the files it writes belong to the user. The key never lands in a config file or in an image. Nothing goes to a public registry until David says so.
+**Acceptance.** One documented command installs `conv-map` from a package source. One command reports what is missing: git, ripgrep, the key, and the index. It never prints the key. One command registers the MCP server with a named client, or prints the exact line when it cannot. A container image runs `index`, `search`, `exact`, and `serve` on a mounted repo, and the files it writes belong to the user. The key never lands in a config file or in an image. The one exception: Docker keeps the key in a container's own config while that container exists, and `docker inspect` shows it. The wrapper passes the key by name and always removes the container with `--rm`. Nothing goes to a public registry until David says so.
 
 ### F-24. The public comparison (release track)
 
@@ -357,7 +357,7 @@ The first build needs the key for a real index. The default test suite stubs tha
 
 ## 8. Changelog
 
-- **v1.11, 2026-12-02.** David asked for a team embedding endpoint (F-27): a team's own URL and token in place of a personal OpenRouter key. OpenRouter stays the default.
+- **v1.11, 2026-12-02.** David asked for a team embedding endpoint (F-27): a team's own URL and token in place of a personal OpenRouter key. OpenRouter stays the default. David also accepted that Docker keeps the key in a container's own config while that container exists (F-23), with `--rm` and the key passed by name.
 - **v1.10, 2026-11-10.** David allowed the MCP `index` tool to start a first index and a rebuild, as pull request #48 built it. An agent starts one only when the person asked for it in that session. A rebuild needs the confirm word `rebuild`. The tool result reports the tokens and the cost. The old rule said that only a person in a terminal starts one. F-26 (Setup and usage skills) follows the new rule.
 - **v1.9, 2026-11-10.** David asked for a release track: install in one step (F-23), the public comparison (F-24), the project site (F-25), and setup and usage skills (F-26). The repo stays private until David says otherwise. Each publish step waits for his word. The GitHub repo was renamed from `code_grasp` to `converse-map` on 2026-11-10.
 - **v1.8, 2026-11-09.** Renamed from CodeGrasp to Converse Insights Map, part of the Converse Insights family. The package is `converse-map`. The command, the MCP server, and the index folder are `conv-map`.
