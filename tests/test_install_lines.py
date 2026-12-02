@@ -33,3 +33,47 @@ def test_the_only_source_is_git_and_it_is_active():
 def test_no_line_holds_or_sets_a_key():
     for line in all_lines(LINES):
         assert "OPENROUTER_API_KEY" not in line and "--env" not in line and " -e " not in line
+
+
+README = (ROOT / "README.md").read_text()
+INSTALLERS = ("uv tool ", "pipx ")
+
+
+def code_lines(readme: str) -> list[str]:
+    """Each line inside a fenced code block, without its indent."""
+    blocks = re.findall(r"^ *```[a-z]*\n(.*?)^ *```", readme, re.S | re.M)
+    return [line.strip() for block in blocks for line in block.splitlines() if line.strip()]
+
+
+def readme_problems(readme: str, data: dict) -> list[str]:
+    """The install lines the README and the file disagree on. Empty when they agree."""
+    known = set(all_lines(data))
+    shown = code_lines(readme)
+    problems = [f"not in the file: {line}" for line in shown if line.startswith(INSTALLERS) and line not in known]
+    problems += [f"not in the README: {line}" for line in known if line not in shown]
+    return problems
+
+
+def quickstart(readme: str) -> str:
+    return readme.split("## Quickstart", 1)[1].split("\n## ", 1)[0]
+
+
+def test_the_readme_shows_exactly_the_lines_in_the_file():
+    assert readme_problems(README, LINES) == []
+
+
+def test_the_quickstart_holds_the_install_line_and_the_setup_line():
+    lines = code_lines(quickstart(README))
+    assert LINES["sources"][LINES["active_source"]]["install"] in lines and LINES["lines"]["setup"] in lines
+
+
+def test_the_readme_shows_no_pypi_install():
+    for line in code_lines(README):
+        if line.startswith(INSTALLERS):
+            assert "git+" in line or line in LINES["lines"].values(), line
+
+
+def test_the_compare_finds_a_changed_install_line():
+    install = LINES["sources"]["git"]["install"]
+    changed = README.replace(install, install.replace("--python 3.12", "--python 3.13"))
+    assert any("--python 3.13" in problem for problem in readme_problems(changed, LINES))

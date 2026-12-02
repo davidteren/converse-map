@@ -284,3 +284,13 @@ def test_a_client_that_never_ends_is_stopped_at_the_time_limit(bin_dir, monkeypa
     code, out, _ = setup(capsys, "--client", "claude")
     assert code == 1 and time.monotonic() - started < 20
     assert "did not finish" in out and "claude mcp add --scope user conv-map -- conv-map serve" in out
+
+
+def readme_blocks():
+    return re.findall(r"```(?:sh|json)\n(.*?)```", README.read_text(), re.S)
+
+
+@pytest.mark.parametrize("client", ["claude", "codex", "grok", "cursor", "vscode"])
+def test_the_readme_line_for_each_client_is_what_setup_prints(client):
+    line = clients.plan(client, None).line
+    assert any(line in block for block in readme_blocks()), client

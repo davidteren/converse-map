@@ -2,6 +2,26 @@
 
 **What.** Converse Insights Map (Map for short, command `conv-map`) gives a coding agent one call for the context of a repo. The call should return the place in the code, who uses it, what else moves, and the requirement when one was provided. The first build answers by meaning, by exact text, and, when a language server is installed, by symbol. The full picture is [docs/CONTEXT.md](docs/CONTEXT.md).
 
+## Quickstart
+
+1. Install the command. You need git and uv, and uv finds or downloads Python 3.12.
+
+   ```sh
+   uv tool install --python 3.12 git+https://github.com/davidteren/converse-map@v0.2.0
+   ```
+
+   The repo is private. You need access to it, and if git asks for a password, use the SSH line under [Install](#install). If the shell cannot find `conv-map`, run `uv tool update-shell` and open a new terminal.
+
+2. Check the machine and connect your agent. The command prints what the machine lacks, then runs the client's own `mcp add` command. The other client names are `codex`, `grok`, `cursor`, and `vscode`.
+
+   ```sh
+   conv-map setup --client claude
+   ```
+
+3. Restart the client, and ask the agent to call the `status` tool. It names the repo and the state of its index.
+
+Exact search works now, with ripgrep on the PATH. Meaning search needs `OPENROUTER_API_KEY` in the environment and one index run. Run `conv-map index` in a terminal, or ask the agent to call the `index` tool. The run sends the repo's code to OpenRouter and costs money, and its result reports the tokens and the cost. `conv-map doctor` shows the state of each part at any time.
+
 **Name.** Map is part of the Converse Insights family. It was called CodeGrasp until November 2026. The package is `converse-map`, the command and the MCP server are `conv-map`, and the index folder is `.conv-map/`. An index under the old `.codegrasp/` folder is not read. To keep it, rename the folder with `mv .codegrasp .conv-map` before you run any `conv-map` command. If `.conv-map/` already exists, it holds a newer index: keep it and skip the move, or move it aside first, because `mv` puts the old folder inside an existing one. If `conv-map status` then says the index needs a rebuild, run `conv-map index --rebuild`. If you installed or registered the old tool, run `uv tool uninstall codegrasp`, `claude mcp remove codegrasp`, `grok mcp remove codegrasp`, and `codex mcp remove codegrasp`, then install and register `conv-map` as [Use from an agent](#use-from-an-agent) shows. Agents then see the tools as `mcp__conv-map__status`, `mcp__conv-map__search`, `mcp__conv-map__exact`, and `mcp__conv-map__index`.
 
 **Why.** The miss is cheaper to catch in an early stage than on the pull request. The lifecycle may be Compound Engineering, spec-driven development, or another agentic lifecycle. Map is the piece that should replace Augment for "where is this handled," but only after the same questions show it is equal or better on hits, speed, and tokens. The skills of that lifecycle stay outside this repo.
@@ -12,7 +32,7 @@
 
 ## Status
 
-Phase 1 is in progress. The `conv-map index`, `conv-map status`, `conv-map search`, and `conv-map exact` commands run, and `conv-map serve` exposes those four to an agent. Symbol lookup is not built yet. The build order is in [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md).
+Phase 1 is in progress. The `conv-map index`, `conv-map status`, `conv-map search`, and `conv-map exact` commands run, and `conv-map serve` exposes those four to an agent. `conv-map doctor` checks the machine, and `conv-map setup` connects an agent client. [CHANGELOG.md](CHANGELOG.md) lists the changes in each version. Symbol lookup is not built yet. The build order is in [docs/plans/INDEX-phase-1.md](docs/plans/INDEX-phase-1.md).
 
 The 2025 attempt is not this product. It tried to run a large embedding model on the Mac, then stopped. That history is on the branch `archive/2025-qodo-local-model`. Do not build on that code. The lesson is in the product requirements: use an embedding API, and split code by syntax.
 
@@ -20,13 +40,46 @@ The GitHub repo is private. The intended license, when David opens it, is MIT.
 
 ## Install
 
-Map needs git and uv. uv finds or downloads Python 3.12. Exact search also needs ripgrep (`brew install ripgrep`, or `apt-get install ripgrep`). From a checkout of this repo:
+Map needs git and uv. uv finds or downloads Python 3.12. Exact search also needs ripgrep (`brew install ripgrep`, or `apt-get install ripgrep`). Meaning search needs SQLite 3.42 or newer in that Python, and an `OPENROUTER_API_KEY`. Run `conv-map doctor` to see what the machine lacks. The supported platforms are macOS on Apple silicon and Linux. WSL is not verified, and Windows is not supported.
+
+Each line installs from the git URL at a release tag, with no checkout. The tag exists after the release of that version. The lines live in `docs/install-lines.json`, and a test keeps this section the same.
+
+With uv:
+
+```sh
+uv tool install --python 3.12 git+https://github.com/davidteren/converse-map@v0.2.0
+```
+
+The same line with the SSH address, when git asks for a password over HTTPS:
+
+```sh
+uv tool install --python 3.12 git+ssh://git@github.com/davidteren/converse-map@v0.2.0
+```
+
+With pipx:
+
+```sh
+pipx install --python 3.12 git+https://github.com/davidteren/converse-map@v0.2.0
+```
+
+uv and pipx put the `conv-map` command in `~/.local/bin`. If the shell cannot find the command, run `uv tool update-shell` and open a new terminal.
+
+**Access while the repo is private.** A second user needs to be a collaborator on the GitHub repo, and git credentials for GitHub. `gh auth login` sets up the HTTPS credentials. The SSH line uses your SSH key.
+
+**Upgrade.** With uv, run the install line again. It names the newest tag. With pipx, run the uninstall line, then the install line. After an upgrade, restart the agent client.
+
+**Uninstall.**
+
+```sh
+uv tool uninstall converse-map
+pipx uninstall converse-map
+```
+
+**From a checkout**, for a contributor:
 
 ```sh
 uv tool install --editable .
 ```
-
-uv puts the `conv-map` command in its tool folder, usually `~/.local/bin`. If the shell cannot find the command, run `uv tool update-shell` and open a new terminal.
 
 ## First index
 
@@ -135,7 +188,9 @@ An agent calls Map through the local MCP server. The server has four tools, `ind
 1. Install the command, as in the Install section.
 2. Export `OPENROUTER_API_KEY` in your terminal and in the shell that starts the client. The key stays in that environment. Do not put it in a config file.
 3. Ask the agent to call `index`, or build the first index in a terminal with `conv-map index`. A first build sends the repo's code to OpenRouter and costs money. The tool tells the agent to ask you first, and to start a first build or a rebuild only when you say yes in that session. The tool result reports the tokens and the cost in USD, or `unknown` when OpenRouter does not report them. A stopped build resumes on the next `index` call. A rebuild deletes the index and re-embeds every chunk. It runs only when the call sets `rebuild` to true and `confirm` to the exact string `rebuild`. When the index needs a rebuild, `index` says so and does not start until that confirm is present, even when the key is missing. The `exact` tool needs neither the key nor an index, only ripgrep.
-4. Add the server at user scope, so the client does not write a file into the repo. These commands pass no `--repo`. They work when the client starts inside the repo. One running server can serve any git repo on the machine: pass `repo` on `index`, `search`, `exact`, or `status`. Omit `repo` and the tool uses the folder the server started in. You do not restart the client to point at another repo. If the client starts outside a repo, pass `repo` on each call, or use the `--repo` commands below so the default folder is that repo. After you connect, `status` names the repo that call used.
+4. Add the server with `conv-map setup --client NAME`, where NAME is `claude`, `codex`, `grok`, `cursor`, or `vscode`. It prints the machine report, names the client and the file that changes, runs the client's own `mcp add` command, and prints the line that undoes it. It never stores the key and never starts an index. For Cursor and VS Code, it prints the block or the line and changes nothing, because nobody has checked those two clients yet. `--dry-run` prints the line and the file and changes nothing. `--repo PATH` makes that repo the default, as the `--repo` lines below do. If a different `conv-map` entry is already there, `setup` changes nothing, exits 2, and prints the remove line. The manual lines below are what `setup` runs or prints.
+
+   The server goes at user scope, so the client does not write a file into the repo. These commands pass no `--repo`. They work when the client starts inside the repo. One running server can serve any git repo on the machine: pass `repo` on `index`, `search`, `exact`, or `status`. Omit `repo` and the tool uses the folder the server started in. You do not restart the client to point at another repo. If the client starts outside a repo, pass `repo` on each call, or use the `--repo` commands below so the default folder is that repo. After you connect, `status` names the repo that call used.
 
 Claude Code:
 
@@ -146,7 +201,7 @@ claude mcp add --scope user conv-map -- conv-map serve
 Grok:
 
 ```sh
-grok mcp add conv-map conv-map -- serve
+grok mcp add --scope user conv-map conv-map -- serve
 ```
 
 Codex:
@@ -155,7 +210,33 @@ Codex:
 codex mcp add conv-map -- conv-map serve
 ```
 
-That command registers the server only. It does not forward `OPENROUTER_API_KEY` and keeps the short default timeout. The Codex notes below fix both.
+That command registers the server only. It does not forward `OPENROUTER_API_KEY` and keeps the short default timeout. The Codex notes below fix both. `setup` prints the `env_vars` step after it runs the command.
+
+Cursor has no command that adds a server. Add this block to `mcpServers` in `~/.cursor/mcp.json`. Cursor reads the key from the environment through `${env:...}`, so the file holds only its name:
+
+```json
+{
+  "mcpServers": {
+    "conv-map": {
+      "command": "conv-map",
+      "args": [
+        "serve"
+      ],
+      "env": {
+        "OPENROUTER_API_KEY": "${env:OPENROUTER_API_KEY}"
+      }
+    }
+  }
+}
+```
+
+VS Code:
+
+```sh
+code --add-mcp '{"name":"conv-map","type":"stdio","command":"conv-map","args":["serve"]}'
+```
+
+Nobody has checked the Cursor block or the VS Code line on a real client yet.
 
 Do not pass the key with `--env` or `-e`. The client would store it in plain text. Do not use project scope. Project scope writes a file into the repo.
 
@@ -168,7 +249,7 @@ claude mcp add --scope local conv-map -- conv-map serve --repo "$PWD"
 For Grok, add one user-scope entry for that repo. Grok keeps one entry per name. A second repo needs its own name, or the user-scope command that passes no `--repo`, while the client is inside that repo.
 
 ```sh
-grok mcp add conv-map conv-map -- serve --repo "$PWD"
+grok mcp add --scope user conv-map conv-map -- serve --repo "$PWD"
 ```
 
 For Codex, finish the entry by hand. Codex keeps MCP servers in `~/.codex/config.toml`, at user level, outside the repo. Do not add a `.codex/config.toml` in the repo.
@@ -199,7 +280,9 @@ A long index sends a progress notification for each step while it embeds, when t
 
 Grok's `tool_timeout_sec` for that server defaults to 6000 seconds. Set it on the server entry in `~/.grok/config.toml`.
 
-The Codex docs set `tool_timeout_sec` for that server to 60 seconds by default. `codex mcp add` leaves the default. Set it to 6000 on the server entry in `~/.codex/config.toml`. A long index call needs the longer window.
+Codex has two time limits on each server entry: `startup_timeout_sec`, to start the server, and `tool_timeout_sec`, for one tool call. Their defaults are short, and `codex mcp add` leaves them. Read the defaults in the [Codex MCP docs](https://developers.openai.com/codex/mcp). Set `tool_timeout_sec` to 6000 on the server entry in `~/.codex/config.toml`. A long index call needs the longer window.
+
+No client check of `setup` is recorded yet. The check runs `setup` for Claude Code, Codex, and Grok on a real machine, calls `status`, runs `setup` again for no change, and runs the undo line. Its result goes here, with the date and each client's version.
 
 After you upgrade Map, or change the checkout you installed it from (a pull, a branch switch, or an edit under `src/converse_map/`), restart the client. Until then, every tool returns an error that asks for the restart, because the running server still holds the old code.
 
@@ -214,8 +297,10 @@ The server exits 0 when the client closes it. If an `index` call is still runnin
 | `conv-map exact TEXT [--repo PATH] [--limit N] [--json]` | Finds the lines that hold a literal, case-sensitive string, with ripgrep. It needs no index and writes nothing. |
 | `conv-map status [--repo PATH] [--json]` | Reports the state of the index. It never changes the index. SQLite may add its `-wal` and `-shm` side files. |
 | `conv-map serve [--repo PATH]` | Runs the local MCP server. Each tool takes an optional repo folder. With no repo argument, the tool uses `--repo`, or the folder the server started in. Stdout carries only the protocol. |
+| `conv-map doctor [--repo PATH] [--json]` | Reports what the machine has and lacks: Python, SQLite, git, ripgrep, the key, the index, the `conv-map` command on the PATH, the global git excludes file, and each agent client. A line that does not pass names the next step. It says only whether `OPENROUTER_API_KEY` is set, never its value or its length. It never changes the index or a config and calls no network. SQLite may add its `-wal` and `-shm` side files. Outside a repo, the index line says `not checked` and names the folder. |
+| `conv-map setup --client NAME [--repo PATH] [--dry-run] [--json]` | Registers the MCP server with one client, as in [Use from an agent](#use-from-an-agent). It changes that client's settings through the client's own command, or prints the line. |
 
-`--repo` takes any folder inside the repo. For `index`, `search`, `exact`, and `status`, the default is the current folder. `--json` prints one JSON object for those four commands. Without `--json`, `index` and `status` print one fact per line, as `label: value`, and `search` and `exact` print each hit with its snippet. `serve` has no `--json` flag. Its stdout carries only the protocol.
+`--repo` takes any folder inside the repo. For `index`, `search`, `exact`, and `status`, the default is the current folder. `doctor` and `setup` have no default: without `--repo`, `doctor` checks the current folder when it is in a repo, and `setup` registers an entry with no `--repo`. `--json` prints one JSON object for those six commands. Without `--json`, `index` and `status` print one fact per line, as `label: value`, and `search` and `exact` print each hit with its snippet. `serve` has no `--json` flag. Its stdout carries only the protocol.
 
 `status` reports one state. Each state except `ready` has a reason that names the next step.
 
@@ -231,9 +316,9 @@ The server exits 0 when the client closes it. If an `index` call is still runnin
 
 | Exit code | Meaning |
 |---|---|
-| 0 | The command ran. `status` exits 0 in each of its five states, `needs_rebuild` included. |
-| 1 | The command started and could not finish. For `index`, the run stopped, for example because OpenRouter kept failing or the disk is full. The message says how far the run got, as "stopped after 40 of 120 changed files", and can name the run log, and the next `conv-map index` finishes the work. With `--json`, stdout also holds the counts so far. For `search`, no lens answered; the result still prints, with each lens's reason. For `exact`, ripgrep failed or timed out; the result still prints, with the reason. |
-| 2 | Bad use or bad setup. For `index`, `search`, and `status`: a folder that is not in a git repo, a home folder, a repo that holds the home folder, a `.conv-map` that is a link or that git tracks, an index file that cannot be opened, or an index that needs a rebuild. For `serve`, `--repo` exits 2 when the folder cannot be resolved. That includes a folder that is not a git repo, the home folder, and a folder git cannot use. Without `--repo`, `serve` still starts and exits 0 when the client closes it, and a tool call that omits `repo` returns that failure. A tool call can pass `repo` to use another folder. When the folder is not a git repo, the tool error names the folder. For `index`: no `OPENROUTER_API_KEY`, a key with a space or a line break in it, a key that OpenRouter rejects or a request that it refuses (HTTP 401 or 403), a `--rebuild` whose first check request fails (it deletes nothing), a `--rebuild` while a first build or a rebuild that stopped before any run finished holds paid chunks (run `conv-map index` to resume it; the refusal comes before the paid check request), a SQLite older than 3.42 or without FTS5, a checkout that Map cannot write to, or another index run in progress. For `search`: an empty question, a `--limit` outside 1 to 50, no index yet, or a run that has not made the index file yet. For `search`, a key that cannot be used fails only the vector lens. A question vector whose length does not match the index also fails only the vector lens, and the keyword hits still come back. For `exact`: a folder that is not in a git repo, a home folder, an empty string, a string with a line break, a NUL byte, or a character that is not valid Unicode, a `--limit` outside 1 to 200, or no ripgrep on the PATH. `exact` does not read the index, so an index problem never stops it. `status` exits 2 only for bad setup, never for a state. Stderr ends with `conv-map: <message>` (`index` may print its progress lines before it). Stdout is empty, also with `--json`, except when `index` stops after it has already done work because the key was rejected or the vector length changed. That message says the run stopped partway and what it spent, and can name the run log, and with `--json` stdout holds the partial summary. A usage error prints the usage line instead. |
+| 0 | The command ran. `status` exits 0 in each of its five states, `needs_rebuild` included. `doctor` exits 0 when SQLite, git, ripgrep, and the key pass. `setup` exits 0 when it registered the entry, when the same entry was already there, or when a dry run would register it. |
+| 1 | The command started and could not finish. For `index`, the run stopped, for example because OpenRouter kept failing or the disk is full. The message says how far the run got, as "stopped after 40 of 120 changed files", and can name the run log, and the next `conv-map index` finishes the work. With `--json`, stdout also holds the counts so far. For `search`, no lens answered; the result still prints, with each lens's reason. For `exact`, ripgrep failed or timed out; the result still prints, with the reason. For `doctor`, SQLite, git, ripgrep, or the key is `missing` or `unusable`; the whole report still prints. The index, the command, the excludes file, and the clients never change the exit code. For `setup`, it printed the exact line and registered nothing: the client is print-only or not on the PATH, git or SQLite does not pass, or the client's command failed or did not end in 60 seconds. Run the printed line yourself. |
+| 2 | Bad use or bad setup. For `index`, `search`, and `status`: a folder that is not in a git repo, a home folder, a repo that holds the home folder, a `.conv-map` that is a link or that git tracks, an index file that cannot be opened, or an index that needs a rebuild. For `serve`, `--repo` exits 2 when the folder cannot be resolved. That includes a folder that is not a git repo, the home folder, and a folder git cannot use. Without `--repo`, `serve` still starts and exits 0 when the client closes it, and a tool call that omits `repo` returns that failure. A tool call can pass `repo` to use another folder. When the folder is not a git repo, the tool error names the folder. For `index`: no `OPENROUTER_API_KEY`, a key with a space or a line break in it, a key that OpenRouter rejects or a request that it refuses (HTTP 401 or 403), a `--rebuild` whose first check request fails (it deletes nothing), a `--rebuild` while a first build or a rebuild that stopped before any run finished holds paid chunks (run `conv-map index` to resume it; the refusal comes before the paid check request), a SQLite older than 3.42 or without FTS5, a checkout that Map cannot write to, or another index run in progress. For `search`: an empty question, a `--limit` outside 1 to 50, no index yet, or a run that has not made the index file yet. For `search`, a key that cannot be used fails only the vector lens. A question vector whose length does not match the index also fails only the vector lens, and the keyword hits still come back. For `exact`: a folder that is not in a git repo, a home folder, an empty string, a string with a line break, a NUL byte, or a character that is not valid Unicode, a `--limit` outside 1 to 200, or no ripgrep on the PATH. `exact` does not read the index, so an index problem never stops it. `status` exits 2 only for bad setup, never for a state. For `doctor`: a `--repo` folder that is not a git repo. For `setup`: a `--repo` folder that is not a git repo, a different `conv-map` entry already in the client's config at the scope it writes to (the message names that entry's command and the remove line, and never a stored value), or a client config that does not parse. Stderr ends with `conv-map: <message>` (`index` may print its progress lines before it). Stdout is empty, also with `--json`, except when `index` stops after it has already done work because the key was rejected or the vector length changed. That message says the run stopped partway and what it spent, and can name the run log, and with `--json` stdout holds the partial summary. A usage error prints the usage line instead. |
 
 ## What Map never reads and what the index skips
 
