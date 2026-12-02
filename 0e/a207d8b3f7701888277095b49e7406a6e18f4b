@@ -1,0 +1,24 @@
+src/converse_map/clients.py
+  s_4ca192dfa093ff::t_650e47df84667e 120,124
+tests/test_clients.py
+  s_4ca192dfa093ff::t_650e47df84667e 138,146-152
+  s_4ca192dfa093ff::t_24f74509ec48dd 153-154
+README.md
+  s_4ca192dfa093ff::t_650e47df84667e 321
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0ea207d8b3f7701888277095b49e7406a6e18f4b",
+  "prompts": {},
+  "sessions": {
+    "s_4ca192dfa093ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "85463526-5f6e-4911-87d7-aaecfb433922",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
