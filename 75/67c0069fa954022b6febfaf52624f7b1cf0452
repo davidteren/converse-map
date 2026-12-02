@@ -1,0 +1,33 @@
+AGENTS.md
+  s_4ca192dfa093ff::t_389cdc1270d85d 12
+  s_4ca192dfa093ff::t_5d6e0e3520482d 16
+docs/plans/INDEX-release.md
+  s_4ca192dfa093ff::t_389cdc1270d85d 3,9,29,31,127-128
+STATUS.md
+  s_4ca192dfa093ff::t_5d6e0e3520482d 54
+  s_4ca192dfa093ff::t_389cdc1270d85d 13,16
+docs/ROADMAP.md
+  s_4ca192dfa093ff::t_389cdc1270d85d 55,61
+docs/EPICS.md
+  s_4ca192dfa093ff::t_389cdc1270d85d 234,247,251,289
+docs/plans/INDEX-phase-1.md
+  s_4ca192dfa093ff::t_389cdc1270d85d 9
+docs/PRD.md
+  s_4ca192dfa093ff::t_389cdc1270d85d 3,84,92,302-309,360
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7567c0069fa954022b6febfaf52624f7b1cf0452",
+  "prompts": {},
+  "sessions": {
+    "s_4ca192dfa093ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "85463526-5f6e-4911-87d7-aaecfb433922",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
