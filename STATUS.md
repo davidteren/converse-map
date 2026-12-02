@@ -45,6 +45,10 @@ This replaces the log file and its link rule in the 2026-09-30 decision on issue
 - The index tool may run a first build and may resume a stopped build. A rebuild runs only when `rebuild` is true and `confirm` is the exact string `rebuild`.
 - A tool result is one compact JSON text block and the same object as `structuredContent`. An error has `message` and `next`. An index result includes tokens and cost, or `unknown`.
 
+## Decisions on 2026-12-02
+
+- F-23 pull request one (#61): when a client's own `mcp add` fails, `conv-map setup` shows that client's error text, with the value of `OPENROUTER_API_KEY` hidden. Another token that a client quotes from its own config can still show. David accepted that, because the error is what a person needs to fix the registration.
+
 ## Open questions for David
 
 - The F-21 thread about how tokens are read, on pull request #15, is still open for your call.
