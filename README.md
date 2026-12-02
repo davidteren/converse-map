@@ -62,7 +62,7 @@ With pipx:
 pipx install --python 3.12 git+https://github.com/davidteren/converse-map@v0.2.0
 ```
 
-The pipx line needs Python 3.12 on the PATH. pipx 1.14.0 runs it; check yours with `pipx --version`. The pipx in Ubuntu 24.04's apt cannot find Python by its version, so the line fails there. Then use the uv line.
+The pipx line needs Python 3.12 on the PATH. If `python3.12 --version` fails, run `uv python install 3.12`, or use the uv line, which finds or downloads Python itself.
 
 uv and pipx put the `conv-map` command in `~/.local/bin`. If the shell cannot find the command, run `uv tool update-shell` and open a new terminal.
 

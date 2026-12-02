@@ -29,7 +29,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e  # v10.4.1
-      # The pipx in Ubuntu's apt cannot find Python by a version such as 3.12, so take pipx 1.14.0, the version checked on 2026-11-10, from uv.
+      # pipx is pinned to 1.14.0, the version checked on 2026-11-10, so a new pipx release cannot turn this job red.
       - name: Install ripgrep and pipx
         run: sudo apt-get update && sudo apt-get install -y ripgrep && uv tool install 'pipx==1.14.0' && uv --version && "$HOME/.local/bin/pipx" --version
       - name: Give git the job's token for this repo, which is private
@@ -97,6 +97,9 @@ jobs:
           $UNINSTALL
           if command -v conv-map; then echo 'conv-map is still installed'; exit 1; fi
 
+      # The pipx line needs Python 3.12 on the PATH, as the README says. The runner image may have another Python.
+      - name: Put Python 3.12 on the PATH for pipx
+        run: uv python install 3.12 && python3.12 --version
       - name: pipx install, upgrade, and uninstall, with each pipx backend
         run: |
           for backend in uv pip; do
