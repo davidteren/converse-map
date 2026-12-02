@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from converse_map import cli, clients
+from converse_map import cli, clients, embed
 from conftest import FAKE_SECRET
 
 README = Path(__file__).parents[1] / "README.md"
@@ -312,3 +312,14 @@ def readme_blocks():
 def test_the_readme_line_for_each_client_is_what_setup_prints(client):
     line = clients.plan(client, None).line
     assert any(line in block for block in readme_blocks()), client
+
+
+def test_a_client_error_never_shows_the_key(bin_dir, monkeypatch, capsys):
+    fake(bin_dir, "claude")
+    monkeypatch.setenv(embed.KEY, FAKE_SECRET)
+    monkeypatch.setenv("FAKE_EXIT", "1")
+    monkeypatch.setenv("FAKE_ERROR", f"bad config: key={FAKE_SECRET}")
+    code, out, err = setup(capsys, "--client", "claude", "--json")
+    data = json.loads(out)
+    assert code == 1 and data["outcome"] == "client_failed" and f"<{embed.KEY}>" in data["error"]
+    assert FAKE_SECRET not in out + err

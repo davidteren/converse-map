@@ -131,7 +131,7 @@ def run(p: Plan) -> tuple[str, str | None]:
     try:
         result = subprocess.run(
             p.argv, cwd=p.cwd, env=walk.child_env(), stdin=subprocess.DEVNULL,
-            capture_output=True, text=True, timeout=TIMEOUT,
+            capture_output=True, text=True, errors="replace", timeout=TIMEOUT,
         )
     except subprocess.TimeoutExpired:
         return "timed_out", f"{p.argv[0]} did not finish in {TIMEOUT} seconds"
@@ -139,6 +139,9 @@ def run(p: Plan) -> tuple[str, str | None]:
         return "client_failed", f"{p.argv[0]} did not run: {error.strerror or error}"
     if result.returncode != 0:
         said = (result.stderr or result.stdout).strip()
+        key = os.environ.get(embed.KEY)
+        if key:  # the client can quote its own config, which may hold the key
+            said = said.replace(key, f"<{embed.KEY}>")
         return "client_failed", f"{p.argv[0]} exited {result.returncode}" + (f": {said}" if said else "")
     return "registered", None
 
