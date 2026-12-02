@@ -1,7 +1,7 @@
 # STATUS
 
 **What this is:** Map gives a coding agent one call to find the right place in a repo.
-**What we finished:** F-27 (a team embedding endpoint) is on the release track. Its plan waits for two of David's decisions.
+**What we finished:** F-27 (a team embedding endpoint) is on the release track. David decided its endpoint format and where its settings live on 2026-12-02, so its plan can start.
 **What you do next:** Start pull request one of the install plan, after you check its setup and Codex lines against `main` (F-23).
 
 ## Board
@@ -51,4 +51,4 @@ This replaces the log file and its link rule in the 2026-09-30 decision on issue
 - EP-05 The agent connection (merged in pull request #24): the plan asks for a recorded Claude Code and Grok client check in the README. Nobody has run it or recorded it yet.
 - EP-05 The agent connection: a server asks for a restart after an upgrade (issue #13). Say if that should change. The question about a refused first build is answered: on 2026-11-10 David allowed the `index` tool to start a first index and a rebuild (decision 5 in `docs/plans/INDEX-release.md`).
 - Issue #12 is still a design call.
-- The release track has open decisions in the table "Decisions for David" in `docs/plans/INDEX-release.md`. Rows that block work include the public repo for the question set (F-24, the public comparison), and the endpoint format and the home of the settings (F-27, a team embedding endpoint).
+- The release track has open decisions in the table "Decisions for David" in `docs/plans/INDEX-release.md`. The row that blocks work is the public repo for the question set (F-24, the public comparison).

@@ -52,7 +52,7 @@ Build EP-06 and EP-08.
 
 **Not a phase.** It runs beside the phases, and it adds no lens.
 
-Build EP-09: F-23, F-26, F-24, then F-25. F-27 (a team embedding endpoint) needs F-23 pull request one, merged, and its plan waits for two of David's decisions. The worklist is [docs/plans/INDEX-release.md](plans/INDEX-release.md).
+Build EP-09: F-23, F-26, F-24, then F-25. F-27 (a team embedding endpoint) needs F-23 pull request one, merged. Its plan can start now. The worklist is [docs/plans/INDEX-release.md](plans/INDEX-release.md).
 
 **Why now.** David asked for it on 2026-11-10. Map works, but a new person needs a checkout and a long README to try it.
 
