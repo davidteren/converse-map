@@ -23,7 +23,6 @@ execution: code
   - A command must edit another tool's config file itself.
   - A default-suite test needs a real key, the network, or Docker.
   - The work needs a change to the shared decisions.
-  - Pull request two is ready to open. David accepted the key in Docker on 2026-12-02 (see Decisions for David).
 - **Tail.** The review gate in AGENTS.md runs on each pull request head. David merges. This plan builds no publish job. Each publish step stays with David (see Decisions for David).
 
 ---
@@ -82,7 +81,7 @@ EP-09 (release and adoption) states the cost: a tool that is hard to install is 
 - **An image runs the commands (PRD acceptance).** It holds Python 3.12, git, ripgrep, and `conv-map`. `index`, `search`, `exact`, `status`, `doctor`, and `serve` run on a mounted repo.
 - **Written files belong to the user (PRD acceptance).** Every file under `.conv-map/` has the uid and gid of the repo's owner.
 - **Results name host paths.** `status` names the repo by its path on the host. A hit keeps its path relative to the repo root.
-- **The key is passed by name (shared decision 3; PRD acceptance).** No image layer and no client config holds the value, and Map writes it to no file. Docker itself keeps the value in the container's config until the container is removed. `--rm` removes the container at exit. David decides whether that is acceptable (see Decisions for David).
+- **The key is passed by name (shared decision 3; PRD acceptance).** No image layer and no client config holds the value, and Map writes it to no file. Docker itself keeps the value in the container's config until the container is removed. `--rm` removes the container at exit. David accepted this on 2026-12-02 (see Decisions for David).
 - **The machine's global git excludes file still applies.** Without it, an untracked file that only that file hides can reach the index.
 - **The entry point starts nothing by itself (shared decision 4).** It runs the command it was given.
 - **Two architectures.** The image runs on linux/amd64 and linux/arm64.
@@ -501,7 +500,7 @@ These are bets that no person confirmed in this run.
 | Claude Code writes another project key than the repo root that git reports, such as a path through a link. | The manual check runs `setup --repo` twice before the test fixtures are final. The second run must give exit 0 and no change. |
 | A system Python 3.12 has an SQLite older than 3.42. | `doctor` reports it. Its line names the fix, an install with a Python that uv manages, once the install job proves that fix. |
 | Docker Desktop for macOS reports another owner, or its file share breaks the run lock or WAL mode. | The image unit starts with a manual check on a Mac. The result decides the README text for macOS. |
-| Docker holds the key in the container's config while a container exists. `docker inspect` shows it. A crash of the Docker service can leave a container behind. | The README says so. Access to the Docker socket is already full access to the machine. `--rm` removes the container at exit. David decides whether this is acceptable (see Decisions for David). |
+| Docker holds the key in the container's config while a container exists. `docker inspect` shows it. A crash of the Docker service can leave a container behind. | The README says so. Access to the Docker socket is already full access to the machine. `--rm` removes the container at exit. David accepted this on 2026-12-02 (see Decisions for David). |
 | Someone registers `converse-map` on PyPI first. | See Decisions for David. A pending publisher does not hold the name. |
 | A collaborator adds a publish job on a branch and runs it. | No workflow rule stops a person with push access. PyPI stays closed until David adds the publisher on pypi.org. A pushed image stays private until the owner changes it. See Decisions for David. |
 | A current uv cannot build with the old `uv_build` bound, or it downloads an old backend for each install. | Pull request one widens the bound. The install job runs the install line on the current uv. |
