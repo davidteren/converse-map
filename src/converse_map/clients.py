@@ -25,7 +25,6 @@ UNCHECKED = "No real client has checked this line yet."
 class Plan:
     """What `setup` does for one client: the line, the file it changes, and the undo line."""
 
-    client: str
     label: str
     scope: str | None
     line: str
@@ -54,16 +53,17 @@ def plan(client: str, root: Path | None) -> Plan:
         scope = "local" if root else "user"
         argv = ["claude", "mcp", "add", "--scope", scope, NAME, "--", NAME, *args]
         undo = shlex.join(["claude", "mcp", "remove", "--scope", scope, NAME])
-        if root:
-            undo = f"cd {shlex.quote(str(root))} && {undo}"
+        line = shlex.join(argv)
+        if root:  # local scope belongs to the folder the command runs in, so the lines say where
+            line, undo = (f"cd {shlex.quote(str(root))} && {part}" for part in (line, undo))
         where = ("projects", str(root), "mcpServers", NAME) if root else ("mcpServers", NAME)
         config = _home(".claude.json")
-        return Plan(client, "Claude Code", scope, shlex.join(argv), "~/.claude.json", undo, argv, root, config, where, [restart])
+        return Plan("Claude Code", scope, line, "~/.claude.json", undo, argv, root, config, where, [restart])
     if client == "grok":
         argv = ["grok", "mcp", "add", "--scope", "user", NAME, NAME, "--", *args]
         undo = shlex.join(["grok", "mcp", "remove", "--scope", "user", NAME])
         config = _home(".grok", "config.toml")
-        return Plan(client, "Grok", "user", shlex.join(argv), "~/.grok/config.toml", undo, argv, None, config, ("mcp_servers", NAME), [restart])
+        return Plan("Grok", "user", shlex.join(argv), "~/.grok/config.toml", undo, argv, None, config, ("mcp_servers", NAME), [restart])
     if client == "codex":
         argv = ["codex", "mcp", "add", NAME, "--", NAME, *args]
         codex_home = os.environ.get("CODEX_HOME")
@@ -74,18 +74,18 @@ def plan(client: str, root: Path | None) -> Plan:
             "so Codex forwards the key from its environment; set tool_timeout_sec there too, for a long index call"
         )
         undo = shlex.join(["codex", "mcp", "remove", NAME])
-        return Plan(client, "Codex", "user", shlex.join(argv), shown, undo, argv, None, config, ("mcp_servers", NAME), [key_step, restart])
+        return Plan("Codex", "user", shlex.join(argv), shown, undo, argv, None, config, ("mcp_servers", NAME), [key_step, restart])
     if client == "cursor":
         block = {"mcpServers": {NAME: {"command": NAME, "args": args, "env": {embed.KEY: f"${{env:{embed.KEY}}}"}}}}
         return Plan(
-            client, "Cursor", None, json.dumps(block, indent=2), None,
+            "Cursor", None, json.dumps(block, indent=2), None,
             f"delete the {NAME} block from ~/.cursor/mcp.json",
-            next=[f"add this block to mcpServers in ~/.cursor/mcp.json. {UNCHECKED}", restart],
+            next=[f"merge this block into ~/.cursor/mcp.json. {UNCHECKED}", restart],
         )
     if client == "vscode":
         spec = json.dumps({"name": NAME, "type": "stdio", "command": NAME, "args": args}, separators=(",", ":"))
         return Plan(
-            client, "VS Code", None, shlex.join(["code", "--add-mcp", spec]), None,
+            "VS Code", None, shlex.join(["code", "--add-mcp", spec]), None,
             f"remove the {NAME} server in VS Code",
             next=[f"run the line. {UNCHECKED}", restart],
         )

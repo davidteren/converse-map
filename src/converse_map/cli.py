@@ -175,7 +175,7 @@ SETUP_OUTCOMES = {
     "client_failed": (1, "not registered: {error}; nothing changed by setup, run the line below yourself"),
     "timed_out": (1, "not registered: {error}; run the line below yourself"),
 }
-REASONS = {"print_only": "setup does not run this client's command", "client_not_found": "the client program is not on the PATH"}
+REASONS = {"print_only": "setup does not run this client's command", "client_not_found": "the client program is not on the PATH: install the client or add it to the PATH first"}
 
 
 def cmd_setup(args: argparse.Namespace) -> int:
@@ -201,7 +201,7 @@ def cmd_setup(args: argparse.Namespace) -> int:
         outcome = "dry_run"
     else:
         if not args.json:
-            print(doctor.format_report(report))
+            print(doctor.format_report(report, with_next=False))
             print(f"setup: runs `{plan.line}`, which changes {plan.file} ({plan.label}, {plan.scope} scope)", flush=True)
         outcome, error = clients.run(plan)
     code, sentence = SETUP_OUTCOMES[outcome]
@@ -215,7 +215,7 @@ def cmd_setup(args: argparse.Namespace) -> int:
         )
         return code
     if outcome not in ("registered", "client_failed", "timed_out"):  # those printed the report before the run
-        print(doctor.format_report(report))
+        print(doctor.format_report(report, with_next=False))
     print(sentence.format(label=plan.label, reason=REASONS.get(reason), error=error))
     print(f"client: {plan.label}" + (f", {plan.scope} scope" if plan.scope else ""))
     if plan.file:

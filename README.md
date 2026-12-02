@@ -212,7 +212,7 @@ codex mcp add conv-map -- conv-map serve
 
 That command registers the server only. It does not forward `OPENROUTER_API_KEY` and keeps the short default timeout. The Codex notes below fix both. `setup` prints the `env_vars` step after it runs the command.
 
-Cursor has no command that adds a server. Add this block to `mcpServers` in `~/.cursor/mcp.json`. Cursor reads the key from the environment through `${env:...}`, so the file holds only its name:
+Cursor has no command that adds a server. Merge this block into `~/.cursor/mcp.json`. Cursor reads the key from the environment through `${env:...}`, so the file holds only its name:
 
 ```json
 {

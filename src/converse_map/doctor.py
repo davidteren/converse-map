@@ -152,12 +152,14 @@ def exit_code(result: dict) -> int:
     return 1 if any(c["name"] in REQUIRED and c["state"] in ("missing", "unusable") for c in result["checks"]) else 0
 
 
-def format_report(result: dict) -> str:
+def format_report(result: dict, with_next: bool = True) -> str:
+    """The report as `label: value` lines. setup passes with_next=False, since it prints its own next steps."""
     lines = [f"conv-map: {result['version']}", f"python: {result['python']}", f"repo: {result['repo'] or 'not checked'}"]
     for check in result["checks"]:
         line = f"{LABELS.get(check['name'], check['name'])}: {check['state']}, {check['detail']}"
         if check["next"] and check["state"] not in ("ok", "found"):
             line += f"; next: {check['next']}"
         lines.append(line)
-    lines.append(f"next: {result['next'][-1]}")
+    if with_next:
+        lines.append(f"next: {result['next'][-1]}")
     return "\n".join(lines)

@@ -108,6 +108,9 @@ def test_claude_with_repo_runs_from_the_root_at_local_scope(bin_dir, sample_repo
     assert code == 0 and os.path.realpath(call["cwd"]) == root
     assert call["argv"] == ["mcp", "add", "--scope", "local", "conv-map", "--", "conv-map", "serve", "--repo", root]
     assert "claude mcp remove --scope local conv-map" in out
+    cd = f"cd {shlex.quote(root)} && "
+    assert f"line: {cd}claude mcp add --scope local" in out and f"undo: {cd}claude mcp remove" in out
+    assert "next: conv-map setup --client" not in out  # setup prints its own next steps, not doctor's
 
 
 def write_claude(data):
@@ -136,6 +139,7 @@ def test_a_different_entry_exits_2_with_the_remove_line_of_its_scope(bin_dir, sa
     before = home(".claude.json").read_bytes()
     code, out, err = setup(capsys, "--client", "claude", "--repo", root)
     assert code == 2 and out == "" and "--scope local" in err and "different conv-map entry" in err
+    assert home(".claude.json").read_bytes() == before
     write_claude({"mcpServers": {"conv-map": {"command": "old-map", "args": ["serve"]}}})
     before = home(".claude.json").read_bytes()
     code, out, err = setup(capsys, "--client", "claude")
