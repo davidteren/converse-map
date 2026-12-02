@@ -20,11 +20,11 @@ Ids in chat must be these ids. Do not invent another scheme.
 
 ## Hard rules
 
-1. **Do not build past the current phase.** Phase 1 is the index, exact search, and MCP. Do not start the check runner, the shared server, or skill-file edits in that phase. The release track (F-23 to F-26 in `docs/ROADMAP.md`) is the one exception: it runs beside the phases and adds no lens.
+1. **Do not build past the current phase.** Phase 1 is the index, exact search, and MCP. Do not start the check runner, the shared server, or skill-file edits in that phase. The release track (F-23 to F-27 in `docs/ROADMAP.md`) is the one exception: it runs beside the phases and adds no lens.
 2. **Do not revive the 2025 code.** No Torch, FAISS, or the Qodo model. The archive branch is history, not a base.
 3. **Do not copy Mutineer.** Run the gem. Link the repo. Never vendor it.
 4. **Do not write into a target repo's source.** Allowed writes there are `.conv-map/` and a config file only when the task asked for one.
-5. **Secrets stay out.** Never print, log, or commit `OPENROUTER_API_KEY` or a `.env`. Tests stub HTTP.
+5. **Secrets stay out.** Never print, log, or commit `OPENROUTER_API_KEY`, the F-27 team token, or a `.env`. Tests stub HTTP.
 6. **One embedding model per index.** Record it. Refuse a mix. The default model is `voyageai/voyage-code-4`, its OpenRouter id. F-27 (a team embedding endpoint) lets a team name another model.
 7. **Do not drop Augment on a hunch.** The bar is in `docs/PRD.md`. Same questions, equal or better hits, query time, and tokens. Until that record is committed, Augment stays the context tool.
 8. **A skip is not a pass.** A missing tool, a timeout, and a failed child each have their own report line.
