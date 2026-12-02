@@ -596,7 +596,7 @@ Waits on: nothing.
   - Edge. With the same entry already in the client's config, `setup` exits 0 and says so. The client does not run. This holds for all three clients.
   - Edge. A Codex entry with the same program and arguments, plus `env_vars` and `tool_timeout_sec`, is the same entry: exit 0, and the client does not run. The same holds for a Grok entry with `tool_timeout_sec` and for a Claude Code entry with a `timeout`.
   - Edge. With no config file for the client, `setup` registers.
-  - Error path. With a different `conv-map` entry in the config, `setup` exits 2. The message names the existing command and the remove line. The client does not run, and the file's bytes do not change.
+  - Error path. With a different `conv-map` entry in the config, `setup` exits 2. The message names the remove line. It does not quote the existing entry's command or arguments, because they can hold a secret. The client does not run, and the file's bytes do not change.
   - Error path. With a config file that does not parse, `setup` exits 2. The message names the file and holds the exact line. It names no entry and no remove line.
   - Secret. The config holds a `conv-map` entry with a fake key in its `env`, and another server with a fake token. `setup` exits 2 and says that the entry stores the key. No output holds either value.
   - Error path. With no client program on the PATH, `setup` exits 1. Stdout holds the report and the exact line.
