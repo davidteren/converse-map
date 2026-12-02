@@ -73,6 +73,8 @@ def _index(root: Path | None, problem: str | None) -> dict:
         result = index.status(str(root))
     except MapError as error:
         return _check("index", "not checked", error.message)
+    except OSError as error:  # for example, an unreadable .conv-map folder: the report still prints
+        return _check("index", "not checked", f"cannot read the index: {error.strerror or error}")
     # status owns the index state, and its reason already names the next step.
     detail = result["reason"] or f"{result['files_indexed']} files, {result['chunks']} chunks"
     return _check("index", result["state"], detail)

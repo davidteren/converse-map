@@ -152,6 +152,16 @@ def test_the_index_line_holds_the_status_state(bin_dir, sample_repo, monkeypatch
         assert code == (0 if REAL_RG else 1)
 
 
+def test_an_unreadable_index_is_not_checked_and_the_report_still_prints(bin_dir, sample_repo, monkeypatch, capsys):
+    def denied(repo):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(index, "status", denied)
+    code, out, _ = run(capsys, "--repo", str(sample_repo), "--json")
+    entry = checks(out)["index"]
+    assert entry["state"] == "not checked" and "Permission denied" in entry["detail"] and code == 1
+
+
 def test_clients_on_the_path_show_as_found_and_never_change_the_exit_code(bin_dir, sample_repo, monkeypatch, capsys):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-not-real")
     _, before, _ = run(capsys, "--repo", str(sample_repo), "--json")
