@@ -52,6 +52,8 @@ jobs:
           git = data["sources"][data["active_source"]]
           tag = "@v" + data["version"]
           # On the tag of this version, run the lines as written. Otherwise, put the commit under test in place of the tag.
+          if os.environ["GITHUB_REF"].startswith("refs/tags/") and os.environ["GITHUB_REF"] != "refs/tags/v" + data["version"]:
+              raise SystemExit(f"tag {os.environ['GITHUB_REF']} does not match version {data['version']} in docs/install-lines.json")
           rev = tag if os.environ["GITHUB_REF"] == "refs/tags/v" + data["version"] else "@" + os.environ["HEAD_SHA"]
           old = "@" + os.environ["OLD_SHA"]
           print("INSTALL=" + git["install"].replace(tag, rev))
