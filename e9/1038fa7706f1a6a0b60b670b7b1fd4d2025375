@@ -1,0 +1,19 @@
+README.md
+  s_4ca192dfa093ff::t_4aa21187227bd0 285
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e91038fa7706f1a6a0b60b670b7b1fd4d2025375",
+  "prompts": {},
+  "sessions": {
+    "s_4ca192dfa093ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "85463526-5f6e-4911-87d7-aaecfb433922",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
