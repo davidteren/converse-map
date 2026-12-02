@@ -269,6 +269,7 @@ codex mcp add conv-map -- conv-map serve --repo "$PWD"
 command = "conv-map"   # or the full path, for example ~/.local/bin/conv-map written out in full, if Codex's PATH lacks it
 args = ["serve", "--repo", "/path/to/repo"]   # inside the repo, use ["serve"]
 env_vars = ["OPENROUTER_API_KEY"]
+# tool_timeout_sec = <seconds>   # raise it for a long index call; see the note below
 ```
 
 `env_vars` forwards `OPENROUTER_API_KEY` from the environment that launches Codex. The key stays in that environment. Do not pass the key with `codex mcp add --env`. Do not put the key in an `env = { ... }` table. Codex would store the value in plain text.
