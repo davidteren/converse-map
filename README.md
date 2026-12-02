@@ -62,6 +62,8 @@ With pipx:
 pipx install --python 3.12 git+https://github.com/davidteren/converse-map@v0.2.0
 ```
 
+The pipx line needs Python 3.12 on the PATH and a recent pipx. The pipx in Ubuntu 24.04's apt cannot find Python by its version, so the line fails there. Then use the uv line.
+
 uv and pipx put the `conv-map` command in `~/.local/bin`. If the shell cannot find the command, run `uv tool update-shell` and open a new terminal.
 
 **Access while the repo is private.** A second user needs to be a collaborator on the GitHub repo, and git credentials for GitHub. `gh auth login` sets up the HTTPS credentials. The SSH line uses your SSH key.
