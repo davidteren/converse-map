@@ -1,0 +1,21 @@
+scripts/mcp_status_check.py
+  s_4ca192dfa093ff::t_0e8317d101c935 16,33,36
+tests/test_mcp_status_check.py
+  s_4ca192dfa093ff::t_0e8317d101c935 33-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9af8ba3742c2d9136f3735636b88f14c3ede6532",
+  "prompts": {},
+  "sessions": {
+    "s_4ca192dfa093ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "85463526-5f6e-4911-87d7-aaecfb433922",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
