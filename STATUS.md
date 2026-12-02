@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** Map gives a coding agent one call to find the right place in a repo.
-**What we finished:** Every pull request open on 2026-11-10 is merged except draft #50, and `conv-map` on this machine answers searches.
-**What you do next:** Start pull request one of the install plan, after you check its setup and Codex lines against `main` (F-23).
+**What we finished:** `conv-map doctor`, `conv-map setup`, the install lines, and version 0.2.0 are built on the branch `feat/f-23-install-native`, with the suite green (F-23 pull request one).
+**What you do next:** Run the review gate on that branch, then the manual client check for Claude Code, Codex, and Grok, then open the pull request (F-23).
 
 ## Board
 
