@@ -1,0 +1,23 @@
+AGENTS.md
+  s_4ca192dfa093ff::t_b28a7f3eaf3a79 23,27
+docs/PRD.md
+  s_4ca192dfa093ff::t_b28a7f3eaf3a79 308,319
+docs/ROADMAP.md
+  s_4ca192dfa093ff::t_b28a7f3eaf3a79 55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e93fb5cbc88ded5e6fd9ada85839f36a2801d554",
+  "prompts": {},
+  "sessions": {
+    "s_4ca192dfa093ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "85463526-5f6e-4911-87d7-aaecfb433922",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
