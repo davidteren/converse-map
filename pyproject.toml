@@ -4,6 +4,7 @@ version = "0.2.0"
 description = "One context call for a coding agent: the right place in a repo."
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     # The standard library has no MCP implementation. Stay on 2.x: the server uses that API.

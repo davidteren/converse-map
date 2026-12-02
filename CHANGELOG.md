@@ -8,6 +8,7 @@ Each version has one section. The newest is first. `pyproject.toml` holds the ve
 - `conv-map doctor` reports what the machine has and lacks: Python, SQLite, git, ripgrep, the key, the index, the `conv-map` command on the PATH, the global git excludes file, and each agent client. It never prints the key.
 - `conv-map setup --client NAME` registers the MCP server with Claude Code, Codex, or Grok through the client's own command, and prints the block or the line for Cursor and VS Code. It never stores the key, refuses a different existing entry, and prints the undo line. `--dry-run` shows the line and the file without a change.
 - The build backend bound now allows `uv_build` up to 0.13.
+- The wheel and the source package now include the MIT `LICENSE` file.
 
 ## 0.1.0
 
