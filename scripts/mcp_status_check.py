@@ -13,6 +13,7 @@ import queue
 import subprocess
 import sys
 import threading
+import time
 
 PROTOCOL = "2025-11-25"
 
@@ -29,9 +30,10 @@ def _reader(stream, lines: queue.Queue) -> None:
 
 def _answer(lines: queue.Queue, wanted: int, timeout: float) -> dict:
     """The response with id `wanted`. Notifications and other ids are passed over."""
+    deadline = time.monotonic() + timeout  # one limit for the answer, however many notifications come first
     while True:
         try:
-            raw = lines.get(timeout=timeout)
+            raw = lines.get(timeout=max(0.0, deadline - time.monotonic()))
         except queue.Empty:
             raise Failed(f"the server did not answer in {timeout} seconds") from None
         if raw is None:

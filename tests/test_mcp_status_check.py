@@ -30,3 +30,9 @@ def test_a_line_that_is_not_json_fails_and_quotes_only_that_line():
 def test_a_server_that_never_answers_stops_at_the_time_limit():
     result = check(sys.executable, "-c", "import time; time.sleep(30)", timeout="1")
     assert result.returncode == 1 and "did not answer in 1.0 seconds" in result.stderr
+
+
+def test_notifications_do_not_reset_the_time_limit():
+    server = "import time\nwhile True:\n    print('{\"jsonrpc\": \"2.0\", \"method\": \"notifications/message\"}', flush=True)\n    time.sleep(0.2)"
+    result = check(sys.executable, "-c", server, timeout="1")
+    assert result.returncode == 1 and "did not answer in 1.0 seconds" in result.stderr
