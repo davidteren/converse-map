@@ -157,11 +157,11 @@ Chunks, file hashes, and vectors live in one SQLite file under `.conv-map/` in t
 
 ### F-9. Embeddings (P0)
 
-Vectors come from OpenRouter. The model is `voyageai/voyage-code-4`, its OpenRouter id. The model name is stored in the index. F-27 (a team embedding endpoint) lets a team name another model. A different model means a full rebuild, not a mix of vectors.
+Vectors come from OpenRouter, or from a team endpoint when F-27 names one. The model is `voyageai/voyage-code-4`, its OpenRouter id. The model name is stored in the index. F-27 (a team embedding endpoint) lets a team name another model. A different model means a full rebuild, not a mix of vectors.
 
 **Story.** As David, I pay for embeddings with one API key, and I can see which model built the index.
 
-**Acceptance.** No key: the index command exits 2 and does not write a partial index. The key is read from the environment and never printed. Chat completions are not used to embed.
+**Acceptance.** No key: the index command exits 2 and does not write a partial index. With a team endpoint (F-27), the team token takes the place of the key. The key is read from the environment and never printed. Chat completions are not used to embed.
 
 ### F-10. Hybrid search (P0)
 
@@ -316,11 +316,11 @@ Map can send its embedding calls to an endpoint that a team runs, with a token t
 | Target repo files | The repo Map was pointed at | Source and Markdown | Re-embed when the file hash changes |
 | Check commands | Config in that repo | Text commands | Read on every run |
 | Mutineer | Installed gem, not this repo | Its own CLI | Run when the check is on and the gem exists |
-| Embeddings | OpenRouter HTTPS API, or a team endpoint (F-27) | Vectors for `voyageai/voyage-code-4` | Only for chunks whose file changed |
+| Embeddings | OpenRouter HTTPS API, or a team endpoint (F-27) | Vectors for `voyageai/voyage-code-4`, or for the model that F-27 names | Only for chunks whose file changed |
 | Exact search | ripgrep on the target repo | Matching lines | Live. No index. |
 | Symbols | A language server for that repo, if installed | Definition and references | Live. No index. |
 | Index | `.conv-map/` inside the target repo, or a shared machine later | SQLite first | Re-embed when the file hash changes. On a shared machine, also when the watched branch moves. |
-| API key | Environment variable `OPENROUTER_API_KEY` | Secret | Never written to the index, the report, or git |
+| API key | Environment variable `OPENROUTER_API_KEY`, or the F-27 team token variable | Secret | Never written to the index, the report, or git |
 | Findings | Local store next to the index, later | Path, source, short text | Written when a check fails or a note is saved |
 
 The first build needs the key for a real index. The default test suite stubs that call and passes with no key and no network. Exact search does not need the key.
