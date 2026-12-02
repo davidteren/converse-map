@@ -117,11 +117,11 @@ def compare(p: Plan, entry: dict, root: Path | None) -> None:
     stored_key = isinstance(entry.get("env"), dict) and embed.KEY in entry["env"]
     if [entry.get("command"), *(entry.get("args") or [])] == expected and not stored_key:
         return
-    shown = shlex.join(str(part) for part in [entry.get("command") or "", *(entry.get("args") or [])])
+    # The stored command and arguments are not quoted: they can hold a key or a token.
     scope = f" at {p.scope} scope" if p.scope else ""
     why = f"; it stores a value for {embed.KEY}, which belongs in the environment" if stored_key else ""
     raise MapError(
-        f"{p.label} already has a different {NAME} entry{scope}: {shown}{why}. Nothing changed. "
+        f"{p.label} already has a different {NAME} entry{scope}{why}. Nothing changed. "
         f"Remove it with `{p.undo}`, then run setup again"
     )
 

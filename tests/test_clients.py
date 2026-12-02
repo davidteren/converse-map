@@ -135,12 +135,21 @@ def test_a_different_entry_exits_2_with_the_remove_line_of_its_scope(bin_dir, sa
     write_claude({"projects": {root: {"mcpServers": {"conv-map": {"command": "old-map", "args": ["serve"]}}}}})
     before = home(".claude.json").read_bytes()
     code, out, err = setup(capsys, "--client", "claude", "--repo", root)
-    assert code == 2 and out == "" and "--scope local" in err and "old-map serve" in err
+    assert code == 2 and out == "" and "--scope local" in err and "different conv-map entry" in err
     write_claude({"mcpServers": {"conv-map": {"command": "old-map", "args": ["serve"]}}})
     before = home(".claude.json").read_bytes()
     code, out, err = setup(capsys, "--client", "claude")
     assert code == 2 and "claude mcp remove --scope user conv-map" in err
     assert calls(bin_dir, "claude") == [] and home(".claude.json").read_bytes() == before
+
+
+def test_a_different_entry_never_prints_its_arguments(bin_dir, capsys):
+    fake(bin_dir, "claude")
+    stored = ["-c", f"OPENROUTER_API_KEY={FAKE_SECRET} conv-map serve"]
+    write_claude({"mcpServers": {"conv-map": {"command": "sh", "args": stored}}})
+    code, out, err = setup(capsys, "--client", "claude")
+    assert code == 2 and out == "" and "claude mcp remove --scope user conv-map" in err
+    assert FAKE_SECRET not in err and calls(bin_dir, "claude") == []
 
 
 def test_a_repo_flag_that_is_not_a_repo_exits_2_and_runs_nothing(bin_dir, tmp_path, capsys):
