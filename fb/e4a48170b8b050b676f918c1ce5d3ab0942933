@@ -1,0 +1,21 @@
+pyproject.toml
+  s_4ca192dfa093ff::t_255db6080bcf56 7
+CHANGELOG.md
+  s_4ca192dfa093ff::t_255db6080bcf56 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fbe4a48170b8b050b676f918c1ce5d3ab0942933",
+  "prompts": {},
+  "sessions": {
+    "s_4ca192dfa093ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "85463526-5f6e-4911-87d7-aaecfb433922",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
