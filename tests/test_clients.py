@@ -158,6 +158,15 @@ def test_a_repo_flag_that_is_not_a_repo_exits_2_and_runs_nothing(bin_dir, tmp_pa
     assert code == 2 and out == "" and err.startswith("conv-map: ") and calls(bin_dir, "claude") == []
 
 
+def test_no_git_with_a_repo_flag_is_blocked_and_runs_nothing(bin_dir, sample_repo, capsys):
+    fake(bin_dir, "claude")
+    (bin_dir / "git").unlink()
+    code, out, _ = setup(capsys, "--client", "claude", "--repo", str(sample_repo), "--json")
+    data = json.loads(out)
+    assert (code, data["outcome"]) == (1, "blocked") and calls(bin_dir, "claude") == []
+    assert str(sample_repo.resolve()) in data["line"]
+
+
 def test_a_dry_run_prints_the_line_and_runs_nothing(bin_dir, capsys):
     fake(bin_dir, "claude")
     code, out, _ = setup(capsys, "--client", "claude", "--dry-run")

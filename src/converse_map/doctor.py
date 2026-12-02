@@ -109,11 +109,12 @@ def _clients() -> list[dict]:
 
 
 def resolve(repo: str | None) -> tuple[Path | None, str | None]:
-    """The repo root, or None and why. With `repo`, a bad folder is bad use and raises (exit 2)."""
-    if repo is not None:
-        return walk.repo_root(repo), None
+    """The repo root, or None and why. With `repo`, a bad folder is bad use and raises (exit 2).
+    Without git no folder can be checked, so that is reported (exit 1), not raised."""
     if shutil.which("git") is None:
         return None, "git is not on the PATH"
+    if repo is not None:
+        return walk.repo_root(repo), None
     try:
         return walk.repo_root("."), None
     except MapError as error:  # outside a repo is normal here, so it is reported, not raised

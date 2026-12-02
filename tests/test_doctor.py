@@ -112,6 +112,13 @@ def test_no_git_exits_1_and_skips_the_checks_that_need_it(bin_dir, sample_repo, 
     assert found["index"]["state"] == "not checked" and found["excludes"]["state"] == "not checked"
 
 
+def test_no_git_with_a_repo_flag_still_exits_1_with_the_report(bin_dir, sample_repo, capsys):
+    (bin_dir / "git").unlink()
+    code, out, _ = run(capsys, "--repo", str(sample_repo), "--json")
+    found = checks(out)
+    assert code == 1 and found["git"]["state"] == "missing" and found["index"]["state"] == "not checked"
+
+
 def test_an_old_sqlite_is_unusable_and_names_3_42(bin_dir, sample_repo, monkeypatch, capsys):
     monkeypatch.setattr(sqlite3, "sqlite_version_info", (3, 40, 1))
     monkeypatch.setattr(sqlite3, "sqlite_version", "3.40.1")

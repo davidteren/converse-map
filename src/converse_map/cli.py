@@ -2,9 +2,11 @@
 
 import argparse
 import json
+import shutil
 import sqlite3
 import sys
 from importlib.metadata import version
+from pathlib import Path
 
 from converse_map import MapError, clients, doctor, exact, index, search, walk
 
@@ -178,7 +180,9 @@ REASONS = {"print_only": "setup does not run this client's command", "client_not
 
 def cmd_setup(args: argparse.Namespace) -> int:
     """Register the server with one client. Bad use and a different existing entry exit 2 before any output."""
-    root = walk.repo_root(args.repo) if args.repo is not None else None
+    root = None
+    if args.repo is not None:  # without git the folder cannot be checked; setup then ends `blocked` (exit 1)
+        root = walk.repo_root(args.repo) if shutil.which("git") else Path(args.repo).resolve()
     plan = clients.plan(args.client, root)
     entry = clients.existing(plan) if plan.argv else None
     if entry is not None:
