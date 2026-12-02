@@ -1,0 +1,18 @@
+{
+  "repo_url": "https://github.com/davidteren/converse-map",
+  "version": "0.2.0",
+  "active_source": "git",
+  "sources": {
+    "git": {
+      "install": "uv tool install --python 3.12 git+https://github.com/davidteren/converse-map@v0.2.0",
+      "install_ssh": "uv tool install --python 3.12 git+ssh://git@github.com/davidteren/converse-map@v0.2.0",
+      "install_pipx": "pipx install --python 3.12 git+https://github.com/davidteren/converse-map@v0.2.0"
+    }
+  },
+  "lines": {
+    "uninstall": "uv tool uninstall converse-map",
+    "uninstall_pipx": "pipx uninstall converse-map",
+    "install_checkout": "uv tool install --editable .",
+    "setup": "conv-map setup --client claude"
+  }
+}

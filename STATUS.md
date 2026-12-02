@@ -1,8 +1,8 @@
 # STATUS
 
 **What this is:** Map gives a coding agent one call to find the right place in a repo.
-**What we finished:** Every pull request open on 2026-11-10 is merged except draft #50, and `conv-map` on this machine answers searches.
-**What you do next:** Start pull request one of the install plan, after you check its setup and Codex lines against `main` (F-23).
+**What we finished:** `conv-map doctor`, `conv-map setup`, the install lines, and version 0.2.0 are built on the branch `feat/f-23-install-native`, with the suite green (F-23 pull request one).
+**What you do next:** Run the review gate on that branch, then the manual client check for Claude Code, Codex, and Grok, then open the pull request (F-23).
 
 ## Board
 
@@ -44,6 +44,10 @@ This replaces the log file and its link rule in the 2026-09-30 decision on issue
 - The MCP tools `index`, `search`, and `status` take an optional repo path, so one server can serve any git repo. The home-folder refusal, the deny list, and the run lock stay. The key is never stored or printed.
 - The index tool may run a first build and may resume a stopped build. A rebuild runs only when `rebuild` is true and `confirm` is the exact string `rebuild`.
 - A tool result is one compact JSON text block and the same object as `structuredContent`. An error has `message` and `next`. An index result includes tokens and cost, or `unknown`.
+
+## Decisions on 2026-12-02
+
+- F-23 pull request one (#61): when a client's own `mcp add` fails, `conv-map setup` shows that client's error text, with the value of `OPENROUTER_API_KEY` hidden. Another token that a client quotes from its own config can still show. David accepted that, because the error is what a person needs to fix the registration.
 
 ## Open questions for David
 

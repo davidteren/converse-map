@@ -2,11 +2,13 @@
 
 import argparse
 import json
+import shutil
 import sqlite3
 import sys
 from importlib.metadata import version
+from pathlib import Path
 
-from converse_map import MapError, exact, index, search, walk
+from converse_map import MapError, clients, doctor, exact, index, search, walk
 
 
 def _print_json(data: dict) -> None:
@@ -153,6 +155,78 @@ def cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_doctor(args: argparse.Namespace) -> int:
+    root, problem = doctor.resolve(args.repo)  # a bad --repo exits 2 before the report
+    report = doctor.report(root, problem)
+    if args.json:
+        _print_json(report)
+    else:
+        print(doctor.format_report(report))
+    return doctor.exit_code(report)
+
+
+# The sentence for each outcome of `setup`, and its exit code.
+SETUP_OUTCOMES = {
+    "registered": (0, "registered: {label} now starts conv-map"),
+    "already_registered": (0, "already registered: {label} has this conv-map entry; nothing changed"),
+    "dry_run": (0, "dry run: setup would run the line below; nothing changed"),
+    "printed": (1, "not registered: run the line below yourself ({reason}); nothing changed"),
+    "blocked": (1, "not registered: git or SQLite does not pass, so the server cannot answer status; nothing changed"),
+    "client_failed": (1, "not registered: {error}; nothing changed by setup, run the line below yourself"),
+    "timed_out": (1, "not registered: {error}; run the line below yourself"),
+}
+REASONS = {"print_only": "setup does not run this client's command", "client_not_found": "the client program is not on the PATH: install the client or add it to the PATH first"}
+
+
+def cmd_setup(args: argparse.Namespace) -> int:
+    """Register the server with one client. Bad use and a different existing entry exit 2 before any output."""
+    root = None
+    if args.repo is not None:  # without git the folder cannot be checked; setup then ends `blocked` (exit 1)
+        root = walk.repo_root(args.repo) if shutil.which("git") else Path(args.repo).resolve()
+    plan = clients.plan(args.client, root)
+    entry = clients.existing(plan) if plan.argv else None
+    if entry is not None:
+        clients.compare(plan, entry, root)  # exit 2 when it differs
+    report = doctor.report(*doctor.resolve(str(root) if root else None))
+    reason = error = None
+    if entry is not None:
+        outcome = "already_registered"
+    elif plan.argv is None:
+        outcome, reason = "printed", "print_only"
+    elif not clients.program_found(plan):
+        outcome, reason = "printed", "client_not_found"
+    elif any(c["name"] in ("git", "sqlite") and c["state"] != "ok" for c in report["checks"]):
+        outcome = "blocked"
+    elif args.dry_run:
+        outcome = "dry_run"
+    else:
+        if not args.json:
+            print(doctor.format_report(report, with_next=False))
+            print(f"setup: runs `{plan.line}`, which changes {plan.file} ({plan.label}, {plan.scope} scope)", flush=True)
+        outcome, error = clients.run(plan)
+    code, sentence = SETUP_OUTCOMES[outcome]
+    nxt = plan.next  # the steps that stay with the person, whatever the outcome
+    if args.json:
+        _print_json(
+            {
+                "outcome": outcome, "reason": reason, "client": args.client, "scope": plan.scope, "line": plan.line,
+                "file": plan.file, "undo": plan.undo, "next": nxt, "error": error, "report": report,
+            }
+        )
+        return code
+    if outcome not in ("registered", "client_failed", "timed_out"):  # those printed the report before the run
+        print(doctor.format_report(report, with_next=False))
+    print(sentence.format(label=plan.label, reason=REASONS.get(reason), error=error))
+    print(f"client: {plan.label}" + (f", {plan.scope} scope" if plan.scope else ""))
+    if plan.file:
+        print(f"file: {plan.file}")
+    print("line:" + ("\n" + plan.line if "\n" in plan.line else f" {plan.line}"))
+    print(f"undo: {plan.undo}")
+    for step in nxt:
+        print(f"next: {step}")
+    return code
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="conv-map",
@@ -246,6 +320,41 @@ def build_parser() -> argparse.ArgumentParser:
         help="the default repo when a tool omits repo (default: the current folder; outside a repo the server still starts)",
     )
     serve_cmd.set_defaults(handler=cmd_serve)
+
+    # doctor and setup declare --repo with no default, as serve does: without it, outside a repo is normal.
+    own_repo = argparse.ArgumentParser(add_help=False)
+    own_repo.add_argument("--repo", default=None, help="a folder inside the git repo; a folder that is not one exits 2")
+    own_repo.add_argument("--json", action="store_true", help="print one JSON object")
+
+    doctor_cmd = commands.add_parser(
+        "doctor",
+        parents=[own_repo],
+        help="report what this machine has and lacks; never changes the index",
+        description="Report Python, SQLite, git, ripgrep, the key, the index, the conv-map command on the PATH, "
+        "the global git excludes file, and each agent client, with the next step for each one that does not pass. "
+        "It never prints the key, only whether OPENROUTER_API_KEY is set. "
+        "It never changes the index or a config and calls no network. SQLite may add its side files next to an index.",
+        epilog="Exits 0 when SQLite, git, ripgrep, and the key pass, 1 when one of them is missing or unusable "
+        "(the report still prints), and 2 for bad use, such as a --repo that is not a git repo.",
+    )
+    doctor_cmd.set_defaults(handler=cmd_doctor)
+
+    setup_cmd = commands.add_parser(
+        "setup",
+        parents=[own_repo],
+        help="register the MCP server with an agent client; changes that tool's settings",
+        description="Register conv-map serve with one agent client. This changes another tool's settings: "
+        "for claude, codex, and grok it runs the client's own `mcp add` command; for cursor and vscode it prints "
+        "the block or the line and changes nothing. It prints the machine report first, and the undo line after. "
+        "It never stores OPENROUTER_API_KEY and starts no index. With --repo, the entry runs serve --repo with that repo root. "
+        "Use --dry-run to see the line and the file without a change.",
+        epilog="Exits 0 when the entry is registered, was already there, or a dry run would register it; "
+        "1 when it printed the line and registered nothing; and 2 for bad use, a different existing entry, "
+        "or a client config that does not parse.",
+    )
+    setup_cmd.add_argument("--client", required=True, choices=list(doctor.CLIENT_PROGRAMS), help="the client to register with")
+    setup_cmd.add_argument("--dry-run", action="store_true", help="make every check, print the line and the file, and change nothing")
+    setup_cmd.set_defaults(handler=cmd_setup)
     return parser
 
 

@@ -1,0 +1,126 @@
+name: install
+
+# The clean-machine check (F-23): run the documented install, upgrade, and uninstall lines from
+# docs/install-lines.json on a fresh runner, and prove a `status` call. It has no publish step.
+on:
+  pull_request:
+    paths:
+      - docs/install-lines.json
+      - pyproject.toml
+      - uv.lock
+      - src/**
+      - scripts/mcp_status_check.py
+      - .github/workflows/install.yml
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPENROUTER_API_KEY: stub  # doctor needs a key that is set; nothing here calls OpenRouter
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e  # v10.4.1
+      # pipx is pinned to 1.14.0, the version checked on 2026-11-10, so a new pipx release cannot turn this job red.
+      - name: Install ripgrep and pipx
+        run: sudo apt-get update && sudo apt-get install -y ripgrep && uv tool install 'pipx==1.14.0' && uv --version && "$HOME/.local/bin/pipx" --version
+      - name: Give git the job's token for this repo, which is private
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git config --global url."https://x-access-token:${TOKEN}@github.com/".insteadOf "https://github.com/"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Find the older commit for the upgrade step
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        # The base of the pull request, or the commit before this one on a tag or a hand start.
+        run: echo "OLD_SHA=${BASE_SHA:-$(git rev-parse HEAD~1)}" >> "$GITHUB_ENV"
+      - name: Read the lines, at the tag or at the commit under test
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import json, os
+          data = json.load(open("docs/install-lines.json"))
+          git = data["sources"][data["active_source"]]
+          tag = "@v" + data["version"]
+          # On the tag of this version, run the lines as written. Otherwise, put the commit under test in place of the tag.
+          if os.environ["GITHUB_REF"].startswith("refs/tags/") and os.environ["GITHUB_REF"] != "refs/tags/v" + data["version"]:
+              raise SystemExit(f"tag {os.environ['GITHUB_REF']} does not match version {data['version']} in docs/install-lines.json")
+          rev = tag if os.environ["GITHUB_REF"] == "refs/tags/v" + data["version"] else "@" + os.environ["HEAD_SHA"]
+          old = "@" + os.environ["OLD_SHA"]
+          print("INSTALL=" + git["install"].replace(tag, rev))
+          print("INSTALL_PIPX=" + git["install_pipx"].replace(tag, rev))
+          print("OLD_INSTALL=" + git["install"].replace(tag, old))
+          print("OLD_INSTALL_PIPX=" + git["install_pipx"].replace(tag, old))
+          print("UNINSTALL=" + data["lines"]["uninstall"])
+          print("UNINSTALL_PIPX=" + data["lines"]["uninstall_pipx"])
+          print("VERSION=" + data["version"])
+          PY
+
+      - name: uv install line, version, and doctor
+        run: |
+          $INSTALL
+          conv-map --version
+          test "$(conv-map --version)" = "conv-map $VERSION"
+          conv-map doctor
+      - name: setup dry run (no claude on the runner, so it prints the line and exits 1)
+        run: |
+          set +e
+          out=$(conv-map setup --client claude --dry-run)
+          code=$?
+          set -e
+          echo "$out"
+          test "$code" = 1
+          echo "$out" | grep -F "claude mcp add --scope user conv-map -- conv-map serve"
+      - name: A status call through conv-map serve
+        run: |
+          mkdir -p "$RUNNER_TEMP/repo" && cd "$RUNNER_TEMP/repo"
+          git init -q && echo "puts 1" > a.rb
+          python3 "$GITHUB_WORKSPACE/scripts/mcp_status_check.py" -- conv-map serve
+      - name: uv upgrade over an older commit, then uninstall
+        run: |
+          $UNINSTALL
+          $OLD_INSTALL
+          echo "before: $(conv-map --version)"
+          $INSTALL
+          echo "after: $(conv-map --version)"
+          test "$(conv-map --version)" = "conv-map $VERSION"
+          $UNINSTALL
+          hash -r; if command -v conv-map; then echo 'conv-map is still installed'; exit 1; fi
+
+      # The pipx line needs Python 3.12 on the PATH, as the README says. The runner image may have another Python.
+      - name: Put Python 3.12 on the PATH for pipx
+        run: uv python install 3.12 && python3.12 --version
+      - name: pipx install, upgrade, and uninstall, with each pipx backend
+        run: |
+          for backend in uv pip; do
+            echo "pipx backend: $backend"
+            export PIPX_DEFAULT_BACKEND=$backend  # a pipx that does not know the variable ignores it
+            $INSTALL_PIPX
+            test "$(conv-map --version)" = "conv-map $VERSION"
+            conv-map doctor
+            $UNINSTALL_PIPX
+            $OLD_INSTALL_PIPX
+            echo "before: $(conv-map --version)"
+            $UNINSTALL_PIPX
+            $INSTALL_PIPX
+            echo "after: $(conv-map --version)"
+            test "$(conv-map --version)" = "conv-map $VERSION"
+            $UNINSTALL_PIPX
+            hash -r; if command -v conv-map; then echo 'conv-map is still installed'; exit 1; fi
+          done
+
+      - name: The install line with a Python that uv manages
+        run: |
+          $INSTALL --managed-python
+          conv-map doctor
+          $UNINSTALL
