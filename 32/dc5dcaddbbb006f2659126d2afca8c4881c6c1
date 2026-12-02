@@ -1,0 +1,25 @@
+tests/test_doctor.py
+  s_4ca192dfa093ff::t_982b9b13c0d8b0 115-121
+src/converse_map/cli.py
+  s_4ca192dfa093ff::t_982b9b13c0d8b0 5,9,183-185
+src/converse_map/doctor.py
+  s_4ca192dfa093ff::t_982b9b13c0d8b0 112-113,116-117
+tests/test_clients.py
+  s_4ca192dfa093ff::t_982b9b13c0d8b0 161-169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "32dc5dcaddbbb006f2659126d2afca8c4881c6c1",
+  "prompts": {},
+  "sessions": {
+    "s_4ca192dfa093ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "85463526-5f6e-4911-87d7-aaecfb433922",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}
